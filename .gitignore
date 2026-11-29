@@ -1,0 +1,50 @@
+# secrets - never commit
+.env
+.env.*
+!.env.example
+infra/secrets/*
+!infra/secrets/.gitkeep
+!infra/secrets/README.md
+**/google-services.json
+**/GoogleService-Info.plist
+*service-account*.json
+*.pem
+*.key
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# node / web
+node_modules/
+dist/
+.vite/
+coverage/
+playwright-report/
+test-results/
+
+# flutter / android / ios
+frontend/mobile/.dart_tool/
+frontend/mobile/build/
+frontend/mobile/.flutter-plugins*
+frontend/mobile/android/.gradle/
+frontend/mobile/android/local.properties
+frontend/mobile/ios/Pods/
+frontend/mobile/ios/.symlinks/
+*.iml
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# load-test output
+tests/load/results/
