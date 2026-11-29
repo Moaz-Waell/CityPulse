@@ -1,0 +1,222 @@
+@startuml data-erd-civic
+' CityPulse - Data View (SAD Section 3.6) - Operations Database, schema "civic"
+' Owner: Civic Workflow Service (and its civic.intake / timer consumers in the worker).
+' PostgreSQL 18 + PostGIS 3.6. Notation: Information Engineering (crow's foot).
+
+title [Data View] Operations Database (citypulse_db), schema civic - owned by the Civic Workflow Service
+
+hide circle
+hide empty methods
+skinparam linetype ortho
+skinparam nodesep 60
+skinparam ranksep 85
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor #444444
+skinparam ArrowThickness 1.2
+skinparam class {
+  BackgroundColor #F4F8FC
+  BorderColor #1F4E79
+  BorderThickness 1.2
+}
+skinparam legend {
+  BackgroundColor #FFFFFF
+  BorderColor #888888
+  FontSize 11
+}
+
+' ---------- configuration (data-driven, ADR-009)
+entity "departments" as dept #FFFBEA {
+  * id : SMALLINT <<PK>>
+  --
+  * code : VARCHAR(40) <<UK>>
+  * name : VARCHAR(80)
+  * is_active : BOOLEAN
+  * created_at : TIMESTAMPTZ
+}
+
+entity "categories" as cat #FFFBEA {
+  * id : SMALLINT <<PK>>
+  --
+  * department_id : SMALLINT <<FK>>
+  * code : VARCHAR(40) <<UK>>
+  * name : VARCHAR(80)
+  * sla_hours : INT
+  * sort_order : SMALLINT
+  * is_active : BOOLEAN
+}
+
+entity "zones" as zone #FFFBEA {
+  * id : INT <<PK>>
+  --
+  * name : VARCHAR(80)
+  * boundary : GEOGRAPHY(Polygon) <<GiST>>
+  * is_active : BOOLEAN
+}
+
+entity "crews" as crew {
+  * id : INT <<PK>>
+  --
+  * zone_id : INT <<FK>>
+  * department_id : SMALLINT <<FK>>
+  * name : VARCHAR(80)
+  * is_active : BOOLEAN
+}
+
+entity "crew_members" as cm {
+  * crew_id : INT <<PK, FK>>
+  * user_id : UUID <<PK, LR>>
+  --
+  * display_name : VARCHAR(120)
+  * is_lead : BOOLEAN
+  * joined_at : TIMESTAMPTZ
+}
+
+' ---------- tickets and their children
+entity "tickets" as t {
+  * id : UUID <<PK>>
+  --
+  * intake_receipt_id : UUID <<UK>>
+  * reporter_id : UUID <<LR>>
+  * category_id : SMALLINT <<FK>>
+  zone_id : INT <<FK>>
+  * severity : ticket_severity
+  * status : ticket_status
+  * location : GEOGRAPHY(Point) <<GiST>>
+  landmark_text : VARCHAR(200)
+  * upvote_count : INT
+  * created_at : TIMESTAMPTZ
+  * updated_at : TIMESTAMPTZ
+  resolved_at : TIMESTAMPTZ
+  closed_at : TIMESTAMPTZ
+}
+
+entity "work_orders" as wo {
+  * id : UUID <<PK>>
+  --
+  * ticket_id : UUID <<FK>>
+  * crew_id : INT <<FK>>
+  * assigned_by : UUID <<LR>>
+  * status : work_order_status
+  * assigned_at : TIMESTAMPTZ
+  completed_at : TIMESTAMPTZ
+}
+
+entity "ticket_subscribers" as sub {
+  * ticket_id : UUID <<PK, FK>>
+  * user_id : UUID <<PK, LR>>
+  --
+  * source : subscriber_source
+  * created_at : TIMESTAMPTZ
+}
+
+entity "ticket_status_history" as hist {
+  * id : BIGINT <<PK>>
+  --
+  * ticket_id : UUID <<FK>>
+  from_status : ticket_status
+  * to_status : ticket_status
+  actor_id : UUID <<LR>>
+  * actor_role : VARCHAR(20)
+  reason : TEXT
+  * changed_at : TIMESTAMPTZ
+}
+
+entity "ticket_media" as media {
+  * id : UUID <<PK>>
+  --
+  * ticket_id : UUID <<FK>>
+  work_order_id : UUID <<FK>>
+  * media_type : media_type
+  * storage_key : TEXT <<UK>>
+  capture_location : GEOGRAPHY(Point)
+  captured_at : TIMESTAMPTZ
+  * uploaded_by : UUID <<LR>>
+  * created_at : TIMESTAMPTZ
+}
+
+entity "disputes" as disp {
+  * id : UUID <<PK>>
+  --
+  * work_order_id : UUID <<FK, UK>>
+  * photo_media_id : UUID <<FK>>
+  * raised_by : UUID <<LR>>
+  * reason : TEXT
+  * status : dispute_status
+  decided_by : UUID <<LR>>
+  decision_reason : TEXT
+  * created_at : TIMESTAMPTZ
+  decided_at : TIMESTAMPTZ
+}
+
+entity "ratings" as rate {
+  * id : UUID <<PK>>
+  --
+  * work_order_id : UUID <<FK, UK>>
+  * rated_by : UUID <<LR>>
+  * speed_rating : SMALLINT
+  * quality_rating : SMALLINT
+  comment : TEXT
+  * created_at : TIMESTAMPTZ
+}
+
+entity "audit_log" as audit {
+  * id : BIGINT <<PK>>
+  --
+  actor_id : UUID <<LR>>
+  * action : VARCHAR(60)
+  * target_type : VARCHAR(40)
+  target_id : TEXT
+  details : JSONB
+  * created_at : TIMESTAMPTZ
+}
+
+' ---------- layout
+' row 0: audit_log | departments
+audit -[hidden]right- dept
+' row 1: categories | zones | crews | crew_members
+dept ||-down-o{ cat
+dept ||-down-o{ crew
+cat -[hidden]right- zone
+zone ||-right-o{ crew
+crew ||-right-o{ cm
+' row 2: tickets ------ work_orders
+cat ||-down-o{ t
+zone |o-down-o{ t
+crew ||-down-o{ wo
+t ||-right-o{ wo
+' row 3: ticket_subscribers | ticket_status_history | ticket_media | disputes | ratings
+t ||-down-o{ sub
+t ||-down-|{ hist
+t ||-down-|{ media
+wo |o-down-o{ media
+wo ||-down-o| disp
+wo ||-down-o| rate
+sub -[hidden]right- hist
+hist -[hidden]right- media
+media ||-right-o| disp
+disp -[hidden]right- rate
+
+legend right
+  <b>Notation key</b>
+  <b>PK</b> primary key   <b>FK</b> foreign key (enforced)
+  <b>UK</b> unique constraint
+  <b>LR</b> logical reference to identity_db.users.id
+  (UUID from the JWT sub claim; no FK across databases)
+  <b>GiST</b> PostGIS spatial index
+  <b>*</b> NOT NULL   (no mark = nullable)
+  ----
+  <b>Cardinality</b> (crow's foot, read at each line end)
+  two bars = exactly one
+  bar + circle = zero or one
+  crow's foot + circle = zero or many
+  crow's foot + bar = one or many
+  ----
+  <back:#FFFBEA> Cream </back> = configuration data, edited by
+  managers at runtime (ADR-009, QA 5.5)
+  Analytics materialized views are listed
+  in the catalog, not drawn.
+endlegend
+
+@enduml

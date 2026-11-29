@@ -1,0 +1,163 @@
+@startuml seq-civic-report-dedup
+' CityPulse - Dynamic View (SAD Section 3.4) - Sequence #2
+' Civic report: compression, presigned upload, 30 m nearby check, queued intake and worker recheck
+' FR-03, FR-04, FR-05; ASR-02, ASR-04, ASR-05; QA 5.2. Lifelines = C4 L3 components (Figure 5).
+
+title [Dynamic] Sequence #2 - Civic report with presigned upload, 30 m duplicate check and queued intake (QA 5.2)
+
+autonumber
+hide footbox
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam maxMessageSize 210
+skinparam ParticipantPadding 12
+skinparam BoxPadding 8
+skinparam sequenceMessageAlign center
+skinparam sequence {
+  ArrowColor #333333
+  LifeLineBorderColor #888888
+  ParticipantBorderColor #1F4E79
+  ParticipantBackgroundColor #EAF2FB
+  ActorBorderColor #1F4E79
+  ActorBackgroundColor #EAF2FB
+  BoxBorderColor #9DB7D5
+  GroupBorderColor #666666
+  GroupBackgroundColor #F5F5F5
+}
+skinparam database {
+  BorderColor #8B0000
+  BackgroundColor #FBEAEA
+}
+skinparam legend {
+  BackgroundColor #FFFFFF
+  BorderColor #888888
+  FontSize 11
+}
+
+actor "Citizen" as Citizen
+participant "Mobile App\n[Flutter]" as App
+participant "Media Bucket\n[S3, civic-media/]" as S3
+box "Civic Workflow Service" #F2F7FC
+  participant "Media\nController" as MC
+  participant "Intake\nController" as IC
+  participant "Geo\nRules" as GEO
+  participant "Civic\nRepository" as REPO
+  participant "Event\nPublisher" as EP
+end box
+database "Realtime Store\n[Redis 8.10]" as R
+box "Background Worker" #F7F2FC
+  participant "civic.intake consumer\n(Civic module)" as CON
+end box
+database "Operations DB\n[civic schema, PostGIS]" as DB
+
+== Photos (the API never receives image bytes) ==
+Citizen -> App : picks category, takes 1 to 3 photos
+activate App
+App -> App : compress each photo\n(max 1920x1080, ~400 KB)
+App -> MC : POST /api/civic/media/upload-urls\n{media_type INITIAL, count}
+activate MC
+MC -> MC : sign PUT URLs locally (15 min),\nkeys uploads/{user_id}/{uuid}.jpg
+MC --> App : 200 {items: key, url, expires_at}
+deactivate MC
+loop for each photo
+  App -> S3 : PUT photo (presigned URL)
+  S3 --> App : 200
+end
+
+== Nearby check (synchronous, for the upvote prompt) ==
+Citizen -> App : confirms or drags the map pin
+App -> IC : GET /api/civic/tickets/nearby?lat&lng&category_id
+activate IC
+IC -> GEO : closest open ticket within 30 m
+activate GEO
+GEO -> REPO : spatial query
+activate REPO
+REPO -> DB : SELECT ... ST_DWithin(location, point, 30)\nORDER BY ST_Distance LIMIT 1
+DB --> REPO : row or none
+deactivate REPO
+GEO --> IC : match or none
+deactivate GEO
+IC --> App : 200 {match}
+deactivate IC
+alt match found
+  App -> Citizen : "Same issue reported nearby. Upvote?"
+  Citizen -> App : Upvote (request carries upvote_ticket_id)
+else no match
+  App -> Citizen : shows new report form
+end
+
+== Queued submit (202 within the request, ticket created later) ==
+App -> IC : POST /api/civic/tickets, Idempotency-Key\n{category_id or upvote_ticket_id, location, media_keys}
+activate IC
+IC -> IC : validate; every media key must start with uploads/{sub}/
+IC -> EP : enqueue report
+activate EP
+EP -> R : SET NX civic:idem:{user}:{key} {receipt_id, body_hash}
+alt key exists with the same body hash
+  R --> EP : stored receipt
+  EP --> IC : same receipt
+else key exists with a different body hash
+  EP --> IC : reject
+  IC --> App : 422 IDEMPOTENCY_KEY_REUSED
+else new key
+  EP -> R : HSET civic:receipt:{id} QUEUED, EXPIRE 24h;\nXADD civic.intake
+  EP --> IC : receipt QUEUED
+end
+deactivate EP
+IC --> App : 202 {receipt_id, status QUEUED}
+deactivate IC
+App -> Citizen : "Report received, processing"
+
+== Worker recheck (consistency, one transaction) ==
+CON -> R : XREADGROUP civic-workers
+activate CON
+R --> CON : civic.report.submitted
+alt fewer than 5 failed deliveries
+CON -> DB : BEGIN; pg_advisory_xact_lock(geohash cell of the point)
+CON -> DB : 30 m query again (same Geo Rules code)
+alt open ticket found (or upvote target still open)
+  CON -> DB : INSERT ticket_subscribers (UPVOTE), upvote_count + 1,\nlink photos in ticket_media
+  CON -> DB : COMMIT
+  CON -> R : HSET receipt MERGED {ticket_id}
+else no open ticket
+  CON -> DB : INSERT tickets SUBMITTED (intake_receipt_id UNIQUE),\nticket_subscribers (REPORTER), ticket_media, status history
+  CON -> DB : COMMIT
+  CON -> R : HSET receipt ACCEPTED {ticket_id}
+end
+CON -> R : XADD notify.outbound (push to reporter), XACK
+else 5 deliveries already failed
+  CON -> R : XADD civic.intake.dlq; HSET receipt FAILED {failure_code};\nXADD notify.outbound; XACK
+end
+deactivate CON
+
+== Result ==
+App -> IC : GET /api/civic/receipts/{receipt_id}
+activate IC
+IC -> EP : read receipt
+EP -> R : HGETALL civic:receipt:{id}
+R --> EP : status, ticket_id
+EP --> IC : receipt
+IC --> App : 200 {status ACCEPTED or MERGED, ticket_id}
+deactivate IC
+App -> Citizen : shows the ticket
+deactivate App
+
+legend right
+  <b>Notation key</b> (UML 2.5 sequence diagram)
+  ->   synchronous call (solid line, filled head)
+  ->>  asynchronous message (open head)
+  -->  return / reply (dashed line)
+  Bar on a lifeline = activation (component busy)
+  alt / opt / loop = combined fragments
+  Shaded box = container from Figure 4
+  Cylinder = data store
+  ----
+  Every client call passes the API Gateway (Nginx)
+  and the service's API Router & Auth Guard;
+  both are left out to keep the figure readable.
+  The worker consumer reuses the Civic service's
+  Geo Rules and Repository packages (Section 3.3).
+endlegend
+
+@enduml
