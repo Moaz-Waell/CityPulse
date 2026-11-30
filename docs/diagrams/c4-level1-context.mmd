@@ -1,0 +1,60 @@
+---
+title: "[System Context] CityPulse (C4 Level 1)"
+---
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 60, "rankSpacing": 90, "htmlLabels": true, "wrappingWidth": 330}, "themeVariables": {"fontFamily": "Arial", "fontSize": "14px"}}}%%
+flowchart TB
+
+  classDef person fill:#08427B,stroke:#052E56,color:#ffffff,stroke-width:2px
+  classDef staff fill:#1168BD,stroke:#0B4884,color:#ffffff,stroke-width:2px
+  classDef system fill:#1168BD,stroke:#0B4884,color:#ffffff,stroke-width:2px
+  classDef external fill:#8C8C8C,stroke:#6B6B6B,color:#ffffff,stroke-width:2px
+  classDef container fill:#438DD5,stroke:#2E6295,color:#ffffff,stroke-width:2px
+  classDef store fill:#438DD5,stroke:#2E6295,color:#ffffff,stroke-width:2px
+  classDef inmem fill:#D9534F,stroke:#A94442,color:#ffffff,stroke-width:2px
+  classDef pii stroke:#C62828,stroke-width:5px
+  classDef legendBox fill:#FAFAFA,stroke:#999999,color:#222222
+
+  subgraph PEOPLE[" "]
+    direction LR
+    citizen(["<b>Verified Citizen</b><br/><i>[Person]</i><br/><span style='font-size:12px'>Signs up once with e-KYC, reports civic issues,<br/>sends SOS alerts, confirms or disputes repairs</span>"])
+    crew(["<b>Field Crew Worker</b><br/><i>[Person]</i><br/><span style='font-size:12px'>Receives nearby work orders,<br/>uploads on-site proof photos</span>"])
+    dispatcher(["<b>Emergency Dispatcher</b><br/><i>[Person]</i><br/><span style='font-size:12px'>Tracks live SOS alerts and GPS,<br/>dispatches units, assigns work orders</span>"])
+    manager(["<b>Municipal Manager</b><br/><i>[Person]</i><br/><span style='font-size:12px'>Reviews disputes, crew ratings,<br/>response times and heatmaps</span>"])
+  end
+  cityPulse["<b>CityPulse</b><br/><i>[Software System]</i><br/><span style='font-size:12px'>Civic issue reporting with 30 m duplicate merging,<br/>emergency SOS with live tracking, field repair workflow<br/>and citizen feedback, behind one-time e-KYC</span>"]
+  subgraph EXT[" "]
+    direction LR
+    maps["<b>Maps &amp; Geocoding</b><br/><i>[External System]</i><br/><span style='font-size:12px'>Mapbox or Google Maps Platform:<br/>map tiles and reverse geocoding</span>"]
+    twilio["<b>Twilio</b><br/><i>[External System]</i><br/><span style='font-size:12px'>SMS for OTP codes, programmable<br/>voice for dispatcher calls</span>"]
+    fcm["<b>Firebase Cloud Messaging</b><br/><i>[External System]</i><br/><span style='font-size:12px'>Push notifications to Android<br/>and iOS devices (APNs relay)</span>"]
+  end
+  citizen -->|"Signs up, reports issues,<br/>sends SOS alerts using<br/>[Mobile app]"| cityPulse
+  crew -->|"Gets work orders and<br/>uploads proof photos using<br/>[Mobile app]"| cityPulse
+  dispatcher -->|"Monitors SOS alerts and<br/>assigns work orders using<br/>[Web console]"| cityPulse
+  manager -->|"Reviews disputes and<br/>analytics using<br/>[Web console]"| cityPulse
+  cityPulse -->|"Gets map tiles and<br/>reverse geocoding from<br/>[HTTPS/JSON]"| maps
+  cityPulse -->|"Sends OTP SMS and bridges<br/>dispatcher-citizen calls via<br/>[HTTPS/JSON]"| twilio
+  cityPulse -->|"Sends push notifications<br/>to phones through<br/>[HTTPS/JSON]"| fcm
+  subgraph LEGEND["Legend"]
+    direction LR
+    lgP(["Person"])
+    lgS["Software system in scope"]
+    lgE["External software system"]
+    lgA["Source"]
+    lgB["Target"]
+  end
+  lgA -->|"One-way relationship:<br/>verb phrase + [protocol]"| lgB
+  EXT ~~~ LEGEND
+  class citizen person
+  class crew,dispatcher,manager staff
+  class cityPulse system
+  class maps,twilio,fcm external
+  class lgP person
+  class lgS system
+  class lgE external
+  class lgA,lgB legendBox
+  style PEOPLE fill:none,stroke:none
+  style EXT fill:none,stroke:none
+  style LEGEND fill:#FFFFFF,stroke:#999999,stroke-dasharray:4 3
+  linkStyle 0,1,2,3,4,5,6,7 stroke:#555555,stroke-width:2px
+  linkStyle 8 stroke-width:0px,fill:none

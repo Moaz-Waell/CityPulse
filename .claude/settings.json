@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./infra/secrets/**)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./**/google-services.json)",
+      "Read(./**/*service-account*.json)",
+      "Bash(git push origin main:*)",
+      "Bash(git push origin dev:*)",
+      "Bash(git push --force:*)"
+    ]
+  }
+}
