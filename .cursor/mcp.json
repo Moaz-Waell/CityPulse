@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "context7": { "url": "https://mcp.context7.com/mcp" },
+    "dart": { "command": "dart", "args": ["mcp-server"] },
+    "playwright": { "command": "npx", "args": ["@playwright/mcp@latest"] }
+  }
+}
