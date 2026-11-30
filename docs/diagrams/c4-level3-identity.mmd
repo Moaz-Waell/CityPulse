@@ -1,0 +1,80 @@
+%%{init: {"flowchart": {"curve": "basis", "nodeSpacing": 45, "rankSpacing": 70, "htmlLabels": true, "padding": 12}, "themeVariables": {"fontFamily": "Arial", "fontSize": "13px"}}}%%
+flowchart TB
+  %% [Component] CityPulse - Identity & e-KYC Service (C4 Level 3)
+  T["<b>[Component] CityPulse - Identity & e-KYC Service (C4 Level 3)</b>"]:::note
+  GW{{"<b>API Gateway</b><br/><i>[Container: Nginx 1.30]</i><br/><span style='font-size:11px'>TLS, routing, rate limits</span>"}}:::container
+  DB[("<b>Identity Database</b><br/><i>[Container: PostgreSQL 18]</i><br/><span style='font-size:11px'>users, kyc_records, tokens</span>")]:::pii
+  WK[["<b>Background Worker</b><br/><i>[Container: Python 3.15]</i><br/><span style='font-size:11px'>kyc.verify and notify.outbound consumers</span>"]]:::container
+  MAP["<b>Maps & Geocoding</b><br/><i>[Software System]</i><br/><span style='font-size:11px'>Mapbox or Google Maps</span>"]:::ext
+  subgraph B["Identity & e-KYC Service [Container: Python 3.15, FastAPI 0.163]"]
+    PRF["<b>Profile Controller</b><br/><i>[Component: FastAPI router]</i><br/><span style='font-size:11px'>Profile, device tokens, staff accounts and roles</span>"]:::component
+    GEOC["<b>Geocoding Client</b><br/><i>[Component: httpx]</i><br/><span style='font-size:11px'>Reverse geocoding with timeout, retry and circuit breaker</span>"]:::component
+    ADR["<b>Address Controller</b><br/><i>[Component: FastAPI router]</i><br/><span style='font-size:11px'>Home pin and manual address details</span>"]:::component
+    RT["<b>API Router & Auth Guard</b><br/><i>[Component: FastAPI router, PyJWT]</i><br/><span style='font-size:11px'>Public routes for sign-up and login; JWT check on all others</span>"]:::component
+    REPO["<b>Identity Repository</b><br/><i>[Component: SQLAlchemy 2, asyncpg]</i><br/><span style='font-size:11px'>All reads and writes to identity_db</span>"]:::component
+    KYC["<b>Onboarding Controller</b><br/><i>[Component: FastAPI router, boto3]</i><br/><span style='font-size:11px'>Sign-up, OTP request and verify, KYC upload URLs, submission and status</span>"]:::piicomp
+    SES["<b>Session Controller</b><br/><i>[Component: FastAPI router]</i><br/><span style='font-size:11px'>Login, refresh, logout, public key endpoint</span>"]:::component
+    TOK["<b>Token Issuer</b><br/><i>[Component: PyJWT, RS256]</i><br/><span style='font-size:11px'>Signs access and refresh tokens with sub, role, kyc_status, phone</span>"]:::component
+    JOB["<b>Job Publisher</b><br/><i>[Component: redis-py]</i><br/><span style='font-size:11px'>Adds kyc.verify and notify.outbound messages</span>"]:::component
+  end
+  subgraph L["Legend"]
+    direction TB
+    LG1["Component"]:::component
+    LG2["Container"]:::container
+    LG3[("Database")]:::db
+    LG5["External system"]:::ext
+    LG6["Handles e-KYC personal data"]:::piicomp
+    LA1["Caller"]:::legendbox
+    LA2["Callee"]:::legendbox
+    LA3["Producer"]:::legendbox
+    LA4["Consumer"]:::legendbox
+  end
+  T ~~~ GW
+  GW -->|"Forwards /api/identity/* [HTTP/JSON]"| RT
+  ADR -->|"Saves address"| REPO
+  RT -->|"Dispatches request"| KYC
+  PRF -->|"Reads and writes profile, devices"| REPO
+  SES -->|"Gets signed tokens"| TOK
+  RT -->|"Dispatches request"| PRF
+  GEOC -->|"Reverse-geocodes [HTTPS/JSON]"| MAP
+  JOB -.->|"Sends kyc.verify and notify.outbound jobs [Redis Streams]"| WK
+  ADR -->|"Resolves pin to street"| GEOC
+  RT -->|"Dispatches request"| SES
+  REPO -->|"Reads and writes [SQL/TCP]"| DB
+  KYC -->|"Queues OTP SMS and kyc.verify"| JOB
+  SES -->|"Checks password, stores token hash"| REPO
+  RT -->|"Dispatches request"| ADR
+  KYC -->|"Creates user, OTP and KYC records"| REPO
+  LA1 -->|"Synchronous call [protocol]"| LA2
+  LA3 -.->|"Message on a Redis Stream"| LA4
+  TOK ~~~ REPO
+
+  classDef person fill:#08427B,stroke:#052E56,color:#fff
+  classDef container fill:#438DD5,stroke:#2E6295,color:#fff
+  classDef component fill:#85BBF0,stroke:#5D82A8,color:#000
+  classDef db fill:#438DD5,stroke:#2E6295,color:#fff
+  classDef mem fill:#C0392B,stroke:#7B241C,color:#fff
+  classDef ext fill:#999999,stroke:#6B6B6B,color:#fff
+  classDef pii fill:#438DD5,stroke:#C62828,stroke-width:4px,color:#fff
+  classDef piicomp fill:#85BBF0,stroke:#C62828,stroke-width:4px,color:#000
+  classDef legendbox fill:#FFFFFF,stroke:#BBBBBB,color:#000
+  classDef note fill:#FFFFFF,stroke:#FFFFFF,color:#333
+  linkStyle 1 stroke:#555555,stroke-width:1.5px
+  linkStyle 2 stroke:#555555,stroke-width:1.5px
+  linkStyle 3 stroke:#555555,stroke-width:1.5px
+  linkStyle 4 stroke:#555555,stroke-width:1.5px
+  linkStyle 5 stroke:#555555,stroke-width:1.5px
+  linkStyle 6 stroke:#555555,stroke-width:1.5px
+  linkStyle 7 stroke:#555555,stroke-width:1.5px
+  linkStyle 8 stroke:#E67E22,stroke-width:2px,stroke-dasharray:6 4
+  linkStyle 9 stroke:#555555,stroke-width:1.5px
+  linkStyle 10 stroke:#555555,stroke-width:1.5px
+  linkStyle 11 stroke:#555555,stroke-width:1.5px
+  linkStyle 12 stroke:#555555,stroke-width:1.5px
+  linkStyle 13 stroke:#555555,stroke-width:1.5px
+  linkStyle 14 stroke:#555555,stroke-width:1.5px
+  linkStyle 15 stroke:#555555,stroke-width:1.5px
+  linkStyle 16 stroke:#555555,stroke-width:1.5px
+  linkStyle 17 stroke:#E67E22,stroke-width:2px,stroke-dasharray:6 4
+  style B fill:#FFFFFF,stroke:#438DD5,stroke-width:2px,stroke-dasharray:8 4,color:#2E6295
+  style L fill:#FAFAFA,stroke:#BBBBBB,color:#333

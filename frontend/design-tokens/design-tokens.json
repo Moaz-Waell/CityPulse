@@ -1,0 +1,125 @@
+{
+  "$schema": "CityPulse design tokens v1.0 — single source of truth for Flutter + React. Do not hand-edit generated files; edit this file and regenerate.",
+  "meta": { "version": "1.0.0", "updated": "2026-11-29", "owner": "Group 7SE2" },
+
+  "color": {
+    "blue":  { "50": "#EEF4FB", "100": "#D5E3F5", "200": "#A9C6EA", "300": "#74A2DB", "400": "#4380C9", "500": "#2563B0", "600": "#1D4F94", "700": "#183F76", "800": "#132F58", "900": "#0D1F3B" },
+    "red":   { "50": "#FDF0EF", "100": "#FAD7D4", "300": "#F08C82", "500": "#D92D20", "600": "#B42318", "700": "#912018", "900": "#55160C" },
+    "ink":   { "0": "#FFFFFF", "25": "#F8F9FB", "50": "#F1F3F6", "100": "#E3E7ED", "200": "#C9D0DA", "300": "#A6B0BE", "400": "#7D8899", "500": "#5B6677", "600": "#444E5E", "700": "#313946", "800": "#1F2530", "900": "#12161D", "950": "#0A0D12" },
+    "green": { "50": "#E8F5EE", "300": "#75D6A3", "600": "#1E7F4F", "700": "#186A42", "900": "#0F2E20" },
+    "amber": { "50": "#FEF4E6", "300": "#FDB022", "500": "#F79009", "600": "#B54708", "700": "#93370D", "900": "#3A2108" },
+    "orange":{ "50": "#FFF1E8", "300": "#FDA27A", "600": "#C2410C", "700": "#B93815", "900": "#3D1608" },
+    "indigo":{ "50": "#EEF0FB", "600": "#3949AB", "700": "#3437A0" },
+    "teal":  { "50": "#E6F6F8", "600": "#0E7C86", "700": "#0B6474" },
+    "violet":{ "50": "#F4EBFF", "700": "#6927DA" }
+  },
+
+  "semantic": {
+    "light": {
+      "bg": "#F8F9FB", "surface": "#FFFFFF", "surfaceRaised": "#FFFFFF", "surfaceSunken": "#F1F3F6",
+      "border": "#E3E7ED", "borderStrong": "#C9D0DA",
+      "text": "#12161D", "textMuted": "#5B6677", "textInverse": "#FFFFFF",
+      "primary": "#1D4F94", "primaryHover": "#183F76", "onPrimary": "#FFFFFF", "primarySubtle": "#EEF4FB",
+      "emergency": "#B42318", "emergencyHover": "#912018", "onEmergency": "#FFFFFF", "emergencySubtle": "#FDF0EF",
+      "danger": "#B42318", "success": "#1E7F4F", "warning": "#B54708", "info": "#1D4F94",
+      "focusRing": "#4380C9"
+    },
+    "dark": {
+      "bg": "#0B0F15", "surface": "#121822", "surfaceRaised": "#18202C", "surfaceSunken": "#0A0D12",
+      "border": "#263041", "borderStrong": "#3A4658",
+      "text": "#E6EAF0", "textMuted": "#9AA5B5", "textInverse": "#0A0D12",
+      "primary": "#74A2DB", "primaryHover": "#A9C6EA", "onPrimary": "#0A0D12", "primarySubtle": "#132F58",
+      "emergency": "#D92D20", "emergencyHover": "#B42318", "onEmergency": "#FFFFFF", "emergencySubtle": "#55160C",
+      "danger": "#F08C82", "success": "#75D6A3", "warning": "#FDB022", "info": "#74A2DB",
+      "focusRing": "#74A2DB"
+    }
+  },
+
+  "status": {
+    "ticket": {
+      "SUBMITTED":          { "label": "Submitted",        "icon": "paper-plane-tilt", "light": ["#313946", "#E3E7ED"], "dark": ["#C9D0DA", "#263041"] },
+      "TRIAGED":            { "label": "Triaged",          "icon": "funnel",           "light": ["#183F76", "#EEF4FB"], "dark": ["#A9C6EA", "#132F58"] },
+      "ASSIGNED":           { "label": "Assigned",         "icon": "user-check",       "light": ["#3437A0", "#EEF0FB"], "dark": ["#C3C8F5", "#1E2150"] },
+      "EN_ROUTE":           { "label": "Crew en route",    "icon": "truck",            "light": ["#0B6474", "#E6F6F8"], "dark": ["#8EE0E8", "#0A2E33"] },
+      "IN_PROGRESS":        { "label": "In progress",      "icon": "wrench",           "light": ["#93370D", "#FEF4E6"], "dark": ["#FDB022", "#3A2108"] },
+      "RESOLVED":           { "label": "Fixed – confirm?", "icon": "check-circle",     "light": ["#186A42", "#E8F5EE"], "dark": ["#75D6A3", "#0F2E20"] },
+      "CLOSED_VERIFIED":    { "label": "Closed · verified","icon": "seal-check",       "light": ["#FFFFFF", "#1E7F4F"], "dark": ["#0A0D12", "#75D6A3"] },
+      "CLOSED_AUTO":        { "label": "Closed · auto",    "icon": "clock",            "light": ["#444E5E", "#E3E7ED"], "dark": ["#9AA5B5", "#1F2530"] },
+      "CLOSED_BY_MANAGER":  { "label": "Closed by manager","icon": "gavel",            "light": ["#1F2530", "#C9D0DA"], "dark": ["#E6EAF0", "#3A4658"] },
+      "DISPUTED_ESCALATED": { "label": "Disputed",         "icon": "warning-diamond",  "light": ["#B93815", "#FFF1E8"], "dark": ["#FDA27A", "#3D1608"] },
+      "REOPENED":           { "label": "Reopened",         "icon": "arrow-counter-clockwise", "light": ["#6927DA", "#F4EBFF"], "dark": ["#D6BBFB", "#2A1550"] },
+      "REJECTED":           { "label": "Rejected",         "icon": "x-circle",         "light": ["#5B6677", "#F1F3F6"], "dark": ["#9AA5B5", "#1F2530"] }
+    },
+    "receipt": {
+      "QUEUED":   { "label": "Sending…",   "light": ["#5B6677", "#F1F3F6"] },
+      "ACCEPTED": { "label": "Received",   "light": ["#186A42", "#E8F5EE"] },
+      "MERGED":   { "label": "Added as upvote", "light": ["#183F76", "#EEF4FB"] },
+      "FAILED":   { "label": "Not sent",   "light": ["#B42318", "#FDF0EF"] }
+    },
+    "emergency": {
+      "RECEIVED":     { "label": "New alert",     "icon": "siren",          "light": ["#FFFFFF", "#B42318"], "dark": ["#FFFFFF", "#B42318"], "pulse": true },
+      "ACKNOWLEDGED": { "label": "Acknowledged",  "icon": "eye",            "light": ["#912018", "#FAD7D4"], "dark": ["#F08C82", "#55160C"] },
+      "DISPATCHED":   { "label": "Unit dispatched","icon": "navigation-arrow","light": ["#3437A0", "#EEF0FB"], "dark": ["#C3C8F5", "#1E2150"] },
+      "ON_SCENE":     { "label": "On scene",      "icon": "map-pin",        "light": ["#0B6474", "#E6F6F8"], "dark": ["#8EE0E8", "#0A2E33"] },
+      "CLOSED":       { "label": "Closed",        "icon": "check",          "light": ["#444E5E", "#E3E7ED"], "dark": ["#9AA5B5", "#1F2530"] },
+      "CANCELLED":    { "label": "Cancelled",     "icon": "prohibit",       "light": ["#444E5E", "#E3E7ED"], "dark": ["#9AA5B5", "#1F2530"] },
+      "FALSE_ALARM":  { "label": "False alarm",   "icon": "bell-slash",     "light": ["#444E5E", "#E3E7ED"], "dark": ["#9AA5B5", "#1F2530"] }
+    },
+    "signalLost": { "label": "Signal lost", "ring": "#F79009", "fill": "#7D8899", "pattern": "dashed" },
+    "priority": {
+      "P1": { "label": "P1", "light": ["#FFFFFF", "#B42318"], "dark": ["#FFFFFF", "#B42318"] },
+      "P2": { "label": "P2", "light": ["#93370D", "#FEF4E6"], "dark": ["#FDB022", "#3A2108"] },
+      "P3": { "label": "P3", "light": ["#313946", "#E3E7ED"], "dark": ["#C9D0DA", "#263041"] }
+    },
+    "branch": {
+      "POLICE":       { "label": "Police",       "icon": "shield-star",    "color": "#3949AB", "on": "#FFFFFF" },
+      "AMBULANCE":    { "label": "Ambulance",    "icon": "first-aid",      "color": "#0E7C86", "on": "#FFFFFF" },
+      "FIRE":         { "label": "Firefighters", "icon": "fire",           "color": "#C2410C", "on": "#FFFFFF" },
+      "UNCLASSIFIED": { "label": "Unclassified", "icon": "siren",          "color": "#B42318", "on": "#FFFFFF" }
+    }
+  },
+
+  "dataviz": {
+    "category": { "ROADS": "#2563B0", "LIGHTING": "#F79009", "WATER": "#0E7C86", "WASTE": "#6927DA", "PARKS": "#1E7F4F" },
+    "heatRamp": ["#FEF4E6", "#FDB022", "#F79009", "#B54708", "#7A2E0E"],
+    "ratingStar": "#F79009"
+  },
+
+  "typography": {
+    "family": { "sans": "IBM Plex Sans", "sansArabic": "IBM Plex Sans Arabic", "mono": "IBM Plex Mono" },
+    "scale": {
+      "display": { "size": 32, "line": 40, "weight": 600, "tracking": -0.4 },
+      "h1":      { "size": 24, "line": 32, "weight": 600, "tracking": -0.2 },
+      "h2":      { "size": 20, "line": 28, "weight": 600, "tracking": -0.1 },
+      "h3":      { "size": 17, "line": 24, "weight": 600, "tracking": 0 },
+      "bodyLg":  { "size": 16, "line": 24, "weight": 400, "tracking": 0 },
+      "body":    { "size": 14, "line": 20, "weight": 400, "tracking": 0 },
+      "label":   { "size": 13, "line": 16, "weight": 500, "tracking": 0.1 },
+      "caption": { "size": 12, "line": 16, "weight": 400, "tracking": 0.1 },
+      "mono":    { "size": 13, "line": 20, "weight": 400, "tracking": 0 }
+    },
+    "arabicLineHeightExtra": 4
+  },
+
+  "space":  { "0": 0, "0_5": 2, "1": 4, "2": 8, "3": 12, "4": 16, "5": 20, "6": 24, "8": 32, "10": 40, "12": 48, "16": 64, "20": 80 },
+  "radius": { "xs": 4, "sm": 6, "md": 10, "lg": 16, "full": 999 },
+  "border": { "hairline": 1, "strong": 2, "focus": 2 },
+  "elevation": {
+    "light": {
+      "e0": "none",
+      "e1": "0 1px 2px rgba(18,22,29,0.06)",
+      "e2": "0 4px 12px rgba(18,22,29,0.10)",
+      "e3": "0 12px 32px rgba(18,22,29,0.16)"
+    },
+    "dark": { "e0": "none", "e1": "none", "e2": "0 0 0 1px #263041", "e3": "0 0 0 1px #3A4658" }
+  },
+  "motion": {
+    "durationMs": { "fast": 120, "base": 200, "slow": 320, "pulse": 1200, "holdToSend": 1000 },
+    "easing": { "standard": "cubic-bezier(0.2, 0, 0, 1)", "exit": "cubic-bezier(0.3, 0, 1, 1)" }
+  },
+  "size": {
+    "touchTargetMobile": 48, "controlWebDense": 32, "controlWebDefault": 40,
+    "sosBarHeight": 64, "panicButtonDiameter": 168, "iconSm": 16, "iconMd": 20, "iconLg": 24
+  },
+  "breakpoint": { "webConsoleMin": 1280, "webCompact": 1024 }
+}

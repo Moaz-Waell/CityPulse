@@ -1,0 +1,103 @@
+---
+title: "[Deployment] CityPulse – demo environment (Docker Compose on one Linux VM)"
+config:
+  flowchart:
+    curve: basis
+    nodeSpacing: 40
+    rankSpacing: 70
+    padding: 14
+    htmlLabels: true
+    wrappingWidth: 400
+---
+flowchart TB
+    %% CityPulse - Deployment View (SAD Section 3.5, Figure 12)
+    %% UML deployment concepts drawn in Mermaid: <<device>> and <<execution environment>> nodes are boxes (subgraphs),
+    %% <<container>> nodes carry their image and artifact, data containers are cylinders, managed/external services are clouds.
+
+    subgraph Clients["Client devices"]
+        subgraph Phone["&lt;&lt;device&gt;&gt; Citizen / crew phone · Android or iOS"]
+            AppArt["&lt;&lt;artifact&gt;&gt;<br/><b>CityPulse mobile app</b><br/>Flutter 3.50 build"]
+        end
+        subgraph PC["&lt;&lt;device&gt;&gt; Dispatcher / manager PC"]
+            subgraph Browser["&lt;&lt;execution environment&gt;&gt; Web browser"]
+                WebArt["&lt;&lt;artifact&gt;&gt;<br/><b>Web Console</b><br/>React 19.3 bundle"]
+            end
+        end
+    end
+
+    subgraph VM["&lt;&lt;device&gt;&gt; Application host · Linux VM, 4 vCPU, 8 GB RAM"]
+        subgraph Docker["&lt;&lt;execution environment&gt;&gt; Docker Engine + Compose"]
+            subgraph Edge["network: edge (published ports 80, 443)"]
+                GW["&lt;&lt;container&gt;&gt; <b>gateway</b><br/>nginx:1.30<br/>artifacts: nginx.conf + TLS cert,<br/>web-console static files<br/>(also joins backend)"]
+            end
+            subgraph Backend["network: backend (no published ports)"]
+                subgraph Tier["Application tier"]
+                    CivS["&lt;&lt;container&gt;&gt; <b>civic</b><br/>python:3.15-slim<br/>artifact: civic-service"]
+                    IdS["&lt;&lt;container&gt;&gt; <b>identity</b><br/>python:3.15-slim<br/>artifact: identity-service"]
+                    EmS["&lt;&lt;container&gt;&gt; <b>emergency</b><br/>python:3.15-slim<br/>artifact: emergency-service"]
+                    WkS["&lt;&lt;container&gt;&gt; <b>worker</b><br/>python:3.15-slim<br/>artifact: background-worker<br/>(civic, identity, emergency)"]
+                end
+                PG[("&lt;&lt;container&gt;&gt; <b>postgres</b><br/>postgis/postgis:18-3.6<br/>identity_db · citypulse_db<br/>volume pgdata")]
+                RD[("&lt;&lt;container&gt;&gt; <b>redis</b><br/>redis:8.10 · AOF<br/>volume redisdata")]
+            end
+        end
+    end
+
+    subgraph Ext["External services"]
+        MAPS@{ shape: cloud, label: "<b>Mapbox / Google Maps</b><br/>called by identity<br/>(reverse geocode)" }
+        TW@{ shape: cloud, label: "<b>Twilio</b><br/>called by emergency (Voice)<br/>and worker (SMS)" }
+        FCM@{ shape: cloud, label: "<b>Firebase Cloud Messaging</b><br/>called by worker (push)" }
+    end
+    ST@{ shape: cloud, label: "&lt;&lt;managed service&gt;&gt;<br/><b>Supabase Storage</b> · S3 API<br/>buckets: kyc-private, media" }
+
+    %% ---------- communication paths
+    Clients -->|"HTTPS, WSS :443"| GW
+    GW -->|"HTTP :8000"| CivS
+    GW -->|"HTTP :8000"| IdS
+    GW -->|"HTTP + WebSocket :8000"| EmS
+    Tier -->|"TCP 5432<br/>(own login per container)"| PG
+    Tier -->|"RESP 6379"| RD
+    Tier -->|"HTTPS 443"| Ext
+    Tier -->|"HTTPS S3 GET<br/>(worker: OCR read)"| ST
+    Clients -.->|"HTTPS presigned PUT / GET"| ST
+
+    %% ---------- legend
+    subgraph Legend["Legend (UML deployment notation in Mermaid)"]
+        direction TB
+        LDev["Box with &lt;&lt;device&gt;&gt; or<br/>&lt;&lt;execution environment&gt;&gt; = node"]
+        LCon["&lt;&lt;container&gt;&gt; = Docker container<br/>(image + deployed artifact)"]
+        LDb[("Cylinder = data store<br/>container with a volume")]
+        LCl@{ shape: cloud, label: "Cloud = managed or<br/>external service" }
+        LA["Source"] -->|"solid = communication path<br/>(protocol :port)"| LB["Target"]
+        LC["Client"] -.->|"dotted = direct client-to-<br/>storage transfer"| LD["Storage"]
+        LNote["An arrow from a frame (Client devices, Application tier)<br/>stands for the paths of the elements inside it;<br/>its label names them. Not drawn: Twilio call-status<br/>webhook to the gateway (443), FCM push to phones,<br/>map tiles loaded by both apps (Table 3.11)."]
+    end
+
+    ST ~~~ Legend
+
+    %% ---------- styles
+    classDef container fill:#EAF2FB,stroke:#1F4E79,stroke-width:1.5px,color:#0B2540
+    classDef artifact fill:#FFFFFF,stroke:#1F4E79,stroke-width:1px,color:#0B2540
+    classDef store fill:#FBEAEA,stroke:#8B0000,stroke-width:1.5px,color:#3B0000
+    classDef ext fill:#F2F2F2,stroke:#777777,stroke-width:1px,color:#222222
+    classDef legend fill:#FFFFFF,stroke:#999999,stroke-width:1px,color:#222222,font-size:12px
+    class GW,CivS,IdS,EmS,WkS,LCon container
+    class AppArt,WebArt,LA,LB,LC,LD,LDev artifact
+    class PG,RD,LDb store
+    class MAPS,TW,FCM,ST,LCl ext
+    class LNote legend
+
+    style Clients fill:#FAFAFA,stroke:#9DB7D5,stroke-dasharray:4 3
+    style Phone fill:#F4F8FC,stroke:#1F4E79
+    style PC fill:#F4F8FC,stroke:#1F4E79
+    style Browser fill:#FFFFFF,stroke:#1F4E79
+    style VM fill:#F4F8FC,stroke:#1F4E79,stroke-width:2px
+    style Docker fill:#FFFFFF,stroke:#1F4E79
+    style Edge fill:#FDFDF5,stroke:#9DB7D5,stroke-dasharray:4 3
+    style Backend fill:#FDFDF5,stroke:#9DB7D5,stroke-dasharray:4 3
+    style Tier fill:#F7FAFD,stroke:#1F4E79,stroke-dasharray:2 2
+    style Ext fill:#FAFAFA,stroke:#777777,stroke-dasharray:4 3
+    style Legend fill:#FFFFFF,stroke:#888888
+
+    linkStyle 0,1,2,3,4,5,6,7 stroke:#333333,stroke-width:1.4px
+    linkStyle 8 stroke:#2E7D32,stroke-width:1.4px,stroke-dasharray:4 4

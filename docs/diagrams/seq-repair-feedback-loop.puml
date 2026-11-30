@@ -1,0 +1,191 @@
+@startuml seq-repair-feedback-loop
+' CityPulse - Dynamic View (SAD Section 3.4) - Sequence #4
+' Assignment, on-site completion photo, citizen confirm/rate or dispute, manager decision, 72 h auto-close
+' FR-09, FR-10, FR-11, FR-12. Lifelines = C4 L3 components (Figure 5).
+
+title [Dynamic] Sequence #4 - Repair, completion proof and citizen feedback loop
+
+autonumber
+hide footbox
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam maxMessageSize 200
+skinparam ParticipantPadding 10
+skinparam BoxPadding 8
+skinparam sequenceMessageAlign center
+skinparam sequence {
+  ArrowColor #333333
+  LifeLineBorderColor #888888
+  ParticipantBorderColor #1F4E79
+  ParticipantBackgroundColor #EAF2FB
+  ActorBorderColor #1F4E79
+  ActorBackgroundColor #EAF2FB
+  BoxBorderColor #9DB7D5
+  GroupBorderColor #666666
+  GroupBackgroundColor #F5F5F5
+}
+skinparam database {
+  BorderColor #8B0000
+  BackgroundColor #FBEAEA
+}
+skinparam legend {
+  BackgroundColor #FFFFFF
+  BorderColor #888888
+  FontSize 11
+}
+
+participant "Web Console\n(Dispatcher / Manager)" as WC
+participant "Mobile App\n(Field crew)" as Crew
+participant "Mobile App\n(Reporter)" as Cit
+participant "Media Bucket\n[S3]" as S3
+box "Civic Workflow Service" #F2F7FC
+  participant "Workflow\nController" as WFC
+  participant "Feedback\nController" as FBC
+  participant "Media\nController" as MC
+  participant "Ticket State\nMachine" as TSM
+  participant "Geo\nRules" as GEO
+  participant "Civic\nRepository" as REPO
+  participant "Event\nPublisher" as EP
+end box
+database "Operations DB\n[civic schema]" as DB
+database "Realtime Store\n[Redis 8.10]" as R
+box "Background Worker" #F7F2FC
+  participant "notify.outbound consumer\n+ 72 h timer" as WK
+end box
+
+== Assignment ==
+WC -> WFC : POST /api/civic/tickets/{id}/assignments {crew_id}
+activate WFC
+WFC -> TSM : assign
+activate TSM
+TSM -> REPO : UPDATE ... WHERE status = :expected; INSERT work_orders ACTIVE;\nINSERT ticket_status_history
+activate REPO
+REPO -> DB : one transaction (partial unique: one ACTIVE order)
+deactivate REPO
+TSM -> EP : notify crew
+EP -> R : XADD notify.outbound
+deactivate TSM
+WFC --> WC : 201 {work_order}
+deactivate WFC
+WK -> R : XREADGROUP, XACK
+activate WK
+WK ->> Crew : push "New work order" (FCM)
+deactivate WK
+
+== Travel and work ==
+Crew -> WFC : GET /api/civic/work-orders/mine?lat&lng
+activate WFC
+WFC --> Crew : 200 orders sorted by distance
+deactivate WFC
+Crew -> WFC : POST /work-orders/{id}/status START_TRAVEL, later START_WORK
+activate WFC
+WFC -> TSM : ASSIGNED -> EN_ROUTE, then EN_ROUTE -> IN_PROGRESS
+activate TSM
+TSM -> REPO : UPDATE WHERE status = :expected; history row
+REPO -> DB : write
+deactivate TSM
+WFC --> Crew : 200
+deactivate WFC
+
+== Completion proof (in-app camera only, within 50 m) ==
+Crew -> Crew : take photo with in-app camera (gallery disabled),\nGPS and time stamped
+Crew -> MC : POST /api/civic/media/upload-urls {COMPLETION, ticket_id}
+activate MC
+MC -> REPO : crew of the caller holds the ACTIVE work order?
+REPO -> DB : SELECT
+MC --> Crew : 200 {key, url}
+deactivate MC
+Crew -> S3 : PUT photo (presigned)
+S3 --> Crew : 200
+Crew -> WFC : POST /work-orders/{id}/completion\n{media_key, capture_location, captured_at}
+activate WFC
+WFC -> GEO : capture_location within 50 m of the ticket?
+activate GEO
+GEO -> REPO : ST_DWithin(ticket.location, capture_location, 50)
+REPO -> DB : SELECT
+GEO --> WFC : distance_m
+deactivate GEO
+alt more than 50 m away, or photo older than 10 min
+  WFC --> Crew : 422 OUTSIDE_GEOFENCE {distance_m} or PHOTO_TOO_OLD
+else accepted
+  WFC -> TSM : IN_PROGRESS -> RESOLVED
+  activate TSM
+  TSM -> REPO : ticket RESOLVED; ticket_media COMPLETION;\nwork order COMPLETED; history row
+  REPO -> DB : one transaction
+  TSM -> EP : notify reporter and upvoters
+  EP -> R : XADD notify.outbound
+  deactivate TSM
+  WFC --> Crew : 200
+end
+deactivate WFC
+WK -> R : XREADGROUP, XACK
+activate WK
+WK ->> Cit : push "Repair done: before and after photos"
+deactivate WK
+
+== Citizen feedback (reporter only) ==
+alt Confirm fix
+  Cit -> FBC : POST /api/civic/tickets/{id}/confirmation {speed_rating, quality_rating, comment}
+  activate FBC
+  FBC -> TSM : RESOLVED -> CLOSED_VERIFIED
+  activate TSM
+  TSM -> REPO : INSERT ratings (CHECK 1 to 5); history row
+  REPO -> DB : one transaction
+  deactivate TSM
+  FBC --> Cit : 201
+  deactivate FBC
+else Dispute fix
+  Cit -> MC : POST /media/upload-urls {DISPUTE, ticket_id}
+  activate MC
+  MC --> Cit : 200 {key, url}
+  deactivate MC
+  Cit -> S3 : PUT new photo (presigned)
+  Cit -> FBC : POST /api/civic/tickets/{id}/disputes {reason, media_key}
+  activate FBC
+  FBC -> TSM : RESOLVED -> DISPUTED_ESCALATED
+  activate TSM
+  TSM -> REPO : INSERT disputes OPEN, ticket_media DISPUTE; history row
+  REPO -> DB : one transaction
+  TSM -> EP : notify managers
+  EP -> R : XADD notify.outbound
+  deactivate TSM
+  FBC --> Cit : 201
+  deactivate FBC
+  WC -> FBC : GET /disputes?status=OPEN, then\nPOST /disputes/{id}/decision {ACCEPT or REJECT, reason}
+  activate FBC
+  alt manager accepts
+    FBC -> TSM : DISPUTED_ESCALATED -> REOPENED
+    TSM -> REPO : dispute ACCEPTED; history row
+    REPO -> DB : write
+    FBC --> WC : 200 (ticket goes back to Assignment above)
+  else manager rejects
+    FBC -> TSM : DISPUTED_ESCALATED -> CLOSED_BY_MANAGER
+    TSM -> REPO : dispute REJECTED with reason; history row
+    REPO -> DB : write
+    FBC --> WC : 200
+  end
+  FBC -> EP : notify reporter of the decision
+  EP -> R : XADD notify.outbound
+  deactivate FBC
+else no answer for 72 h
+  WK -> DB : timer (Civic module): UPDATE tickets SET CLOSED_AUTO\nWHERE status = RESOLVED AND resolved_at < now() - 72 h;\nhistory row with actor NULL
+end
+
+legend right
+  <b>Notation key</b> (UML 2.5 sequence diagram)
+  ->   synchronous call (solid line, filled head)
+  ->>  asynchronous message (open head)
+  -->  return / reply (dashed line)
+  Bar on a lifeline = activation (component busy)
+  alt / opt / loop = combined fragments
+  Shaded box = container from Figure 4
+  Cylinder = data store
+  ----
+  Every client call passes the API Gateway (Nginx)
+  and the service's API Router & Auth Guard;
+  both are left out to keep the figure readable.
+  An illegal state change returns 409 (Table 1.4).
+endlegend
+
+@enduml

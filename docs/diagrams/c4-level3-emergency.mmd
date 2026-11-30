@@ -1,0 +1,84 @@
+%%{init: {"flowchart": {"curve": "basis", "nodeSpacing": 45, "rankSpacing": 70, "htmlLabels": true, "padding": 12}, "themeVariables": {"fontFamily": "Arial", "fontSize": "13px"}}}%%
+flowchart TB
+  %% [Component] CityPulse - Emergency Realtime Service (C4 Level 3)
+  T["<b>[Component] CityPulse - Emergency Realtime Service (C4 Level 3)</b>"]:::note
+  GW{{"<b>API Gateway</b><br/><i>[Container: Nginx 1.30]</i><br/><span style='font-size:11px'>TLS, routing, WebSocket upgrade</span>"}}:::container
+  RS[("<b>Realtime Store</b><br/><i>[Container: Redis 8.10]</i><br/><span style='font-size:11px'>Live keys, channel, streams</span>")]:::mem
+  WK[["<b>Background Worker</b><br/><i>[Container: Python 3.15]</i><br/><span style='font-size:11px'>emergency.archive consumer, 90-day phone purge</span>"]]:::container
+  DB[("<b>Operations Database</b><br/><i>[Container: PostgreSQL 18, PostGIS 3.6]</i><br/><span style='font-size:11px'>Schema emergency</span>")]:::db
+  TW["<b>Twilio</b><br/><i>[Software System]</i><br/><span style='font-size:11px'>Voice API</span>"]:::ext
+  subgraph B["Emergency Realtime Service [Container: Python 3.15, FastAPI 0.163, WebSockets]"]
+    TRK["<b>Live Tracking Handler</b><br/><i>[Component: FastAPI WebSocket]</i><br/><span style='font-size:11px'>Receives a GPS point every 3 s from the citizen app</span>"]:::component
+    FEED["<b>Dispatcher Feed Hub</b><br/><i>[Component: FastAPI WebSocket]</i><br/><span style='font-size:11px'>Holds console connections and pushes new alerts and positions</span>"]:::component
+    LSM["<b>Emergency State Machine</b><br/><i>[Component: Python module]</i><br/><span style='font-size:11px'>Allows only legal transitions, bumps the event sequence</span>"]:::component
+    RG["<b>Realtime Gateway</b><br/><i>[Component: redis-py]</i><br/><span style='font-size:11px'>Live alert hash, GEO set, trail list, Pub/Sub, archive and notify streams</span>"]:::component
+    SOS["<b>SOS Intake Handler</b><br/><i>[Component: FastAPI router, boto3]</i><br/><span style='font-size:11px'>Accepts SOS under 10 KB with an idempotency key; signs the audio upload URL</span>"]:::component
+    RT["<b>API Router & Auth Guard</b><br/><i>[Component: FastAPI router, PyJWT]</i><br/><span style='font-size:11px'>Verifies the RS256 JWT locally on REST and WebSocket requests, checks the role</span>"]:::component
+    HIST["<b>History Reader</b><br/><i>[Component: SQLAlchemy 2, asyncpg]</i><br/><span style='font-size:11px'>Read-only queries on the emergency schema</span>"]:::component
+    CALL["<b>Call Controller</b><br/><i>[Component: FastAPI router, Twilio SDK]</i><br/><span style='font-size:11px'>Starts the FR-13 bridged call; validates Twilio status callbacks</span>"]:::component
+    LCM["<b>Lifecycle Controller</b><br/><i>[Component: FastAPI router]</i><br/><span style='font-size:11px'>Acknowledge, classify, dispatch, on scene, close, false alarm, cancel; alert history</span>"]:::component
+  end
+  subgraph L["Legend"]
+    direction TB
+    LG1["Component"]:::component
+    LG2["Container"]:::container
+    LG3[("Database")]:::db
+    LG4[("In-memory store")]:::mem
+    LG5["External system"]:::ext
+    LA1["Caller"]:::legendbox
+    LA2["Callee"]:::legendbox
+    LA3["Producer"]:::legendbox
+    LA4["Consumer"]:::legendbox
+  end
+  T ~~~ GW
+  GW -->|"Forwards /api/emergency/* and /ws/emergency/* [HTTP, WebSocket]"| RT
+  LSM -->|"Updates alert, queues STATUS_CHANGED"| RG
+  LCM -->|"Applies status change"| LSM
+  HIST -->|"Reads [SQL/TCP]"| DB
+  FEED -->|"Subscribes to dispatch channel"| RG
+  RT -->|"Dispatches request"| CALL
+  TRK -->|"Adds GPS point"| RG
+  RG -.->|"Sends emergency.archive and notify.outbound events [Redis Streams]"| WK
+  RG -->|"Reads, writes, publishes [RESP]"| RS
+  RT -->|"Opens tracking socket"| TRK
+  RT -->|"Opens console socket"| FEED
+  RT -->|"Dispatches request"| SOS
+  RT -->|"Dispatches request"| LCM
+  CALL -->|"Starts bridged call [HTTPS]"| TW
+  SOS -->|"Stores and publishes alert, queues ALERT_RECEIVED"| RG
+  CALL -->|"Reads phone, queues call events"| RG
+  LCM -->|"Reads past alerts"| HIST
+  LA1 -->|"Synchronous call [protocol]"| LA2
+  LA3 -.->|"Message on a Redis Stream"| LA4
+
+  classDef person fill:#08427B,stroke:#052E56,color:#fff
+  classDef container fill:#438DD5,stroke:#2E6295,color:#fff
+  classDef component fill:#85BBF0,stroke:#5D82A8,color:#000
+  classDef db fill:#438DD5,stroke:#2E6295,color:#fff
+  classDef mem fill:#C0392B,stroke:#7B241C,color:#fff
+  classDef ext fill:#999999,stroke:#6B6B6B,color:#fff
+  classDef pii fill:#438DD5,stroke:#C62828,stroke-width:4px,color:#fff
+  classDef piicomp fill:#85BBF0,stroke:#C62828,stroke-width:4px,color:#000
+  classDef legendbox fill:#FFFFFF,stroke:#BBBBBB,color:#000
+  classDef note fill:#FFFFFF,stroke:#FFFFFF,color:#333
+  linkStyle 1 stroke:#555555,stroke-width:1.5px
+  linkStyle 2 stroke:#555555,stroke-width:1.5px
+  linkStyle 3 stroke:#555555,stroke-width:1.5px
+  linkStyle 4 stroke:#555555,stroke-width:1.5px
+  linkStyle 5 stroke:#555555,stroke-width:1.5px
+  linkStyle 6 stroke:#555555,stroke-width:1.5px
+  linkStyle 7 stroke:#555555,stroke-width:1.5px
+  linkStyle 8 stroke:#E67E22,stroke-width:2px,stroke-dasharray:6 4
+  linkStyle 9 stroke:#555555,stroke-width:1.5px
+  linkStyle 10 stroke:#555555,stroke-width:1.5px
+  linkStyle 11 stroke:#555555,stroke-width:1.5px
+  linkStyle 12 stroke:#555555,stroke-width:1.5px
+  linkStyle 13 stroke:#555555,stroke-width:1.5px
+  linkStyle 14 stroke:#555555,stroke-width:1.5px
+  linkStyle 15 stroke:#555555,stroke-width:1.5px
+  linkStyle 16 stroke:#555555,stroke-width:1.5px
+  linkStyle 17 stroke:#555555,stroke-width:1.5px
+  linkStyle 18 stroke:#555555,stroke-width:1.5px
+  linkStyle 19 stroke:#E67E22,stroke-width:2px,stroke-dasharray:6 4
+  style B fill:#FFFFFF,stroke:#438DD5,stroke-width:2px,stroke-dasharray:8 4,color:#2E6295
+  style L fill:#FAFAFA,stroke:#BBBBBB,color:#333

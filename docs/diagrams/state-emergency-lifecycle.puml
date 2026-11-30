@@ -1,0 +1,50 @@
+@startuml state-emergency-lifecycle
+' CityPulse — Emergency SOS Lifecycle (UML State Machine Diagram)
+' Owner: Emergency Realtime Service · Save as docs/diagrams/state-emergency-lifecycle.puml
+title CityPulse — Emergency SOS Lifecycle (UML State Machine)
+
+hide empty description
+
+state "Live tracking active (Redis GEO, ping every 3 s)" as TRACKING {
+  state RECEIVED : SOS payload < 10 KB stored in Redis\nreceipt < 500 ms
+  state ACKNOWLEDGED : dispatcher opened alert\n(UNCLASSIFIED alerts get classified)
+  state DISPATCHED : unit sent
+  state ON_SCENE : unit arrived
+}
+
+state CLOSED : trail archived as\nPostGIS LINESTRING
+state CANCELLED : citizen cancelled
+state FALSE_ALARM : marked by dispatcher
+
+[*] --> RECEIVED : POST /sos (Police / Ambulance /\nFirefighters / Immediate SOS)
+RECEIVED --> ACKNOWLEDGED : open alert / Dispatcher
+ACKNOWLEDGED --> DISPATCHED : dispatch unit / Dispatcher
+DISPATCHED --> ON_SCENE : unit arrives / Dispatcher
+ON_SCENE --> CLOSED : close incident / Dispatcher
+
+RECEIVED --> CANCELLED : cancel / Citizen
+ACKNOWLEDGED --> CANCELLED : cancel / Citizen
+RECEIVED --> FALSE_ALARM : mark false / Dispatcher
+ACKNOWLEDGED --> FALSE_ALARM : mark false / Dispatcher
+
+CLOSED --> [*]
+CANCELLED --> [*]
+FALSE_ALARM --> [*]
+
+note bottom of TRACKING
+  FR-13 call trigger available from RECEIVED onward.
+  Unclassified "Immediate SOS" = priority P1.
+  Optional 10 s audio clip uploaded after RECEIVED
+  via presigned URL (keeps first payload < 10 KB).
+end note
+
+legend right
+  |= Notation |= Meaning |
+  | Rounded box | State of an emergency alert |
+  | Composite box | States during which live GPS streaming is active |
+  | ● (filled circle) | Initial pseudostate |
+  | ◉ (bullseye) | Final state |
+  | event / actor | Transition trigger and who performs it |
+  | On any final state | GPS WebSocket closed; worker archives trail (emergency.archive stream) |
+endlegend
+@enduml

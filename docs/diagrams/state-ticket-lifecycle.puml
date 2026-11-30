@@ -1,0 +1,70 @@
+@startuml state-ticket-lifecycle
+' CityPulse — Unified Civic Ticket State Machine (UML State Machine Diagram)
+' Owner: Civic Workflow Service · Save as docs/diagrams/state-ticket-lifecycle.puml
+title CityPulse — Civic Ticket Lifecycle (UML State Machine)
+
+hide empty description
+
+state "Intake (Redis Stream, not persisted as a ticket)" as INTAKE {
+  state QUEUED : receipt created\nPOST /tickets -> 202 Accepted
+  state "MERGED" as MERGED : duplicate found within 30 m\n-> upvote added
+  state "FAILED" as FAILED : validation error
+}
+
+[*] --> QUEUED : citizen submits report
+QUEUED --> MERGED : [open ticket within 30 m,\nsame category]
+QUEUED --> FAILED : [invalid payload]
+QUEUED --> SUBMITTED : [no duplicate]\n/ worker inserts in transaction
+MERGED --> [*]
+FAILED --> [*]
+
+state SUBMITTED : stored in PostGIS
+state TRIAGED : priority + category confirmed
+state ASSIGNED : work order created for crew
+state EN_ROUTE : crew travelling
+state IN_PROGRESS : crew on site
+state RESOLVED : completion photo\nwithin 50 m of pin
+state DISPUTED_ESCALATED : citizen dispute photo\nmanager alerted
+state REOPENED : dispute accepted
+state CLOSED_VERIFIED : confirmed + 2 ratings
+state CLOSED_BY_MANAGER : dispute rejected\nwith reason
+state CLOSED_AUTO : no response in 72 h
+state REJECTED : spam / invalid /\nout of scope
+
+SUBMITTED --> TRIAGED : triage / Dispatcher, Manager
+SUBMITTED --> ASSIGNED : assign / Dispatcher, Manager
+SUBMITTED --> REJECTED : reject / Dispatcher, Manager
+TRIAGED --> ASSIGNED : assign / Dispatcher, Manager
+TRIAGED --> REJECTED : reject / Dispatcher, Manager
+ASSIGNED --> ASSIGNED : reassign
+ASSIGNED --> EN_ROUTE : start trip / Crew
+EN_ROUTE --> IN_PROGRESS : arrive / Crew
+IN_PROGRESS --> RESOLVED : upload live photo\n[ST_DWithin(pin, photo_gps, 50)] / Crew
+RESOLVED --> CLOSED_VERIFIED : confirm + rate / Reporter
+RESOLVED --> DISPUTED_ESCALATED : dispute + photo / Reporter
+RESOLVED --> CLOSED_AUTO : after(72 h) / Worker timer
+DISPUTED_ESCALATED --> REOPENED : accept dispute / Manager
+DISPUTED_ESCALATED --> CLOSED_BY_MANAGER : reject dispute / Manager
+REOPENED --> ASSIGNED : reassign / Manager
+
+CLOSED_VERIFIED --> [*]
+CLOSED_BY_MANAGER --> [*]
+CLOSED_AUTO --> [*]
+REJECTED --> [*]
+
+note right of RESOLVED
+  "Open" set for the 30 m duplicate check:
+  SUBMITTED, TRIAGED, ASSIGNED, EN_ROUTE,
+  IN_PROGRESS, RESOLVED, DISPUTED_ESCALATED, REOPENED
+end note
+
+legend right
+  |= Notation |= Meaning |
+  | Rounded box | State of a civic ticket |
+  | Composite box (Intake) | Receipt states held in Redis only (24 h TTL) |
+  | ● (filled circle) | Initial pseudostate |
+  | ◉ (bullseye) | Final state |
+  | event [guard] / actor | Transition: trigger, condition, who performs it |
+  | Every transition | Logged in ticket_status_history; illegal moves return 409 Conflict |
+endlegend
+@enduml

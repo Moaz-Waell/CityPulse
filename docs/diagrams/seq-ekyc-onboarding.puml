@@ -1,0 +1,186 @@
+@startuml seq-ekyc-onboarding
+' CityPulse - Dynamic View (SAD Section 3.4) - Sequence #3
+' One-time e-KYC onboarding: OTP, address pin, ID + selfie upload, background verification
+' FR-01, FR-02; ASR-03; QA 5.3, 5.4. Lifelines = C4 L3 components (Figure 7).
+
+title [Dynamic] Sequence #3 - One-time e-KYC onboarding with background verification (QA 5.3, 5.4)
+
+autonumber
+hide footbox
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam maxMessageSize 200
+skinparam ParticipantPadding 10
+skinparam BoxPadding 8
+skinparam sequenceMessageAlign center
+skinparam sequence {
+  ArrowColor #333333
+  LifeLineBorderColor #888888
+  ParticipantBorderColor #1F4E79
+  ParticipantBackgroundColor #EAF2FB
+  ActorBorderColor #1F4E79
+  ActorBackgroundColor #EAF2FB
+  BoxBorderColor #9DB7D5
+  GroupBorderColor #666666
+  GroupBackgroundColor #F5F5F5
+}
+skinparam database {
+  BorderColor #8B0000
+  BackgroundColor #FBEAEA
+}
+skinparam legend {
+  BackgroundColor #FFFFFF
+  BorderColor #888888
+  FontSize 11
+}
+
+actor "Citizen" as Citizen
+participant "Mobile App\n[Flutter]" as App
+participant "KYC Document\nBucket [S3]" as S3
+box "Identity & e-KYC Service" #F2F7FC
+  participant "Onboarding\nController" as ONB
+  participant "Address\nController" as ADR
+  participant "Session\nController" as SESS
+  participant "Token\nIssuer" as TOK
+  participant "Identity\nRepository" as REPO
+  participant "Job\nPublisher" as JP
+end box
+database "Identity DB\n[identity_db]" as DB
+database "Realtime Store\n[Redis 8.10]" as R
+box "Background Worker (Identity module)" #F7F2FC
+  participant "kyc.verify\nconsumer" as KYC
+  participant "notify.outbound\nconsumer" as NOT
+end box
+participant "Maps API\n[external]" as MAPS
+participant "Twilio SMS / FCM\n[external]" as EXT
+
+== Step 1: account and phone OTP ==
+Citizen -> App : enters name, phone, password
+activate App
+App -> ONB : POST /api/identity/otp/request {phone, SIGNUP}
+activate ONB
+ONB -> REPO : save OTP attempt
+REPO -> DB : INSERT otp_attempts (code hash, expiry)
+ONB -> JP : queue SMS
+JP -> R : XADD notify.outbound notify.sms {to phone_number}
+ONB --> App : 202 {otp_id, expires_in 300}
+deactivate ONB
+NOT -> R : XREADGROUP notify-workers
+activate NOT
+NOT -> EXT : send SMS (retry, circuit breaker)
+NOT -> R : XACK + XDEL (code not kept in Redis)
+deactivate NOT
+EXT ->> Citizen : SMS code
+Citizen -> App : types code
+App -> ONB : POST /api/identity/signup {otp_id, code, name, phone, password}
+activate ONB
+ONB -> REPO : check code hash and attempt count;\ncreate user
+REPO -> DB : UPDATE otp_attempts; INSERT users (UNVERIFIED)
+ONB -> TOK : sign tokens
+TOK --> ONB : access (15 min) + refresh (30 days)
+ONB --> App : 201 {user, tokens}
+deactivate ONB
+
+== Step 2: home address pin ==
+Citizen -> App : drops pin on home
+App -> ADR : GET /api/identity/address/lookup?lat&lng
+activate ADR
+ADR -> MAPS : reverse geocode via Geocoding Client\n(2 s timeout, 1 retry, circuit breaker)
+alt answer received
+  MAPS --> ADR : governorate, district, street
+  ADR --> App : 200 address fields filled in
+else timeout or breaker open
+  ADR --> App : 503 GEOCODING_UNAVAILABLE
+  App -> Citizen : shows empty fields to type by hand
+end
+deactivate ADR
+Citizen -> App : adds building, floor, apartment
+App -> ADR : PUT /api/identity/me/address
+activate ADR
+ADR -> REPO : save address
+REPO -> DB : UPDATE users (home pin, address_details)
+ADR --> App : 200
+deactivate ADR
+
+== Step 3: National ID and selfie ==
+App -> ONB : POST /api/identity/kyc/upload-urls
+activate ONB
+ONB -> ONB : new kyc_record_id; sign 3 PUT URLs locally (15 min)
+ONB --> App : 200 {kyc_record_id, id_front, id_back, selfie}
+deactivate ONB
+Citizen -> App : scans ID front and back with the guided overlay;\ntakes liveness selfie
+loop id_front, id_back, selfie
+  App -> S3 : PUT image (presigned, server-side encryption)
+  S3 --> App : 200
+end
+App -> ONB : POST /api/identity/kyc {kyc_record_id, liveness}
+activate ONB
+ONB -> REPO : create attempt
+REPO -> DB : INSERT kyc_records PENDING;\nUPDATE users.kyc_status = PENDING
+ONB -> JP : queue verification
+JP -> R : XADD kyc.verify kyc.submitted
+ONB --> App : 202 {status PENDING}
+deactivate ONB
+App -> Citizen : progress screen
+
+== Step 4: background verification (1 to 5 s of CPU per job) ==
+KYC -> R : XREADGROUP kyc-workers
+activate KYC
+KYC -> S3 : GET id_front, id_back, selfie
+KYC -> KYC : OCR, liveness check, face match;\nnational_id_hmac = HMAC(ID number)
+KYC -> DB : BEGIN; check status still PENDING;\nlook for a VERIFIED record with the same hmac
+alt same National ID already verified on another account
+  KYC -> DB : kyc_records REJECTED (DUPLICATE_IDENTITY); COMMIT
+else a check failed (unreadable ID, face mismatch, liveness, missing upload)
+  KYC -> DB : kyc_records REJECTED (rejection_code); COMMIT
+else all checks passed
+  KYC -> KYC : encrypt ID number and OCR fields (AES-256-GCM, Crypto Vault)
+  KYC -> DB : kyc_records VERIFIED; users.kyc_status = VERIFIED; COMMIT
+end
+KYC -> R : XADD notify.outbound notify.push (KYC result), XACK
+deactivate KYC
+NOT -> R : XREADGROUP notify-workers
+activate NOT
+NOT -> DB : read device_tokens
+NOT -> EXT : FCM push
+deactivate NOT
+EXT ->> App : push "Verification finished"
+
+== Step 5: new token with the new KYC status ==
+App -> ONB : GET /api/identity/kyc/status (also polled while waiting)
+activate ONB
+ONB -> REPO : read status
+REPO -> DB : SELECT kyc_records, users
+ONB --> App : 200 {status VERIFIED or REJECTED + code}
+deactivate ONB
+opt status VERIFIED
+  App -> SESS : POST /api/identity/auth/refresh
+  activate SESS
+  SESS -> REPO : revoke old refresh token, store new hash
+  REPO -> DB : UPDATE / INSERT refresh_tokens
+  SESS -> TOK : sign tokens (kyc_status = VERIFIED)
+  TOK --> SESS : new pair
+  SESS --> App : 200 tokens
+  deactivate SESS
+  App -> Citizen : home screen; civic reporting unlocked
+end
+deactivate App
+
+legend right
+  <b>Notation key</b> (UML 2.5 sequence diagram)
+  ->   synchronous call (solid line, filled head)
+  ->>  asynchronous message (open head)
+  -->  return / reply (dashed line)
+  Bar on a lifeline = activation (component busy)
+  alt / opt / loop = combined fragments
+  Shaded box = container from Figure 4
+  Cylinder = data store
+  ----
+  Every client call passes the API Gateway (Nginx)
+  and the service's API Router & Auth Guard;
+  both are left out to keep the figure readable.
+  SOS works from Step 1 onward, whatever the KYC status.
+endlegend
+
+@enduml

@@ -1,0 +1,180 @@
+@startuml seq-sos-live-tracking
+' CityPulse - Dynamic View (SAD Section 3.4) - Sequence #1
+' Emergency SOS + live GPS tracking (QA 5.1, ASR-01), FR-06, FR-07, FR-08, FR-13
+' Lifelines = C4 Level 3 components (Figure 6). PlantUML sequence diagram, UML 2.5 notation.
+
+title [Dynamic] Sequence #1 - Emergency SOS, live tracking and dispatcher handling (QA 5.1)
+
+autonumber
+hide footbox
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam maxMessageSize 210
+skinparam ParticipantPadding 12
+skinparam BoxPadding 8
+skinparam sequenceMessageAlign center
+skinparam sequence {
+  ArrowColor #333333
+  LifeLineBorderColor #888888
+  ParticipantBorderColor #1F4E79
+  ParticipantBackgroundColor #EAF2FB
+  ActorBorderColor #1F4E79
+  ActorBackgroundColor #EAF2FB
+  BoxBorderColor #9DB7D5
+  GroupBorderColor #666666
+  GroupBackgroundColor #F5F5F5
+}
+skinparam database {
+  BorderColor #8B0000
+  BackgroundColor #FBEAEA
+}
+skinparam legend {
+  BackgroundColor #FFFFFF
+  BorderColor #888888
+  FontSize 11
+}
+
+actor "Citizen" as Citizen
+participant "Mobile App\n[Flutter]" as App
+box "Emergency Realtime Service" #F2F7FC
+  participant "SOS Intake\nHandler" as SOS
+  participant "Live Tracking\nHandler" as TRK
+  participant "Lifecycle\nController" as LC
+  participant "Call\nController" as CALL
+  participant "Realtime\nGateway" as RG
+  participant "Dispatcher\nFeed Hub" as HUB
+end box
+database "Realtime Store\n[Redis 8.10]" as R
+participant "Web Console\n[React]" as WC
+actor "Dispatcher" as Disp
+participant "Twilio Voice\n[external]" as TW
+box "Background Worker" #F7F2FC
+  participant "emergency.archive\nconsumer" as ARC
+end box
+database "Operations DB\n[emergency schema]" as DB
+
+== Alert intake (target: receipt < 500 ms, on the map < 1 s) ==
+Citizen -> App : taps SOS, picks branch + sub-type\n(or "Immediate SOS / Unsure")
+activate App
+App -> SOS : POST /api/emergency/sos\nIdempotency-Key, body < 10 KB
+activate SOS
+SOS -> RG : create alert(id, snapshot, seq = 1)
+activate RG
+RG -> R : SET NX emergency:idem:{user}:{key}
+alt key already used (client retry)
+  R --> RG : existing alert id
+  RG --> SOS : existing alert
+  SOS --> App : 200 existing alert (app re-attaches)
+else new alert
+  RG -> R : MULTI: HSET emergency:alert:{id}, GEOADD emergency:live,\nXADD emergency.archive ALERT_RECEIVED, PUBLISH emergency:dispatch alert.new, EXEC
+  R --> RG : OK
+  RG --> SOS : alert created
+  deactivate RG
+  SOS --> App : 201 {emergency_id, status RECEIVED, track_url}
+  deactivate SOS
+end
+R ->> HUB : alert.new (Pub/Sub)
+activate HUB
+HUB ->> WC : WSS alert.new (P1 first)
+deactivate HUB
+WC -> Disp : shows alert on live map
+
+== Live tracking (every 3 s while the citizen moves) ==
+App -> TRK : WSS /ws/emergency/{id}/track, first frame auth {token}
+activate TRK
+TRK --> App : ready {last_seq}
+loop every 3 s per active alert (all active alerts run in parallel)
+  App ->> TRK : gps {seq, lat, lng, acc, ts}
+  TRK -> RG : record position
+  activate RG
+  RG -> R : GEOADD emergency:live, SET emergency:pos:{id} EX 15,\nRPUSH + LTRIM emergency:trail:{id} 2000, PUBLISH position
+  deactivate RG
+  R ->> HUB : position
+  HUB ->> WC : WSS position
+end
+opt no GPS update for 15 s
+  HUB -> R : 5 s sweep: EXISTS emergency:pos:{id}
+  R --> HUB : 0 (key expired)
+  HUB ->> WC : WSS signal.lost
+end
+
+== Dispatcher handling ==
+Disp -> WC : Acknowledge (classify a panic SOS)
+WC -> LC : POST /api/emergency/{id}/acknowledge\n{branch, sub_type, priority}
+activate LC
+LC -> RG : transition RECEIVED -> ACKNOWLEDGED, seq + 1
+activate RG
+RG -> R : HSET status, HINCRBY seq, XADD STATUS_CHANGED,\nPUBLISH alert.updated
+deactivate RG
+LC --> WC : 200 alert
+deactivate LC
+R ->> TRK : alert.updated
+TRK ->> App : status ACKNOWLEDGED
+
+opt FR-13 direct call
+  Disp -> WC : Call
+  WC -> CALL : POST /api/emergency/{id}/call
+  activate CALL
+  CALL -> TW : create call (dispatcher line, citizen number from alert)
+  activate TW
+  TW --> CALL : call SID
+  CALL -> RG : save SID, XADD CALL_REQUESTED
+  CALL --> WC : 202 {call_id, QUEUED}
+  deactivate CALL
+  TW ->> Disp : rings dispatcher line
+  TW ->> Citizen : bridges call (number never shown on console)
+  TW ->> CALL : POST /api/emergency/twilio/call-status (signed)
+  activate CALL
+  CALL -> RG : XADD CALL_STATUS, PUBLISH call.updated
+  CALL --> TW : 204
+  deactivate CALL
+  deactivate TW
+end
+
+Disp -> WC : Dispatch, On scene, Close
+WC -> LC : POST /dispatch, /on-scene, /close
+activate LC
+LC -> RG : transitions, final state CLOSED
+activate RG
+RG -> R : HSET status, ZREM emergency:live,\nXADD STATUS_CHANGED + ALERT_CLOSED, PUBLISH
+deactivate RG
+LC --> WC : 200
+deactivate LC
+R ->> TRK : alert.updated CLOSED
+TRK ->> App : close 4000 (stop tracking)
+deactivate TRK
+deactivate App
+
+== Archiving (off the hot path, usually within a few seconds) ==
+loop for each event on emergency.archive
+  ARC -> R : XREADGROUP archive-workers
+  activate ARC
+  R --> ARC : event {type, seq, snapshot, detail}
+  ARC -> DB : BEGIN; upsert emergencies WHERE last_event_seq < seq;\ninsert child row (unique source_event_id); COMMIT
+  opt event = ALERT_CLOSED
+    ARC -> R : LRANGE emergency:trail:{id}
+    ARC -> DB : INSERT emergency_tracks (LineString)
+    ARC -> R : DEL emergency:trail:{id}
+  end
+  ARC -> R : XACK
+  deactivate ARC
+end
+
+legend right
+  <b>Notation key</b> (UML 2.5 sequence diagram)
+  ->   synchronous call (solid line, filled head)
+  ->>  asynchronous message (open head)
+  -->  return / reply (dashed line)
+  Bar on a lifeline = activation (component busy)
+  alt / opt / loop = combined fragments
+  Shaded box = container from Figure 4
+  Cylinder = data store
+  ----
+  Every client call passes the API Gateway (Nginx)
+  and the service's API Router & Auth Guard;
+  both are left out to keep the figure readable.
+  Numbers give the order of the steps.
+endlegend
+
+@enduml
