@@ -48,3 +48,4 @@ Thumbs.db
 
 # load-test output
 tests/load/results/
+citypulse-secrets.txt
