@@ -1,7 +1,7 @@
 # CityPulse — Milestone 3 Implementation Kickoff Plan
 
 > **Repo path:** `docs/m3/M3_Kickoff_Plan.md` · Date: 29 Nov 2026 · Prepared by: Lead Architect (Claude Project) for Group 7SE2
-> **Status:** **G0 passed 29 Nov 2026** (D-M3-1 amended, D-M3-2..8 approved — see `progress_implementation.md`). Next: Human Setup H-01..H-05 (`docs/m3/M3_Human_Setup_Guide.md`), then Phase 0 prompts.
+> **Status:** G0 passed 29 Nov 2026. **Amended 1 Dec 2026: zero-cost stack** (ADR-011 WebRTC call, ADR-012 SMS gateway + OpenFreeMap/MapLibre + Nominatim, ADR-013 laptop-hosted, no VM). Next: close gate GH, then Phase 0 prompts.
 > Companion files: `CLAUDE.md` · `docs/m3/progress_implementation.md` · `docs/templates/TASK_PROMPT_TEMPLATE.md` · `docs/templates/AGENT_REPORT_TEMPLATE.md` · `docs/design/DESIGN_SYSTEM.md` · `frontend/design-tokens/design-tokens.json` + `build_tokens.py`
 
 **Time reality check:** 10 days to 9 Dec, and M4 (ATAM) is due the same day. Plan = 8 short phases, 5 parallel tasks per phase, one gate per phase. Phases 2 and 3 do not depend on each other, so if a phase finishes early the next one starts early.
@@ -26,29 +26,21 @@
 
 **Rule for later schema changes:** new Alembic revision in your PR, created after rebasing on `dev`. CI fails if a package has two heads. Never edit a merged migration.
 
-### 1.2 Shared data for 5 teammates — without breaking `docker compose up`
+### 1.2 Environments — local on every laptop, demo on one laptop (ADR-013)
 
-You asked for one online DB + Redis that all 5 people share. A shared database is a good idea for *integration and demos*, but a bad idea as the *only* database during feature work, because:
+There is **no cloud VM and no shared dev server** (Azure for Students failed; every free VM needs a card). The M3 rubric only needs one command, so we use:
 
-- **Migrations collide.** If Zeyad applies his branch's migration to the shared DB, everyone else's code (still on `dev`) breaks.
-- **Redis Streams collide.** Every laptop runs a worker. Five workers in the same consumer group on a shared Redis will **steal each other's messages** — Shahd's half-finished worker would process Youstina's test report.
-- **Managed free tiers don't match our pinned stack** (PostgreSQL 18 + PostGIS 3.6, Redis 8.10, two databases, four logins), and free projects pause when idle.
-
-**Decision (D-M3-2): two environments, one compose file.**
-
-| Environment | Who uses it | Data | How it runs |
+| Environment | Who | Data | How it runs |
 |---|---|---|---|
-| **Local** (default) | Every member while coding | Own copy, built from the **same seed manifest** → everyone starts with identical users, categories, zones, crews (same UUIDs) | `docker compose up` on the laptop |
-| **Shared dev** ("dev-shared") | Everyone for integration testing; mobile/web members who don't want to run the backend; phase demos to the team | Real shared data that persists between days | Same `compose.yaml` + `compose.shared.yaml` on **one cloud VM** (Azure for Students, per SAD D8-1). Redeployed **only from the `dev` branch** (GitHub Action on push to `dev`, or `make deploy-shared` by Moaz until CI is ready). Migrations run there only from `dev`. |
+| **Local** (default) | Every member while coding | Own copy, built from the **same seed manifest** (same UUIDs on every laptop) | `docker compose up` (auto-loads `compose.override.yaml`) |
+| **Demo** | Gate demos and the final defense | Fresh seed + whatever is created during the demo | `docker compose -f compose.yaml -f compose.demo.yaml up -d --build` on the presenter's laptop (Moaz; Shahd as backup) |
 
-How teammates use the shared env:
-- **Apps:** point at it with config only — mobile `env/shared.json` (`API_BASE_URL=https://cp-dev.<ip>.sslip.io`), web `VITE_API_BASE=…`. No code change.
-- **Look at the shared DB/Redis:** Postgres and Redis are **not** exposed to the internet. Each member gets an SSH key on the VM and opens a tunnel:
-  `ssh -N -L 15432:localhost:5432 -L 16379:localhost:6379 cp@<vm-ip>` → connect DBeaver/pgAdmin to `localhost:15432`, RedisInsight to `localhost:16379`. (In `compose.shared.yaml` these ports are bound to the VM's `127.0.0.1` only.)
-- **Copy shared data to your laptop:** `make pull-shared-db` (pg_dump over the tunnel → restore into local). Useful to reproduce a bug someone found on shared.
-- **Never** point a laptop service or worker at the shared Redis/DB. Laptops consume only their own local Redis.
+- **Integration** happens on `dev`: CI on every PR, and each member pulls `dev` and runs it locally.
+- **Phones in the demo:** emulator or USB phone → `make android-ports`; a phone on the same Wi-Fi/hotspot → `API_BASE_URL=http://<laptop-LAN-IP>:8080` and `STORAGE_PUBLIC_ENDPOINT=http://<laptop-LAN-IP>:9000`.
+- **Temporary public HTTPS URL** (only if a device is on another network): `make tunnel` starts the optional `tunnel` service (Cloudflare Quick Tunnel, no account) and prints a `https://…trycloudflare.com` URL.
+- **Share a bug's data:** `make db-dump` → send the file offline → `make db-restore`. Never commit dumps.
 
-Final M3 demo: the same compose files on the demo VM (`compose.demo.yaml` adds HTTPS + Supabase Storage). The graders' path stays `git clone … && docker compose up` on any machine with Docker.
+
 
 ### 1.3 Docker — how it actually works for us
 
@@ -57,14 +49,15 @@ Final M3 demo: the same compose files on the demo VM (`compose.demo.yaml` adds H
 | Compose service | Image / build | Port inside | Published on laptop | Talks to |
 |---|---|---|---|---|
 | `gateway` | `nginx:1.30` + `infra/nginx/` + web build | 80 | **`8080` → 80** (only public entry point) | identity, civic, emergency (HTTP + WS) |
-| `identity` | `backend/packages/identity/Dockerfile` | 8000 | none | postgres (`identity_db`), redis, Mapbox, storage signing |
+| `identity` | `backend/packages/identity/Dockerfile` | 8000 | none | postgres (identity_db), redis, Nominatim (reverse geocoding), storage signing|
 | `civic` | `…/civic/Dockerfile` | 8000 | none | postgres (`civic` schema), redis |
-| `emergency` | `…/emergency/Dockerfile` | 8000 | none | redis, postgres (read only), Twilio |
-| `worker` | `…/worker/Dockerfile` (CV libs) | — | none | redis, postgres (one pool per module), minio, Twilio, FCM |
+| `emergency` | `…/emergency/Dockerfile` | 8000 | none | redis, postgres (read only)|
+| `worker` | `…/worker/Dockerfile` (CV libs) | — | none | redis, postgres (one pool per module), minio, SMS Gateway for Android, FCM |
 | `postgres` | `postgis/postgis:18-3.6` | 5432 | dev override only: `127.0.0.1:5432` | — |
 | `redis` | `redis:8.10` | 6379 | dev override only: `127.0.0.1:6379` | — |
 | `minio` | `minio/minio` | 9000 / 9001 | `9000` (S3 API for presigned uploads), `9001` (console) | — |
 | `minio-init`, `migrate-identity`, `migrate-civic`, `migrate-emergency`, `seed` | one-shot jobs | — | — | exit 0 when done |
+| tunnel (optional, profile "tunnel") | cloudflare/cloudflared | — | — | gateway (Quick Tunnel) |
 
 **How they find each other:** Docker gives every service a DNS name on the internal network. Code connects to `postgres:5432`, `redis:6379`, `minio:9000`, `http://civic:8000` — never `localhost`. All of this comes from env vars (`DATABASE_URL`, `REDIS_URL`, …), so the same image runs locally, on shared dev, and on the demo VM.
 
@@ -94,36 +87,24 @@ Final M3 demo: the same compose files on the demo VM (`compose.demo.yaml` adds H
 
 | Now (Phase 0–1) | During feature phases | End (Phase 7) |
 |---|---|---|
-| All containers present (services start as skeletons with `/healthz`), networks, volumes, health checks, init SQL, MinIO buckets, secrets scripts, Nginx routing + WS upgrade + problem+json error pages, migrations for **all** tables, seed, CI | Real endpoints, consumers and timers inside the existing containers; only env vars added to compose | `compose.demo.yaml` (HTTPS, Supabase Storage, Docker secrets), clean-clone test, load tests |
+| All containers present (services start as skeletons with `/healthz`), networks, volumes, health checks, init SQL, MinIO buckets, secrets scripts, Nginx routing + WS upgrade + problem+json error pages, migrations for **all** tables, seed, CI | Real endpoints, consumers and timers inside the existing containers; only env vars added to compose | `compose.demo.yaml` (built images, live providers, optional tunnel), demo runbook, clean-clone test on a second laptop, load tests|
 
 **Machine requirements:** Docker Desktop with **≥ 6 GB RAM, 4 CPUs** (WSL2 backend on Windows). Running the full stack *and* an Android emulator needs ~12 GB system RAM; if your laptop struggles, run only the frontend and point it at shared dev. Windows users: keep `.gitattributes` (`*.sh text eol=lf`) — CRLF line endings break shell scripts inside Linux containers.
 
-### 1.4 Twilio — verified constraints and our plan
+### 1.4 FR-13 call — in-app WebRTC (ADR-011, supersedes ADR-010)
+- Dispatcher clicks **Call** → `POST /api/emergency/{id}/call` → `202 {call_id}`; `CALL_REQUESTED` archived.
+- The Emergency service sends `call.incoming` to the citizen's tracking socket. Browser and app exchange `call.offer` / `call.answer` / `call.ice` through our two WebSockets; audio flows **directly** browser ↔ phone (encrypted, Opus).
+- Status → `RINGING` → `IN_PROGRESS` → `COMPLETED`, or `NO_ANSWER` (30 s / declined) / `FAILED` (app offline, ICE failure), sent to the console as `call.updated` and archived as `CALL_STATUS`.
+- `VOICE_PROVIDER=fake` on laptops without a second device and in CI; `webrtc` in the demo. ICE servers from `WEBRTC_ICE_SERVERS` (public STUN by default; TURN only if devices are on different networks).
+- The phone number is never used for the call. Browser needs mic permission and a secure origin (`http://localhost` or the tunnel's HTTPS).
+- No Twilio account, webhook, verified numbers or public callback URL.
 
-Checked against Twilio's current docs (29 Nov 2026):
-
-| Constraint (trial account) | Effect on CityPulse |
-|---|---|
-| Trial expires after **30 days**; free units ≈ **100 SMS** and **75 voice minutes** | Enough for demos only, not for daily dev. Create it on 30 Nov → valid through the 9 Dec defense |
-| Can only text/call **verified numbers**; **max 5 verified recipients per account**, shared across SMS + Voice | Exactly our 5 phones. One shared account (Moaz), all 5 numbers verified. Separate accounts per member are not needed |
-| SMS and voice **restricted to the sign-up country**; calls only within your country | Sign up with an **Egyptian** number |
-| **`<Dial><Number>` is blocked** on trial (replaced by a "not available" message). `<Dial><Conference>` works, but the room name is forced to the account SID; 10-min call limit; caller ID must be verified; max 5 concurrent calls | **The FR-13 "ring dispatcher, then bridge to citizen" design must use a Conference**, not Dial-Number (see below) |
-| Test credentials never deliver messages and **do not trigger status callbacks**; only magic numbers work as `From` (e.g., `+15005550006`) | Use test credentials in automated tests only |
-| Egyptian operators filter SMS from **unregistered alphanumeric sender IDs**; registration needs company documents | Live OTP delivery to Egyptian phones may be unreliable — not something students can fix |
-
-**Plan (no teammate is ever blocked by Twilio):**
-1. **Provider switches** (`CLAUDE.md` §9): `SMS_PROVIDER=console` and `VOICE_PROVIDER=fake` are the defaults for all 5 laptops and CI. The console SMS sender prints the OTP in the worker log (D8-7); the fake voice provider emits `CALL_STATUS` events on timers. Nobody needs Twilio to build or test any flow.
-2. **FR-13 implementation = two-leg conference bridge (ADR-010, D-M3-4).** `POST /api/emergency/{id}/call` → Emergency service creates call leg A to the dispatcher's line and leg B to the citizen (`reporter_phone` from Redis), both with inline TwiML `<Dial><Conference>cp-{call_id}</Conference></Dial>`. Works on trial (one bridged call at a time, ≤ 10 min) and unchanged after an upgrade. Citizen's number still never reaches the console. Architecture impact: Emergency "Call (Twilio)" controller and Figure 8 note only; no container/interface change.
-3. **Status callbacks** need a public HTTPS URL: shared/demo VM has one; locally run `cloudflared tunnel --url http://localhost:8080` and set `PUBLIC_BASE_URL`. Callbacks are signature-validated.
-4. **Live Twilio only in shared dev + demo**, with the 100 SMS / 75 min budget reserved for gate demos and the final defense.
-5. **If live delivery fails in Egypt** (filtering, country limits): (a) demo OTP with `SMS_PROVIDER=console` and show the worker log on screen, plus the Twilio test-credential contract test as evidence that the integration code is correct; (b) demo FR-13 with the fake provider live and a recorded video of a successful real call taken earlier; (c) if the team agrees to spend ~$20, upgrading removes the verified-number and Dial restrictions (code unchanged).
-
-Sources: twilio.com/docs/usage/trials · twilio.com/docs/usage/trials/try-out-voice · twilio.com/docs/iam/test-credentials · twilio.com/en-us/guidelines/eg/sms
-
-### 1.5 Other accounts (H-02, Moaz)
-- **Mapbox:** one account; three public tokens — `citypulse-web` (URL-restricted), `citypulse-mobile`, and `citypulse-geocoding-server` (server only, used by identity for reverse geocoding; no `sk.` token needed). `GEOCODER_PROVIDER=fake` works without it.
-- **Firebase:** one project, Android app `com.group7se2.citypulse`; `google-services.json` and the FCM service-account JSON shared privately (never committed). `PUSH_PROVIDER=log` works without it.
-- **Secrets sharing:** a shared password-manager vault (e.g., Bitwarden free organisation) — not WhatsApp or the repo.
+### 1.5 Other accounts (H-02, Moaz) — all free, no card (ADR-012)
+- **Maps:** nothing to sign up for. Style URL `https://tiles.openfreemap.org/styles/liberty`; MapLibre on web and mobile; show OSM attribution.
+- **Reverse geocoding:** public Nominatim; identity sends an identifying `User-Agent` with a team contact email (`NOMINATIM_CONTACT_EMAIL`), max 1 request/second, Redis cache. `GEOCODER_PROVIDER=fake` in CI.
+- **OTP SMS:** "SMS Gateway for Android" (open source) on one team phone with a SIM that has an SMS bundle. Worker adapter `android_gateway`. Everyone else uses `SMS_PROVIDER=console`.
+- **Firebase:** one project, Android app `com.group7se2.citypulse`. `google-services.json` → `frontend/mobile/android/app/` (gitignored); `fcm-service-account.json` → `infra/secrets/` (gitignored, mounted into the worker as Docker secret `fcm_service_account`). `PUSH_PROVIDER=log` works without them.
+- **Secrets sharing:** one private `citypulse-secrets.txt`, passed offline between the 5 members and kept **outside** the repo folder.
 
 ---
 
@@ -137,13 +118,12 @@ CityPulse/
 ├── README.md                     # architecture summary, setup, demo credentials (P7-05)
 ├── compose.yaml                  # full stack — the one command
 ├── compose.override.yaml         # dev: hot reload, 127.0.0.1 debug ports
-├── compose.shared.yaml           # shared dev VM
-├── compose.demo.yaml             # demo VM: HTTPS, Supabase Storage, Docker secrets
+├── compose.demo.yaml             # demo on presenter laptop: built images, live providers, optional tunnel profile
 ├── Makefile · .env.example · .gitignore · .gitattributes · .editorconfig
 ├── .cursor/rules/00-citypulse.mdc   # "Follow CLAUDE.md" (alwaysApply)
 ├── .claude/ · .agents/              # project-scope skills (committed), settings.json
 ├── .github/
-│   ├── workflows/ backend.yml · web.yml · mobile.yml · tokens.yml · deploy-shared.yml
+│   ├── workflows/ backend.yml · web.yml · mobile.yml · tokens.yml
 │   ├── pull_request_template.md · CODEOWNERS
 ├── backend/
 │   ├── pyproject.toml            # uv workspace root (members = packages/*), ruff, mypy, pytest
@@ -160,7 +140,7 @@ CityPulse/
 │   │   │   │   ├── main.py  config.py  cli.py (create-staff, seed-users)
 │   │   │   │   ├── api/ router.py  auth_guard.py  schemas/  controllers/{onboarding,address,session,profile}.py
 │   │   │   │   ├── domain/ models.py  ports.py  token_issuer.py  otp_policy.py  kyc.py  services/
-│   │   │   │   └── adapters/ identity_repository.py  tables.py  geocoding_client.py  fake_geocoder.py  job_publisher.py  storage_signer.py
+│   │   │   │   └── adapters/ identity_repository.py  tables.py   nominatim_geocoder.py fake_geocoder.py  job_publisher.py  storage_signer.py
 │   │   │   └── tests/{unit,api}/
 │   │   ├── civic/
 │   │   │   ├── … same shape …
@@ -170,7 +150,7 @@ CityPulse/
 │   │   ├── emergency/
 │   │   │   ├── src/emergency/api/controllers/{sos_intake,lifecycle,call}.py  ws/{live_tracking,dispatcher_feed}.py
 │   │   │   ├── src/emergency/domain/{emergency_state_machine,models,ports}.py  services/
-│   │   │   └── src/emergency/adapters/{realtime_gateway,history_reader,twilio_voice,fake_voice,storage_signer}.py
+│   │   │   └── src/emergency/adapters/{realtime_gateway,history_reader,call_signalling,fake_voice,storage_signer}.py
 │   │   └── worker/
 │   │       ├── Dockerfile            # tesseract-ocr(+ara), OpenCV, dlib/face_recognition
 │   │       └── src/worker/
@@ -178,7 +158,7 @@ CityPulse/
 │   │           ├── runtime/ consumer.py (XREADGROUP loop, retries, XAUTOCLAIM, DLQ)  scheduler.py  pools.py
 │   │           ├── civic/ intake_consumer.py  timers.py (CLOSED_AUTO 72 h, MV refresh 5 min)
 │   │           ├── identity/ kyc_consumer.py  notify_consumer.py  crypto_vault.py  ocr.py  face_match.py
-│   │           │            sms/{console,twilio}.py  push/{log,fcm}.py
+│   │           │           sms/{console,android_gateway}.py  push/{log,fcm}.py
 │   │           └── emergency/ archive_consumer.py  purge_timer.py (90-day phone purge)
 │   └── tests/integration/        # API → stream → worker → DB with testcontainers
 ├── frontend/
@@ -190,7 +170,7 @@ CityPulse/
 │   ├── postgres/init/ 00-dbs-roles.sh · 01-extensions.sql
 │   ├── redis/redis.conf · minio/init.sh
 │   ├── seed/ seed_manifest.json · zones.geojson · sample-images/ (synthetic ID cards for OCR tests)
-│   ├── scripts/ gen-keys.sh · gen-keys.ps1 · pull-shared-db.sh · tunnel.sh
+│   ├── scripts/ gen-keys.sh · gen-keys.ps1 · db-dump.sh · db-restore.sh
 │   └── secrets/ .gitkeep · README.md      # generated, gitignored
 ├── tests/load/ qa-5-1-sos.js · qa-5-2-civic-spike.js · lib/
 └── docs/
@@ -200,7 +180,7 @@ CityPulse/
     ├── diagrams/ *.mmd · *.puml · png/
     ├── reference/ CityPulse-Context-(C4level1)-Diagram.drawio.xml
     ├── api/ openapi-identity.json · openapi-civic.json · openapi-emergency.json   (generated)
-    ├── adr/ ADR-010-*.md …                  # M3 design changes
+    ├── adr/ ADR-010-*.md …                 # ADR-010 (superseded), ADR-011..013, …
     ├── m3/ M3_Kickoff_Plan.md · progress_implementation.md · tasks/ · reports/ · qa/ (results, graphs)
     └── templates/ TASK_PROMPT_TEMPLATE.md · AGENT_REPORT_TEMPLATE.md
 ```
@@ -220,7 +200,7 @@ Routing guard (`go_router` redirect): no session → `/login` · `WORKER` → `/
 ```
 frontend/mobile/
 ├── pubspec.yaml · analysis_options.yaml (strict) · l10n.yaml
-├── env/ local.json · shared.json · demo.json        # --dart-define-from-file (no secrets except public Mapbox token)
+├── env/ local.json · lan.json · demo.json # --dart-define-from-file (no secrets; MAP_STYLE_URL is public)
 ├── assets/ fonts/ (IBM Plex Sans, Sans Arabic, Mono) · images/ · overlays/ (ID frame, selfie oval)
 ├── tool/ check_layers.sh                           # fails if domain/ imports flutter, dio, riverpod
 ├── lib/
@@ -243,7 +223,8 @@ frontend/mobile/
 │   │   ├── notifications/ fcm_service.dart · deep_links.dart
 │   │   ├── l10n/ app_en.arb · app_ar.arb
 │   │   └── utils/ result.dart · clock.dart · logger.dart
-│   └── features/
+│   │   └── utils/ result.dart · clock.dart · logger.dart
+│   └── featcall/ webrtc_call.dart · incoming_call_sheet
 │       ├── auth/             data/ domain/ presentation/
 │       ├── onboarding/       (sign-up, OTP, address pin, ID scan, selfie, KYC status)
 │       ├── civic_report/     (category, photos, pin, nearby/upvote, submit + receipt)
@@ -259,8 +240,7 @@ frontend/mobile/
 ├── test/                    # mirrors lib/: unit (domain, controllers), widget, golden (Cp components)
 └── integration_test/        # onboarding_flow · civic_report_flow · sos_flow
 ```
-Key packages (versions pinned in P0-05 after checking pub.dev for Flutter 3.50 compatibility): `flutter_riverpod` + `riverpod_generator`, `go_router`, `dio`, `freezed` + `json_serializable`, `flutter_secure_storage`, `geolocator`, `camera`, `flutter_image_compress`, `flutter_map` + `latlong2` (Mapbox tiles), `web_socket_channel`, `firebase_messaging`, `google_mlkit_face_detection` (blink liveness on-device), `flutter_foreground_task` (SOS tracking), `record` (10 s audio), `permission_handler`, `url_launcher` (direct-dial), `phosphor_flutter`, `intl`.
-
+Key packages (versions pinned in P0-05 after checking pub.dev for Flutter 3.50 compatibility): `flutter_riverpod` + `riverpod_generator`, `go_router`, `dio`, `freezed` + `json_serializable`, `flutter_secure_storage`, `geolocator`, `camera`, `flutter_image_compress`, `maplibre_gl` (or `maplibre`, chosen in P0-05) with OpenFreeMap style, `flutter_webrtc` (FR-13 audio), `web_socket_channel`, `firebase_messaging`, `google_mlkit_face_detection` (blink liveness on-device), `flutter_foreground_task` (SOS tracking), `record` (10 s audio), `permission_handler`, `url_launcher` (direct-dial), `phosphor_flutter`, `intl`.
 ### 2.3 Web — React console (Dispatcher + Manager)
 ```
 frontend/web/
@@ -286,9 +266,12 @@ frontend/web/
         ├── api/        http.ts (fetch + refresh) · problem.ts · generated/ (openapi-typescript output) · queryKeys.ts
         ├── realtime/   consoleSocket.ts (first-frame auth, reconnect, seq ordering)
         ├── auth/       session.ts · RequireRole.tsx
-        ├── map/        mapbox.ts · layers.ts
-        └── lib/        format.ts · geo.ts · logger.ts
+        ├── map/        maplibre.ts · layers.ts
+        └── lib/        forlibre.ts · geo.ts · logger.ts
+        └── call/ webrtcCall.ts (RTCPeerConnection, mic, signalling over consoleSocket)
+        
 ```
+        
 Import direction enforced by `eslint-plugin-boundaries`: `app → pages → features → entities → shared`; features never import each other.
 
 ---
@@ -404,7 +387,7 @@ feat/P2-01-onboarding-api   feat/P2-04-onboarding-account-address   …
 | Branch | Rule |
 |---|---|
 | `main` | Protected. Only receives `dev` at each passed gate (merge commit + tag `m3-phase-N`). Graders see this. |
-| `dev` | Protected integration branch. PR required, **1 approving review from Moaz or Shahd** (CODEOWNERS, D-M3-1), **CI green**, branch up to date. Auto-deploys to shared dev. |
+| `dev` | Protected integration branch. PR required, **1 approving review from Moaz or Shahd** (CODEOWNERS, D-M3-1), **CI green**, branch up to date.  |
 | `feat/<TASK_ID>-<slug>` | One branch per task, from latest `origin/dev`, one owner. Deleted after merge. |
 | `fix/<TASK_ID>-<slug>` | Fixes requested by architect review or found later. |
 | `docs/<slug>` | Docs-only changes by the orchestrator (tracker updates, ADRs). |
@@ -436,7 +419,6 @@ Agents may add a `Co-Authored-By:` trailer; the author must be the member.
 | `web.yml` | `frontend/web/**` | eslint (boundaries), typecheck, vitest, build |
 | `mobile.yml` | `frontend/mobile/**` | `flutter analyze`, format, `flutter test`, layer check, debug APK build |
 | `tokens.yml` | `frontend/design-tokens/**` | `build_tokens.py --check` (generated files not stale) |
-| `deploy-shared.yml` | push to `dev` | SSH to VM → `git pull && docker compose -f compose.yaml -f compose.shared.yaml up -d --build` |
 | (all) | — | `AGENTS.md` identical to `CLAUDE.md` |
 
 ### 5.6 The loop for every task
@@ -467,14 +449,14 @@ Agents may add a `Co-Authored-By:` trailer; the author must be the member.
 ### 7.1 Dependency graph
 ```mermaid
 flowchart LR
-  G0([G0 plan confirmed]) --> P0[Phase 0<br/>Foundations & env<br/>29–30 Nov]
-  P0 --> P1[Phase 1<br/>Platform core<br/>DB · auth · gateway · worker runtime<br/>1 Dec]
-  P1 --> P2[Phase 2<br/>Identity & e-KYC<br/>FR-01, 02<br/>2 Dec]
-  P1 --> P3[Phase 3<br/>Civic intake & 30 m dedup<br/>FR-03, 04, 05<br/>3 Dec]
-  P1 --> P4[Phase 4<br/>SOS · live tracking · call<br/>FR-06, 07, 08, 13<br/>4–5 Dec]
-  P3 --> P5[Phase 5<br/>Repair, proof, feedback<br/>FR-09..12<br/>5–6 Dec]
+  G0([G0 plan confirmed]) --> P0[Phase 0<br/>Foundations & env<br/>2 Dec]
+  P0 --> P1[Phase 1<br/>Platform core<br/>DB · auth · gateway · worker runtime<br/>3 Dec]
+  P1 --> P2[Phase 2<br/>Identity & e-KYC<br/>FR-01, 02<br/>4 Dec]
+  P1 --> P3[Phase 3<br/>Civic intake & 30 m dedup<br/>FR-03, 04, 05<br/>5 Dec]
+  P1 --> P4[Phase 4<br/>SOS · live tracking · call<br/>FR-06, 07, 08, 13<br/>6 Dec]
+  P3 --> P5[Phase 5<br/>Repair, proof, feedback<br/>FR-09..12<br/>7 Dec]
   P2 -.->|citizen push tokens| P5
-  P5 --> P6[Phase 6<br/>Admin, analytics, hardening<br/>FR-14 · QA 5.3/5.5<br/>7 Dec]
+  P5 --> P6[Phase 6<br/>Admin, analytics, hardening<br/>FR-14 · QA 5.3/5.5<br/>8 Dec]
   P4 --> P6
   P6 --> P7[Phase 7<br/>QA evidence · deploy · docs<br/>8 Dec]
   P7 --> S([Submit M3 + M4<br/>9 Dec])
@@ -488,10 +470,10 @@ Phases 2, 3 and 4 depend only on Phase 1. We still run them one after another (s
 | **1** Platform core | Login on mobile + web; worker consumes test stream | Gateway + worker runtime + test harness **(gateway/worker/tests)** | Migrations identity + emergency **(DB)** | Migrations civic + seed **(DB)** | Session/JWT + web login **(backend+web)** | Mobile core: network, session, guard **(mobile)** |
 | **2** e-KYC | Full sign-up → VERIFIED | KYC endpoints + OCR/face worker **(backend+worker)** | OTP, sign-up, address, profile **(backend)** | Notify worker: SMS/push **(worker)** | ID scan + selfie + upload **(mobile)** | Sign-up, OTP, address pin **(mobile)** |
 | **3** Civic intake | Report → dedup → upvote | Civic map console **(web)** | Intake worker + integration test **(worker+tests)** | Intake & media API **(backend)** | QA 5.2 k6 + dedup tests **(tests)** | Report flow **(mobile)** |
-| **4** Emergency | SOS → live map → call → archive | SOS + lifecycle API **(backend)** | Archive worker + Twilio call **(worker+backend)** | SOS flow + GPS stream **(mobile)** | WebSockets track + console **(backend)** | Dispatcher console **(web)** |
+| **4** Emergency | SOS → live map → call → archive | SOS + lifecycle API **(backend)** | Archive worker + call controller **(worker+backend)** | SOS flow + GPS stream + call answer **(mobile)** | WebSockets track + console **(backend)** | Dispatcher console + browser call **(web)** |
 | **5** Repair loop | Assign → fix → photo → confirm/dispute | Crew app **(mobile)** | Citizen feedback **(mobile)** | Feedback API + timers **(backend+worker)** | Workflow API **(backend)** | Triage + disputes UI **(web)** |
 | **6** Analytics & hardening | Heatmap + admin; contract/security tests | Contract + security tests **(tests)** | Integration + resilience **(tests+worker)** | Admin config UI **(web)** | Analytics dashboard **(web)** | Admin + analytics API **(backend)** |
-| **7** Evidence & release | QA results, README, deploy, tag | QA 5.1 k6 + demo deploy **(tests+infra)** | QA 5.2 run + fault injection **(tests)** | QA 5.5 + 5.4 **(tests)** | Web E2E + demo script **(tests)** | Mobile E2E + docs **(tests+docs)** |
+| **7** Evidence & release | QA 5.1 k6 + demo runbook **(tests+infra)** | QA 5.1 k6 + demo deploy **(tests+infra)** | QA 5.2 run + fault injection **(tests)** | QA 5.5 + 5.4 **(tests)** | Web E2E + demo script **(tests)** | Mobile E2E + docs **(tests+docs)** |
 
 Moaz and Shahd carry the heavier infrastructure (compose, gateway, worker runtime, migrations, archive/CV/Twilio work). Every member has backend, frontend and testing work (see the layer-coverage table in the tracker). Full task list with branches: `docs/m3/progress_implementation.md`.
 
@@ -504,7 +486,7 @@ Moaz and Shahd carry the heavier infrastructure (compose, gateway, worker runtim
 | One-command run | `docker compose up` (P0-01, verified on clean clone in P7-01) |
 | QA evidence ≥ 2 scenarios (we target 5) | P3-05/P7-02 (5.2), P7-01 (5.1), P6-04 (5.3), P7-03 (5.4, 5.5) |
 | Conformance table + erosion prevention | import-linter, eslint boundaries, Flutter layer check (P0) + table (P7-05) |
-| Design changes as ADRs | ADR-010 (conference bridge) + any new ones (P7-05) |
+| Design changes as ADRs | ADR-010 (superseded) + ADR-011, ADR-012, ADR-013 + any new ones (P7-05) |
 | Unit tests + ≥ 1 integration test | Every task + P3-02, P6-05 |
 | README, demo credentials, commits from all 5 | P7-05 + squash-merge attribution |
 
