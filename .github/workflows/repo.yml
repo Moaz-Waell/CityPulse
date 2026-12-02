@@ -1,0 +1,29 @@
+# Repository hygiene checks that run on every PR (no path filter).
+name: repo
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  agent-docs:
+    name: agent-docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: AGENTS.md is identical to CLAUDE.md
+        run: |
+          if cmp --silent CLAUDE.md AGENTS.md; then
+            echo "AGENTS.md matches CLAUDE.md"
+          else
+            echo "::error file=AGENTS.md::AGENTS.md differs from CLAUDE.md. Run 'make sync-agent-docs' (copies CLAUDE.md to AGENTS.md)."
+            diff -u CLAUDE.md AGENTS.md || true
+            exit 1
+          fi

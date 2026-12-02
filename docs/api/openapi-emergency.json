@@ -1,0 +1,22 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CityPulse Emergency API",
+    "version": "0.1.0"
+  },
+  "paths": {},
+  "tags": [
+    {
+      "name": "SOS Intake",
+      "description": "SOS Intake Handler (SAD Table 3.5): POST /sos, idempotent, receipt < 500 ms, panic-audio upload URL (FR-06)."
+    },
+    {
+      "name": "Lifecycle",
+      "description": "Lifecycle Controller (SAD Table 3.5): acknowledge, classify, dispatch, on scene, close, false alarm, cancel, history (FR-06, FR-08)."
+    },
+    {
+      "name": "Call",
+      "description": "Call Controller (SAD Table 3.5, ADR-011): dispatcher-initiated in-app WebRTC call, signalling over the emergency WebSockets (FR-13)."
+    }
+  ]
+}

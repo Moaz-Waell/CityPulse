@@ -1,0 +1,98 @@
+"""RFC 9457 problem+json handling (task R2 / R8)."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from citypulse_common.problems import (
+    PROBLEM_MEDIA_TYPE,
+    Problem,
+    ProblemException,
+    problem_responses,
+    problem_type,
+)
+
+
+def test_problem_type_uri_is_kebab_case() -> None:
+    assert problem_type("OUTSIDE_GEOFENCE") == "https://citypulse.local/problems/outside-geofence"
+
+
+def test_problem_exception_returns_problem_json_with_extensions(client: TestClient) -> None:
+    resp = client.get("/problem", headers={"X-Request-ID": "trace-409"})
+    assert resp.status_code == 409
+    assert resp.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert resp.json() == {
+        "type": "https://citypulse.local/problems/active-work-order-exists",
+        "title": "Ticket already has an active work order",
+        "status": 409,
+        "instance": "/problem",
+        "code": "ACTIVE_WORK_ORDER_EXISTS",
+        "trace_id": "trace-409",
+        "retryable": False,
+        "current_status": "ASSIGNED",
+    }
+
+
+def test_validation_error_is_422_with_field_errors_and_no_input_echo(client: TestClient) -> None:
+    resp = client.post("/items", json={"name": "+201012345678", "quantity": "many"})
+    assert resp.status_code == 422
+    assert resp.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    body = resp.json()
+    assert body["code"] == "VALIDATION_ERROR"
+    assert body["type"] == "https://citypulse.local/problems/validation-error"
+    assert body["retryable"] is False
+    assert body["errors"] == [
+        {"field": "body.quantity", "code": "int_parsing", "message": body["errors"][0]["message"]}
+    ]
+    assert "+201012345678" not in resp.text
+    assert isinstance(body["detail"], str)
+
+
+def test_unknown_route_is_404_problem(client: TestClient) -> None:
+    resp = client.get("/does-not-exist")
+    assert resp.status_code == 404
+    assert resp.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert resp.json()["code"] == "NOT_FOUND"
+
+
+def test_wrong_method_is_405_problem(client: TestClient) -> None:
+    resp = client.delete("/problem")
+    assert resp.status_code == 405
+    assert resp.json()["code"] == "METHOD_NOT_ALLOWED"
+    assert "allow" in resp.headers
+
+
+def test_http_exception_keeps_headers_and_marks_503_retryable(client: TestClient) -> None:
+    resp = client.get("/http-error")
+    assert resp.status_code == 503
+    assert resp.headers["retry-after"] == "5"
+    body = resp.json()
+    assert body["code"] == "HTTP_ERROR"
+    assert body["detail"] == "Redis unavailable"
+    assert body["retryable"] is True
+
+
+def test_unhandled_exception_is_500_without_internals(client: TestClient) -> None:
+    resp = client.get("/boom", headers={"X-Request-ID": "trace-500"})
+    assert resp.status_code == 500
+    assert resp.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert resp.headers["x-trace-id"] == "trace-500"
+    body = resp.json()
+    assert body["code"] == "INTERNAL_ERROR"
+    assert body["trace_id"] == "trace-500"
+    assert "hunter2" not in resp.text
+    assert "Traceback" not in resp.text
+    assert "RuntimeError" not in resp.text
+
+
+def test_extension_cannot_overwrite_reserved_member() -> None:
+    with pytest.raises(ValueError, match="reserved"):
+        ProblemException(code="X", status=400, trace_id="spoofed")
+
+
+def test_problem_responses_document_problem_schema() -> None:
+    responses = problem_responses(401, 422)
+    assert set(responses) == {401, 422}
+    assert responses[422]["model"] is Problem
+    assert PROBLEM_MEDIA_TYPE in responses[422]["content"]
