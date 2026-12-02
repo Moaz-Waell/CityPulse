@@ -1,0 +1,1 @@
+{"type":"https://citypulse.local/problems/http-error","title":"Bad request","status":400,"detail":"The gateway could not read this request.","code":"HTTP_ERROR","retryable":false}

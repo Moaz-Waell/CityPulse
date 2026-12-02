@@ -49,3 +49,8 @@ Thumbs.db
 # load-test output
 tests/load/results/
 citypulse-secrets.txt
+
+# database dumps (make db-dump) - never commit
+infra/backups/*
+!infra/backups/.gitkeep
+*.dump

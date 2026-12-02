@@ -1,0 +1,49 @@
+# CityPulse - DEMO on the presenter's laptop (ADR-013). Used INSTEAD of compose.override.yaml:
+#   docker compose -f compose.yaml -f compose.demo.yaml up -d --build      (make demo)
+#   ... --profile tunnel up -d tunnel                                     (make tunnel)
+# Built images (no bind mounts, no reload), live providers, LAN-friendly endpoints.
+# Live-provider settings come from the local, never-committed .env (see .env.example).
+
+x-demo-env: &demo-env
+  APP_ENV: demo
+  SMS_PROVIDER: android_gateway
+  VOICE_PROVIDER: webrtc
+  PUSH_PROVIDER: fcm
+  GEOCODER_PROVIDER: nominatim
+  # Phones on the same Wi-Fi: http://<laptop-LAN-IP>:9000 ; USB/emulator: keep localhost + make android-ports
+  STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-http://localhost:9000}
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+
+services:
+  identity:
+    environment:
+      <<: *demo-env
+      NOMINATIM_CONTACT_EMAIL: ${NOMINATIM_CONTACT_EMAIL:-}   # set in .env; demo.sh warns if empty
+
+  civic:
+    environment:
+      <<: *demo-env
+
+  emergency:
+    environment:
+      <<: *demo-env
+
+  worker:
+    environment:
+      <<: *demo-env
+      # SMS Gateway for Android (ADR-012) - worker only (CLAUDE.md §6)
+      SMS_GATEWAY_URL: ${SMS_GATEWAY_URL:-}
+      SMS_GATEWAY_USERNAME: ${SMS_GATEWAY_USERNAME:-}
+      SMS_GATEWAY_PASSWORD: ${SMS_GATEWAY_PASSWORD:-}
+
+  # Optional temporary public HTTPS URL (Cloudflare Quick Tunnel, no account) - only when a
+  # device is not on the laptop's network. `make tunnel` starts it and prints the URL.
+  tunnel:
+    image: cloudflare/cloudflared:2026.11.2
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://gateway:80
+    depends_on:
+      gateway:
+        condition: service_healthy
+    networks: [edge]
