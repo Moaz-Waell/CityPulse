@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+from collections.abc import Iterator
 
 import pytest
 
@@ -162,6 +163,16 @@ def test_traceback_is_redacted() -> None:
     assert "+201012345678" not in stream.getvalue()
 
 
+@pytest.fixture
+def restore_root_logging() -> Iterator[None]:
+    root = logging.getLogger()
+    handlers, level = list(root.handlers), root.level
+    yield
+    root.handlers[:] = handlers
+    root.setLevel(level)
+
+
+@pytest.mark.usefixtures("restore_root_logging")
 def test_configure_logging_takes_over_uvicorn_access_log() -> None:
     stream = io.StringIO()
     configure_logging("civic", "INFO", stream=stream)
