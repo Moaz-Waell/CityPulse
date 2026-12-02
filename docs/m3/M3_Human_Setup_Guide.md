@@ -247,7 +247,7 @@ One private text file, **`citypulse-secrets.txt`**, kept **outside** the repo fo
 
 ### 2.1 Firebase (done ✅)
 
-1. Project created, Android app `com.group7se2.citypulse`, FCM V1 enabled.
+1. Project created, Android app `com.citypulse`, FCM V1 enabled.
 2. **File locations** (create the folders only after P0-01/P0-05 have merged, or create them now — both paths are gitignored):
    | File | Path | Used by |
    |---|---|---|

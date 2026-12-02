@@ -103,7 +103,7 @@ There is **no cloud VM and no shared dev server** (Azure for Students failed; ev
 - **Maps:** nothing to sign up for. Style URL `https://tiles.openfreemap.org/styles/liberty`; MapLibre on web and mobile; show OSM attribution.
 - **Reverse geocoding:** public Nominatim; identity sends an identifying `User-Agent` with a team contact email (`NOMINATIM_CONTACT_EMAIL`), max 1 request/second, Redis cache. `GEOCODER_PROVIDER=fake` in CI.
 - **OTP SMS:** "SMS Gateway for Android" (open source) on one team phone with a SIM that has an SMS bundle. Worker adapter `android_gateway`. Everyone else uses `SMS_PROVIDER=console`.
-- **Firebase:** one project, Android app `com.group7se2.citypulse`. `google-services.json` → `frontend/mobile/android/app/` (gitignored); `fcm-service-account.json` → `infra/secrets/` (gitignored, mounted into the worker as Docker secret `fcm_service_account`). `PUSH_PROVIDER=log` works without them.
+- **Firebase:** one project, Android app `com.citypulse`. `google-services.json` → `frontend/mobile/android/app/` (gitignored); `fcm-service-account.json` → `infra/secrets/` (gitignored, mounted into the worker as Docker secret `fcm_service_account`). `PUSH_PROVIDER=log` works without them.
 - **Secrets sharing:** one private `citypulse-secrets.txt`, passed offline between the 5 members and kept **outside** the repo folder.
 
 ---
