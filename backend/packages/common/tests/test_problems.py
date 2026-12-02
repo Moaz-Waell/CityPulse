@@ -39,8 +39,8 @@ def test_validation_error_is_422_with_field_errors_and_no_input_echo(client: Tes
     assert resp.status_code == 422
     assert resp.headers["content-type"] == PROBLEM_MEDIA_TYPE
     body = resp.json()
-    assert body["code"] == "VALIDATION_ERROR"
-    assert body["type"] == "https://citypulse.local/problems/validation-error"
+    assert body["code"] == "VALIDATION_FAILED"
+    assert body["type"] == "https://citypulse.local/problems/validation-failed"
     assert body["retryable"] is False
     assert body["errors"] == [
         {"field": "body.quantity", "code": "int_parsing", "message": body["errors"][0]["message"]}

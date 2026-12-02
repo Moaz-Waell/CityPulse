@@ -37,8 +37,8 @@ logger = logging.getLogger("citypulse.problems")
 PROBLEM_MEDIA_TYPE = "application/problem+json"
 PROBLEM_TYPE_BASE = "https://citypulse.local/problems/"
 
-# Shared codes (SAD Table 4.10 "Shared" row; VALIDATION_ERROR per task P0-02 R2 — see report).
-VALIDATION_ERROR = "VALIDATION_ERROR"
+# Shared codes (SAD §4.7 and Table 4.10 "Shared" row).
+VALIDATION_FAILED = "VALIDATION_FAILED"
 INTERNAL_ERROR = "INTERNAL_ERROR"
 # Generic HTTP codes for framework-level errors that have no SAD code (proposed in P0-02 report).
 NOT_FOUND = "NOT_FOUND"
@@ -189,7 +189,7 @@ async def _handle_validation(request: Request, exc: Exception) -> JSONResponse:
     # Never echo the rejected input back: it may contain personal data.
     return problem_response(
         request,
-        code=VALIDATION_ERROR,
+        code=VALIDATION_FAILED,
         status=422,
         title="Request validation failed",
         detail="One or more fields are invalid.",
