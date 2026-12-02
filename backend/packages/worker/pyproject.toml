@@ -1,0 +1,35 @@
+[project]
+name = "citypulse-worker"
+version = "0.1.0"
+description = "CityPulse background worker (Redis Streams consumers + timers)"
+requires-python = ">=3.14"
+dependencies = [
+    "citypulse-common",
+    "citypulse-identity",
+    "citypulse-civic",
+    "citypulse-emergency",
+    "fastapi[standard]==0.163.*",
+    "pydantic-settings",
+    "sqlalchemy[asyncio]",
+    "asyncpg",
+    "alembic",
+    "redis",
+    "httpx",
+    "boto3",
+    "pyjwt[crypto]",
+    "cryptography",
+    "firebase-admin",
+]
+
+[tool.uv.sources]
+citypulse-common = { workspace = true }
+citypulse-identity = { workspace = true }
+citypulse-civic = { workspace = true }
+citypulse-emergency = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "worker"

@@ -1,0 +1,28 @@
+[project]
+name = "citypulse-identity"
+version = "0.1.0"
+description = "CityPulse Identity service (FastAPI)"
+requires-python = ">=3.14"
+dependencies = [
+    "citypulse-common",
+    "fastapi[standard]==0.163.*",
+    "pydantic-settings",
+    "sqlalchemy[asyncio]",
+    "asyncpg",
+    "alembic",
+    "redis",
+    "httpx",
+    "boto3",
+    "pyjwt[crypto]",
+    "cryptography",
+]
+
+[tool.uv.sources]
+citypulse-common = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "identity"

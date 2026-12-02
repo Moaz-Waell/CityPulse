@@ -1,0 +1,26 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CityPulse Identity API",
+    "version": "0.1.0"
+  },
+  "paths": {},
+  "tags": [
+    {
+      "name": "Onboarding",
+      "description": "Onboarding Controller (SAD Table 3.6): sign-up, OTP request + verify, kyc-private upload URLs, KYC submission and status (FR-01, FR-02)."
+    },
+    {
+      "name": "Address",
+      "description": "Address Controller (SAD Table 3.6): home pin + manual details (FR-01)."
+    },
+    {
+      "name": "Session",
+      "description": "Session Controller (SAD Table 3.6): login, refresh, logout, JWKS public keys (ADR-008)."
+    },
+    {
+      "name": "Profile",
+      "description": "Profile Controller (SAD Table 3.6): profile, FCM device tokens, staff accounts and roles."
+    }
+  ]
+}

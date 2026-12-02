@@ -1,0 +1,76 @@
+# Backend CI (task P0-02 R6). Job id/name `backend` is a required status check on dev/main.
+name: backend
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "docs/api/**"
+      - ".github/workflows/backend.yml"
+  push:
+    branches: [dev, main]
+    paths:
+      - "backend/**"
+      - "docs/api/**"
+      - ".github/workflows/backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv + Python 3.15
+        uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.15"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install workspace (locked)
+        run: uv sync --all-packages --frozen
+
+      - name: Ruff lint
+        run: uv run ruff check .
+
+      - name: Ruff format
+        run: uv run ruff format --check .
+
+      - name: Mypy (all packages)
+        run: uv run mypy packages scripts
+
+      - name: Mypy --strict (shared kernel + domain packages)
+        run: >-
+          uv run mypy --strict
+          -p citypulse_common
+          -p identity.domain
+          -p civic.domain
+          -p emergency.domain
+
+      - name: Import contracts (architecture conformance)
+        run: uv run lint-imports
+
+      - name: Tests (unit + api)
+        run: uv run pytest -q
+
+      - name: OpenAPI files are up to date
+        run: uv run python scripts/export_openapi.py --check
+
+      - name: Build service images
+        run: |
+          for svc in identity civic emergency; do
+            docker build --tag "citypulse-${svc}:ci" --file "packages/${svc}/Dockerfile" .
+          done

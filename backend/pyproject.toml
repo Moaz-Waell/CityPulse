@@ -1,0 +1,110 @@
+# CityPulse backend — uv workspace root (virtual: not itself an installable package).
+# Members: common (shared kernel), identity, civic, emergency (FastAPI services), worker.
+[project]
+name = "citypulse-backend"
+version = "0.1.0"
+description = "CityPulse backend workspace (CSE4203, Group 7SE2)"
+requires-python = ">=3.14"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+citypulse-common = { workspace = true }
+citypulse-identity = { workspace = true }
+citypulse-civic = { workspace = true }
+citypulse-emergency = { workspace = true }
+citypulse-worker = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "respx",
+    "testcontainers[postgres,redis]",
+    "ruff",
+    "mypy",
+    "import-linter",
+]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+src = [
+    "packages/common/src",
+    "packages/identity/src",
+    "packages/civic/src",
+    "packages/emergency/src",
+    "packages/worker/src",
+    "scripts",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "ASYNC", "S", "PT"]
+ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106", "S603"]
+"scripts/**" = ["S603"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["citypulse_common", "identity", "civic", "emergency", "worker"]
+
+# ---------------------------------------------------------------- mypy
+# `mypy packages` checks everything (non-strict). The strict scopes — the shared kernel and every
+# service `domain` package — get the strict flags below (CI also runs `mypy --strict` on them).
+[tool.mypy]
+python_version = "3.14"
+mypy_path = [
+    "packages/common/src",
+    "packages/identity/src",
+    "packages/civic/src",
+    "packages/emergency/src",
+    "packages/worker/src",
+]
+explicit_package_bases = true
+namespace_packages = true
+check_untyped_defs = true
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+plugins = ["pydantic.mypy"]
+exclude = ['(^|/)\.venv/', '(^|/)spike/']
+
+[[tool.mypy.overrides]]
+module = [
+    "citypulse_common",
+    "citypulse_common.*",
+    "identity.domain",
+    "identity.domain.*",
+    "civic.domain",
+    "civic.domain.*",
+    "emergency.domain",
+    "emergency.domain.*",
+]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_calls = true
+disallow_untyped_decorators = true
+disallow_any_generics = true
+disallow_subclassing_any = true
+warn_return_any = true
+no_implicit_reexport = true
+strict_equality = true
+extra_checks = true
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["packages", "tests"]
+addopts = "--import-mode=importlib"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+norecursedirs = [".venv", "spike", "*.egg-info"]
+markers = [
+    "integration: cross-boundary tests (testcontainers; need Docker)",
+]
