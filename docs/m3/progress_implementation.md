@@ -3,7 +3,7 @@
 > **Repo path:** `docs/m3/progress_implementation.md` · Separate from `docs/project/progress.md` (which tracks M1/M2/M4 documents).
 > **Updated only by the orchestrator** (Moaz, after the architect verifies a report) on `dev` — never by coding agents, never on feature branches (prevents merge conflicts).
 > **Deadline:** M3 + M4 due **Wed 9 Dec 2026**. Target: code freeze **Tue 8 Dec 18:00**.
-> Last update: 2026-12-01 (16:30) — **Zero-cost stack adopted** (ADR-011 WebRTC call, ADR-012 SMS gateway + OpenFreeMap/MapLibre + Nominatim, ADR-013 laptop-hosted environments; ADR-010 superseded). Human setup GH almost closed: H-01, H-03, H-05 need small re-checks; H-02 reduced to Firebase files + SMS gateway phone; H-04 waiting for 4 members. **Phase 0 on hold until GH passes.**
+> Last update: 2026-12-02 (02:30) — **Gate GH passed.** H-01..H-06 verified (PR #3 `3396359` merged). **Phase 0 prompts P0-01..P0-05 issued** (`docs/m3/tasks/P0-0X.md`). Merge order inside Phase 0: P0-02 → P0-01 → P0-03 → P0-04 / P0-05. Phases stay strictly sequential (D-M3-9 rejected).
 
 ## Status legend
 `⬜ Not started` · `🟦 Prompt issued` · `🟨 In progress` · `🟪 Report submitted / awaiting re-check` · `🟥 Changes requested` · `✅ Verified & merged to dev` · `⛔ Blocked`
@@ -14,18 +14,18 @@
 
 | Member | Role in M3 | GitHub user | Git email verified? | Hardware |
 |---|---|---|---|---|
-| Moaz Wael | Full-stack + infra lead (compose, gateway, CI, demo laptop, accounts) · PR reviewer/merger | `Moaz-Waell` | ⬜ confirm `moazwael.dev@gmail.com` is verified | Windows 11, 32 GB, Docker 8 GB/4 CPU, WHPX ✓ · **demo laptop** · optional iOS check on brother's Mac |
-| Shahd Osama | Full-stack + infra (common, migrations, worker runtime, archive/call) · PR reviewer/merger | `shahd-soud` | ⬜ confirm `shahdosama197@gmail.com` is verified | 16 GB+ |
-| Youstina Mamdouh | Full-stack (backend, worker, mobile, web, tests) | `YoustinaM` | ⬜ | 16 GB+ |
-| Zeyad Mohamed | Full-stack (backend, web, mobile, tests) | ⬜ (not in collaborator list yet) | ⬜ | 16 GB+ |
-| David Atif | Full-stack (mobile, web, backend, tests) | `davidatif10-creator` | ⬜ | 16 GB+ |
+| Moaz Wael | Full-stack + infra lead (compose, gateway, CI, demo laptop, accounts) · PR reviewer/merger | `Moaz-Waell` | ✅ `moazwael.dev@gmail.com` | Windows 11, 32 GB, Docker 8 GB/4 CPU, WHPX ✓ · **demo laptop** · optional iOS check on brother's Mac |
+| Shahd Osama | Full-stack + infra (common, migrations, worker runtime, archive/call) · PR reviewer/merger | `shahd-soud` | ✅ `shahdosama197@gmail.com` | Windows 11, 32 GB, Docker 8 GB/4 CPU, WHPX ✓, `citypulse_pixel` emulator · **backup demo laptop** |
+| Youstina Mamdouh | Full-stack (backend, worker, mobile, web, tests) | `YoustinaM` | ✅ (confirmed by Moaz) | 16 GB+ |
+| Zeyad Mohamed | Full-stack (backend, web, mobile, tests) | `zeyadx911` | ✅ (confirmed by Moaz) | 16 GB+ |
+| David Atif | Full-stack (mobile, web, backend, tests) | `david-atef26` (replaces `davidatif10-creator`) | ✅ (confirmed by Moaz) | 16 GB+ |
 
 ## Phase gates
 | Gate | Condition to pass | Status |
 |---|---|---|
 | **G0** | Team confirms kickoff plan + open decisions D-M3-1..8 | ✅ 2026-11-29 |
-| **GH** | Human setup H-01..H-05 done and check outputs verified by architect; zero-cost ADR PR merged | 🟨 |
-| **G1** | Phase 0 merged; `docker compose up` brings all containers healthy on 5 laptops; emulator runs app shell | ⬜ |
+| **GH** | Human setup H-01..H-05 done and check outputs verified by architect; zero-cost ADR PR merged | ✅ 2026-12-02 |
+| **G1** | Phase 0 merged; on a **clean clone of `dev`**: `make keys && docker compose up -d --build` → all containers healthy, `make smoke` green (3 services 200 via gateway); web `/_kit` + mobile `/dev/kit` run; confirmed on ≥ 2 laptops (Moaz + one other) | ⬜ |
 | **G2** | Phase 1 merged; login works mobile + web against local stack; worker consumes a test stream | ⬜ |
 | **G3** | Phase 2 merged; full e-KYC onboarding demo (FR-01, FR-02) | ⬜ |
 | **G4** | Phase 3 merged; civic report + 30 m dedup demo (FR-03..05) | ⬜ |
@@ -39,25 +39,25 @@
 ## Human setup tasks (no AI agent)
 | ID | Task | Owner | Due | Status | Evidence / what is still missing |
 |---|---|---|---|---|---|
-| H-01 | GitHub: public repo `Moaz-Waell/CityPulse`, `main` + `dev`, rulesets `protect-dev` + `protect-main` (active), CODEOWNERS (Moaz + Shahd), PR template, merge settings, collaborators | Moaz | 29 Nov | 🟪 | ✅ heads `main`/`dev`; ✅ 2 rulesets active; ✅ squash + merge on, rebase off, auto-delete on; ✅ direct push to `dev` rejected (GH013). **Missing:** collaborator list shows 3 of 4 — re-run after Zeyad accepted; Shahd drops the test commit (`git reset --hard origin/dev`) |
-| H-02 | **Zero-cost accounts (ADR-011/012/013):** Firebase project + Android app + service account (done); place files at agreed paths after P0-05/P0-01; SMS Gateway for Android on one team phone + 1 test SMS; team secrets `.txt` shared offline. *No Twilio, Mapbox, Bitwarden or VM.* | Moaz | 2 Dec | 🟨 | ✅ Firebase project, `google-services.json`, `fcm-service-account.json`. **Missing:** SMS gateway test SMS; `git check-ignore` output for both Firebase paths |
-| H-03 | Docs into repo via PR (`e354428`, squash by Shahd) | Shahd | 29 Nov | 🟪 | ✅ `CLAUDE.md` = `AGENTS.md`; ✅ SAD.md 33 `##` headings; ✅ architecture.md synced (29 Nov); ✅ tokens `--check`. **Missing:** `ls docs/...` output (command got mangled by paste); `docs/adr/` folder absent in tree → added by the H-02 docs PR below |
-| H-04 | Each member: `check_env` + emulator smoke screenshot + "email verified" | All | 1 Dec | 🟨 | ✅ Moaz (`check_env`, smoke app screenshot). **Missing:** Moaz `docker image ls` (pull output was cut off before the version lines); Shahd, Youstina, Zeyad, David — all three items |
-| H-05 | Project-scope skills + MCP config committed (`.agents/skills`, `.claude/skills`, `.mcp.json`, `.cursor/mcp.json`, `.claude/settings.json`, `skills-lock.json`) | Zeyad (+ all verify) | 30 Nov | 🟪 | ✅ `npx skills list` shows 9 project skills. **Missing:** PR/merge commit on `dev`; each member's `claude mcp list` (or Cursor MCP screenshot) + one-line Context7 answer |
-| H-06 | **Docs PR `docs/H-02-zero-cost-stack`:** updated `CLAUDE.md` + `AGENTS.md`, this tracker, ADR-010 (superseded), ADR-011..013, Kickoff Plan + Setup Guide patches, `architecture.md` + `progress.md` patches, `.gitignore` additions | Shahd (Moaz approves) | 2 Dec | ⬜ | Files from the architect's 1 Dec package |
+| H-01 | GitHub: public repo `Moaz-Waell/CityPulse`, `main` + `dev`, rulesets `protect-dev` + `protect-main` (active), CODEOWNERS (Moaz + Shahd), PR template, merge settings, collaborators | Moaz | 29 Nov | ✅ | ✅ heads, 2 active rulesets, merge settings, push to `dev` rejected (GH013), **5 collaborators** incl. `zeyadx911`, `david-atef26` |
+| H-02 | **Zero-cost accounts (ADR-011/012/013):** Firebase project + Android app + service account (done); place files at agreed paths after P0-05/P0-01; SMS Gateway for Android on one team phone + 1 test SMS; team secrets `.txt` shared offline. *No Twilio, Mapbox, Bitwarden or VM.* | Moaz | 2 Dec | ✅ | ✅ Firebase files; SMS gateway test delivered (`state: Pending` → received); `git check-ignore` covers both Firebase paths + `citypulse-secrets.txt`. ⚠ SMS gateway password and the FCM service-account private key were exposed in chat → **regenerate both** (blocker #10) |
+| H-03 | Docs into repo via PR (`e354428`, squash by Shahd) | Shahd | 29 Nov | ✅ | ✅ docs merged (`e354428`); `docs/adr/` added by PR #3 |
+| H-04 | Each member: `check_env` + emulator smoke screenshot + "email verified" | All | 1 Dec | ✅ | ✅ Moaz + Shahd outputs reviewed (PostGIS 18.6, Redis 8.10.3, WHPX); Youstina, Zeyad, David confirmed by Moaz |
+| H-05 | Project-scope skills + MCP config committed (`.agents/skills`, `.claude/skills`, `.mcp.json`, `.cursor/mcp.json`, `.claude/settings.json`, `skills-lock.json`) | Zeyad (+ all verify) | 30 Nov | ✅ | ✅ merged `860d014` (PR #2); project MCP `context7`, `dart`, `playwright` connected |
+| H-06 | **Docs PR `docs/H-02-zero-cost-stack`:** updated `CLAUDE.md` + `AGENTS.md`, this tracker, ADR-010 (superseded), ADR-011..013, Kickoff Plan + Setup Guide patches, `architecture.md` + `progress.md` patches, `.gitignore` additions | Shahd (Moaz approves) | 2 Dec | ✅ | ✅ PR #3 squash-merged `3396359` (Shahd), `AGENTS.md` = `CLAUDE.md` |
 
 ---
 
-## Phase 0 — Foundations & Environment (1–2 Dec) · Gate G1 · **ON HOLD until GH**
+## Phase 0 — Foundations & Environment (2 Dec) · Gate G1 · **Prompts issued 2026-12-02** · merge order P0-02 → P0-01 → P0-03 → P0-04 / P0-05
 | ID | Task | Member | Layer | Branch | Depends on | Status | Report |
 |---|---|---|---|---|---|---|---|
-| P0-01 | Compose stack + infra init (Postgres roles/DBs/extensions/schemas, Redis conf, MinIO init, Nginx skeleton + problem+json errors + WS upgrade), `compose.demo.yaml` + optional `tunnel` profile (cloudflared), secrets mount for `fcm_service_account`, Makefile (`keys`, `demo`, `tunnel`, `db-dump`, `db-restore`, `android-ports`), key scripts, `.env.example`, dev override | Moaz | infra | `feat/P0-01-compose-infra` | GH | ⬜ | — |
-| P0-02 | uv workspace, `citypulse_common`, 4 service skeletons (layers, `/healthz`, OpenAPI path, problem handlers), Dockerfiles, `.importlinter`, ruff/mypy/pytest, backend CI | Shahd | backend | `feat/P0-02-backend-skeleton` | GH | ⬜ | — |
-| P0-03 | Python 3.15 CV spike (tesseract eng+ara, OpenCV, dlib/face_recognition) → decision 3.15 vs 3.14; final worker Dockerfile; OCR + face-match proof script | Youstina | worker | `feat/P0-03-cv-spike` | GH | ⬜ | — |
-| P0-04 | React app scaffold (structure, Tailwind v4 + tokens.css, fonts, base `Cp*` components, theme switch, ESLint boundaries, Vitest, web CI) + `MapContainer` on MapLibre/OpenFreeMap | Zeyad | web | `feat/P0-04-web-scaffold` | GH | ⬜ | — |
-| P0-05 | Flutter app scaffold (structure, flavors/env incl. `MAP_STYLE_URL`, theme from `tokens.g.dart`, base `Cp*` widgets, go_router shell, l10n, layer check, mobile CI); MapLibre package choice; Firebase wiring that builds **with or without** `google-services.json` | David | mobile | `feat/P0-05-mobile-scaffold` | GH | ⬜ | — |
+| P0-01 | Compose stack + infra init (Postgres roles/DBs/extensions/schemas, Redis conf, MinIO init, Nginx skeleton + problem+json errors + WS upgrade), `compose.demo.yaml` + optional `tunnel` profile (cloudflared), secrets mount for `fcm_service_account`, Makefile (`keys`, `demo`, `tunnel`, `db-dump`, `db-restore`, `android-ports`), key scripts, `.env.example`, dev override | Moaz | infra | `feat/P0-01-compose-infra` | GH ✅ | 🟦 | — |
+| P0-02 | uv workspace, `citypulse_common`, 4 service skeletons (layers, `/healthz`, OpenAPI path, problem handlers), Dockerfiles, `.importlinter`, ruff/mypy/pytest, backend CI | Shahd | backend | `feat/P0-02-backend-skeleton` | GH ✅ | 🟦 | — |
+| P0-03 | Python 3.15 CV spike (tesseract eng+ara, OpenCV, dlib/face_recognition) → decision 3.15 vs 3.14; final worker Dockerfile; OCR + face-match proof script | Youstina | worker | `feat/P0-03-cv-spike` | GH ✅ | 🟦 | — |
+| P0-04 | React app scaffold (structure, Tailwind v4 + tokens.css, fonts, base `Cp*` components, theme switch, ESLint boundaries, Vitest, web CI) + `MapContainer` on MapLibre/OpenFreeMap | Zeyad | web | `feat/P0-04-web-scaffold` | GH ✅ | 🟦 | — |
+| P0-05 | Flutter app scaffold (structure, flavors/env incl. `MAP_STYLE_URL`, theme from `tokens.g.dart`, base `Cp*` widgets, go_router shell, l10n, layer check, mobile CI); MapLibre package choice; Firebase wiring that builds **with or without** `google-services.json` | David | mobile | `feat/P0-05-mobile-scaffold` | GH ✅ | 🟦 | — |
 
-## Phase 1 — Platform Core (2–3 Dec) · Gate G2
+## Phase 1 — Platform Core (3 Dec) · Gate G2
 | ID | Task | Member | Layer | Branch | Depends on | Status | Report |
 |---|---|---|---|---|---|---|---|
 | P1-01 | Alembic setup + full migrations: `identity_db` (Table 3.13) and `emergency` schema (Table 3.15); `migrate-*` compose jobs | Shahd | db | `feat/P1-01-migrations-identity-emergency` | P0-01, P0-02 | ⬜ | — |
@@ -66,7 +66,7 @@
 | P1-04 | Nginx final routing & limits (SAD Table 4.2), worker runtime (groups, retries, `XAUTOCLAIM`, DLQ after 5, timers, per-module pools, graceful stop), testcontainers integration harness, `make smoke` | Moaz | gateway + worker + tests | `feat/P1-04-gateway-worker-runtime` | P0-01, P0-02 | ⬜ | — |
 | P1-05 | Mobile core: dio client + refresh interceptor, problem+json mapping, secure session store, login screen, JWT claims, real role guard, location service, WS client base (first-frame auth, reconnect) | David | mobile | `feat/P1-05-mobile-core` | P0-05 | ⬜ | — |
 
-## Phase 2 — Identity & One-Time e-KYC (3–4 Dec, parallel with Phase 3 if D-M3-9 is approved) · FR-01, FR-02 · Gate G3
+## Phase 2 — Identity & One-Time e-KYC (4 Dec) · FR-01, FR-02 · Gate G3
 | ID | Task | Member | Layer | Branch | Depends on | Status | Report |
 |---|---|---|---|---|---|---|---|
 | P2-01 | Onboarding (OTP request/verify, sign-up), Address (**Nominatim** reverse geocode: 1 req/s bucket, Redis cache, 2 s timeout, 1 retry, breaker, fake), Profile, device tokens, Job Publisher | Shahd | backend | `feat/P2-01-onboarding-api` | P1 | ⬜ | — |
@@ -75,7 +75,7 @@
 | P2-04 | Mobile onboarding A: sign-up, OTP, Uber-style address pin (`CpAddressPinPicker` on MapLibre), manual fields | David | mobile | `feat/P2-04-onboarding-account-address` | P1 | ⬜ | — |
 | P2-05 | Mobile onboarding B: guided ID scan overlay, selfie + blink liveness, presigned uploads, KYC progress/polling, token refresh on VERIFIED | Zeyad | mobile | `feat/P2-05-onboarding-kyc-capture` | P1 | ⬜ | — |
 
-## Phase 3 — Civic Reporting & 30 m Dedup (3–4 Dec) · FR-03, FR-04, FR-05 · Gate G4
+## Phase 3 — Civic Reporting & 30 m Dedup (5 Dec) · FR-03, FR-04, FR-05 · Gate G4
 | ID | Task | Member | Layer | Branch | Depends on | Status | Report |
 |---|---|---|---|---|---|---|---|
 | P3-01 | Civic Intake + Media controllers: categories (60 s cache), nearby, `POST /tickets` 202 + idempotency, receipts, upload-URLs, citizen ticket queries | Youstina | backend | `feat/P3-01-civic-intake-api` | P1 | ⬜ | — |
@@ -84,7 +84,7 @@
 | P3-04 | Web civic map (MapLibre) + ticket table + detail (presigned photo GET), filters | Moaz | web | `feat/P3-04-web-civic-map` | P1 | ⬜ | — |
 | P3-05 | k6 QA 5.2 spike script (300/min + kill worker, 0 lost check) + dedup edge-case & concurrency tests (29 m/31 m, parallel duplicates) | Zeyad | tests | `feat/P3-05-civic-qa52-tests` | P1 | ⬜ | — |
 
-## Phase 4 — Emergency SOS, Live Tracking, Call (5 Dec) · FR-06, FR-07, FR-08, FR-13 · Gate G5
+## Phase 4 — Emergency SOS, Live Tracking, Call (6 Dec) · FR-06, FR-07, FR-08, FR-13 · Gate G5
 | ID | Task | Member | Layer | Branch | Depends on | Status | Report |
 |---|---|---|---|---|---|---|---|
 | P4-01 | SOS intake (one `MULTI/EXEC`, idempotency, < 10 KB), lifecycle endpoints + state machine, active/history reads, panic-audio URL + attach, Realtime Gateway | Moaz | backend | `feat/P4-01-sos-lifecycle` | P1 | ⬜ | — |
@@ -93,7 +93,7 @@
 | P4-04 | Web dispatcher live console (dark): live map, alert queue, detail drawer, lifecycle actions, **call button + in-browser WebRTC audio (`shared/call`)**, signal-lost, new-alert sound | David | web | `feat/P4-04-dispatcher-console` | P1 | ⬜ | — |
 | P4-05 | Mobile SOS: panic hold, branches + sub-options, foreground GPS 3 s over WS, reconnect + `gps_batch`, status screen, cancel, 10 s audio, `503` direct-dial (122/123/180), **incoming-call sheet + `flutter_webrtc` answer/hang-up** | Youstina | mobile | `feat/P4-05-mobile-sos` | P1 | ⬜ | — |
 
-## Phase 5 — Repair, Proof & Feedback Loop (6 Dec) · FR-09..FR-12 · Gate G6
+## Phase 5 — Repair, Proof & Feedback Loop (7 Dec) · FR-09..FR-12 · Gate G6
 | ID | Task | Member | Layer | Branch | Depends on | Status | Report |
 |---|---|---|---|---|---|---|---|
 | P5-01 | Civic **Workflow**: triage, reject, assignments, `work-orders/mine` (proximity), status transitions, history, 409 rules | Zeyad | backend | `feat/P5-01-civic-workflow` | P3 | ⬜ | — |
@@ -102,7 +102,7 @@
 | P5-04 | Mobile citizen feedback: push deep link, before/after, confirm + rating, dispute with fresh photo | Shahd | mobile | `feat/P5-04-mobile-feedback` | P3 | ⬜ | — |
 | P5-05 | Web triage & assignment UI + disputes review UI | David | web | `feat/P5-05-web-triage-disputes` | P3 | ⬜ | — |
 
-## Phase 6 — Admin, Analytics & Hardening (7 Dec) · FR-14, QA 5.3, QA 5.5 · Gate G7
+## Phase 6 — Admin, Analytics & Hardening (8 Dec, morning) · FR-14, QA 5.3, QA 5.5 · Gate G7
 | ID | Task | Member | Layer | Branch | Depends on | Status | Report |
 |---|---|---|---|---|---|---|---|
 | P6-01 | Admin config CRUD (departments, categories, zones, crews, members) + analytics endpoints (heatmap GeoJSON, response-times, crew-ratings) | David | backend | `feat/P6-01-admin-analytics-api` | P5 | ⬜ | — |
@@ -112,7 +112,7 @@
 | P6-05 | Cross-service integration suite (≥ 3 flows), DLQ inspect/replay CLI, worker kill/restart recovery test | Shahd | tests + worker | `feat/P6-05-integration-resilience` | P5 | ⬜ | — |
 | P6-06 | Small web task: admin **Crews & Crew members** screens (list, create, activate/deactivate, add/remove members) | Shahd | web | `feat/P6-06-web-crews-admin` | P5, P6-03 shell | ⬜ | — |
 
-## Phase 7 — QA Evidence, Release & Docs (8 Dec; 9 Dec buffer + submit) · Gate G8
+## Phase 7 — QA Evidence, Release & Docs (8 Dec afternoon–night; 9 Dec morning buffer + submit) · Gate G8
 | ID | Task | Member | Layer | Branch | Depends on | Status | Report |
 |---|---|---|---|---|---|---|---|
 | P7-01 | k6 QA 5.1 (SOS receipt < 500 ms; console alert < 1 s via WS timing) + **demo-laptop runbook** (`compose.demo.yaml`, live SMS gateway, FCM, WebRTC call on same Wi-Fi, optional tunnel) + clean-clone `docker compose up` test on a second laptop | Moaz | tests + infra | `feat/P7-01-qa51-demo` | P6 | ⬜ | — |
@@ -144,8 +144,10 @@
 | D-M3-6 | Squash-merge feature → `dev`; merge-commit `dev` → `main` per gate, tag `m3-phase-N` | ✅ Confirmed |
 | D-M3-7 | Web: Vite + React Router + TanStack Query + Zustand + Tailwind v4 + Radix | ✅ Confirmed |
 | D-M3-8 | Python 3.15 vs 3.14 for identity + worker decided by P0-03 spike | ✅ Confirmed (decided in P0-03) |
-| D-M3-9 | **Schedule recovery (we are ~2 days behind):** release Phase 2 and Phase 3 prompts together after G2 (each member runs 2 tasks; they touch different packages) | ❓ Proposed — team to confirm |
+| D-M3-9 | ~~Release Phase 2 and Phase 3 together~~ → **Rejected 2026-12-01: strictly one phase at a time** (P0 → P1 → … → P7); every task verified and merged before the next phase's prompts are issued | ✅ Decided (rejected) |
+| D-M3-11 | Zero-cost stack (ADR-011/012/013) confirmed by the team; Supabase Storage dropped | ✅ Confirmed 2026-12-01 |
 | D-M3-10 | Secrets shared as one private `.txt` file, offline among the 5 members, kept outside the repo folder (no password manager) | ✅ Recorded 2026-12-01 |
+| D-M3-12 | Android `applicationId` / iOS bundle id = **`com.citypulse`** (matches the Firebase Android app in project `citypulse-18e16`; replaces the planned `com.group7se2.citypulse`) | ✅ Recorded 2026-12-02 |
 | HW | Android = primary daily/demo target; Moaz runs optional iOS check on a Mac (H-04, P7-06); all laptops 16 GB+ | ✅ Recorded |
 
 ## M3 design-change log (feeds the M3 "Design changes" section)
@@ -167,4 +169,5 @@
 | 6 | Live OTP depends on one Android phone with SMS credit (R-M3-6) | Moaz | `console` provider everywhere else; phone charged and on Wi-Fi for the demo; screenshot evidence | Open |
 | 7 | WebRTC through strict mobile NAT (R-M3-7) | Shahd / David / Youstina | Demo devices on same Wi-Fi/hotspot; optional TURN via `WEBRTC_ICE_SERVERS`; `fake` provider in CI | Open |
 | 8 | Single demo laptop (R-M3-8) | Moaz | Second member (Shahd) rehearses full demo on her laptop by 8 Dec | Open |
-| 9 | Schedule ~2 days behind original plan | All | D-M3-9 (P2 ∥ P3), tight gates, 9 Dec morning buffer | Open |
+| 10 | Exposed credentials: SMS gateway password (pasted log) and FCM private key `a127adca…` (uploaded file) | Moaz | Delete key `a127adca…` in Google Cloud IAM → Service accounts → Keys; generate a new one in Firebase; regenerate SMS gateway password; re-share offline | Open |
+| 9 | Schedule ~2 days behind original plan; phases stay sequential (D-M3-9 rejected) → ~1 day per phase, P6 + P7 share 8 Dec | All | Issue each phase's prompts the moment its gate passes (even late evening); keep reports short and verify fast; 9 Dec morning = only buffer | Open |
