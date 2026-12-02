@@ -1,0 +1,56 @@
+# CityPulse Makefile - thin wrappers over infra/scripts/*.sh (P0-01, R10).
+# No make (e.g. Windows)? Run the script directly: bash infra/scripts/<name>.sh
+
+SHELL := bash
+.DEFAULT_GOAL := help
+S := infra/scripts
+
+.PHONY: help keys up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs seed openapi
+
+help: ## List targets
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
+
+keys: ## Generate secrets into infra/secrets/ (keeps existing; FORCE=1 regenerates)
+	bash $(S)/gen-keys.sh $(if $(FORCE),--force,)
+
+up: ## Build + start the local stack
+	bash $(S)/up.sh
+
+down: ## Stop the stack (keeps data)
+	bash $(S)/down.sh
+
+ps: ## Container status
+	bash $(S)/ps.sh
+
+logs: ## Follow logs: make logs s=civic
+	bash $(S)/logs.sh $(s)
+
+smoke: ## Health of every container + one request per API prefix
+	bash $(S)/smoke.sh
+
+reset: ## DELETE local data (asks first), then start fresh
+	bash $(S)/reset.sh
+
+demo: ## Demo stack (compose.yaml + compose.demo.yaml, live providers)
+	bash $(S)/demo.sh
+
+tunnel: ## Start the Cloudflare Quick Tunnel (demo) and print its URL
+	bash $(S)/tunnel.sh
+
+db-dump: ## Dump both databases into infra/backups/
+	bash $(S)/db-dump.sh
+
+db-restore: ## Restore: make db-restore f=infra/backups/<ts> (or one .dump file)
+	bash $(S)/db-restore.sh $(f)
+
+android-ports: ## adb reverse 8080 + 9000 for emulator / USB phone
+	bash $(S)/android-ports.sh
+
+sync-agent-docs: ## Copy CLAUDE.md -> AGENTS.md
+	bash $(S)/sync-agent-docs.sh
+
+seed: ## (placeholder) seed data
+	@echo "seed: added in P1-02"
+
+openapi: ## (placeholder) export docs/api/openapi-*.json
+	@echo "openapi: added in P0-02 follow-up / P1-02"

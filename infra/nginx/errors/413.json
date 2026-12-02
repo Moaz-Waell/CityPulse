@@ -1,0 +1,1 @@
+{"type":"https://citypulse.local/problems/payload-too-large","title":"Request too large","status":413,"detail":"The request body is larger than this endpoint allows. Upload photos and audio with the presigned URL, not through the API.","code":"PAYLOAD_TOO_LARGE","retryable":false}

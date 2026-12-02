@@ -1,0 +1,54 @@
+# CityPulse - LOCAL DEV ONLY (auto-loaded by `docker compose up`; NOT used by the demo).
+# - debug ports bound to 127.0.0.1 only (never reachable from the LAN)
+# - service sources bind-mounted + `uvicorn --reload` (no rebuild after a code change)
+#   The mounted /app/src comes first on PYTHONPATH, so it shadows the copy installed in the image.
+#   WATCHFILES_FORCE_POLLING: file events do not cross Docker Desktop bind mounts on Windows/macOS.
+
+x-dev-env: &dev-env
+  PYTHONPATH: /app/src
+  WATCHFILES_FORCE_POLLING: "true"
+
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"   # change in .env if a local PostgreSQL uses 5432
+
+  redis:
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"
+
+  identity:
+    environment:
+      <<: *dev-env
+    volumes:
+      - ./backend/packages/identity/src/identity:/app/src/identity:ro
+      - ./backend/packages/common/src/citypulse_common:/app/src/citypulse_common:ro
+    command: ["uvicorn", "identity.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--reload", "--reload-dir", "/app/src",
+              "--proxy-headers", "--forwarded-allow-ips", "*"]
+    ports:
+      - "127.0.0.1:8001:8000"
+
+  civic:
+    environment:
+      <<: *dev-env
+    volumes:
+      - ./backend/packages/civic/src/civic:/app/src/civic:ro
+      - ./backend/packages/common/src/citypulse_common:/app/src/citypulse_common:ro
+    command: ["uvicorn", "civic.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--reload", "--reload-dir", "/app/src",
+              "--proxy-headers", "--forwarded-allow-ips", "*"]
+    ports:
+      - "127.0.0.1:8002:8000"
+
+  emergency:
+    environment:
+      <<: *dev-env
+    volumes:
+      - ./backend/packages/emergency/src/emergency:/app/src/emergency:ro
+      - ./backend/packages/common/src/citypulse_common:/app/src/citypulse_common:ro
+    command: ["uvicorn", "emergency.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--reload", "--reload-dir", "/app/src",
+              "--proxy-headers", "--forwarded-allow-ips", "*"]
+    ports:
+      - "127.0.0.1:8003:8000"
