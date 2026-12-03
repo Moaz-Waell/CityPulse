@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import MapGL, { AttributionControl, NavigationControl } from 'react-map-gl/maplibre'
 import { INITIAL_VIEW, mapStyleFor, OSM_ATTRIBUTION } from '@/shared/map/maplibre'
+import '@/shared/map/worker'
 import { useThemeStore } from '../theme'
 import { cn } from './cn'
 

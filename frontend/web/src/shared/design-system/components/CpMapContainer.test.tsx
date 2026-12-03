@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_MAP_STYLE_URL, OSM_ATTRIBUTION } from '@/shared/map/maplibre'
 
+vi.mock('@/shared/map/worker', () => ({}))
 // jsdom has no WebGL: replace the MapLibre React bindings with inspectable stubs.
 vi.mock('react-map-gl/maplibre', () => ({
   default: ({ children, mapStyle, initialViewState }: { children: ReactNode; mapStyle: string; initialViewState: object }) => (

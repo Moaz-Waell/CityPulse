@@ -8,6 +8,8 @@ const gateway = 'http://localhost:8080'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // MapLibre's worker is bundled as an ES module worker (see src/shared/map/worker.ts).
+  worker: { format: 'es' },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

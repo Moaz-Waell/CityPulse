@@ -192,3 +192,9 @@
 @utility h-map-preview {
   height: 480px;
 }
+
+/* MapLibre controls sit on their own light chips: keep their text dark in both themes
+   (the custom "© OpenStreetMap contributors" text would otherwise inherit light body text). */
+.maplibregl-ctrl-attrib {
+  color: var(--cp-ink-900);
+}
