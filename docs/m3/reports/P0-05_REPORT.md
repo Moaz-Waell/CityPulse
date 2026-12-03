@@ -5,7 +5,7 @@
 | Task | P0-05 — Flutter app scaffold (one role-based app), Design System widgets, MapLibre, Firebase-optional build and mobile CI |
 | Member | David Atif (`david-atef26`) |
 | Agent / model | Claude Code — Claude Opus 5.5 (`claude-opus-5-5`) |
-| Branch | `feat/P0-05-mobile-scaffold`: code commit `b4955d9`, plus this report commit |
+| Branch | `feat/P0-05-mobile-scaffold`: code `b4955d9`, report `27aaf71`, SDK-constraint follow-up (latest commit) |
 | PR | not opened yet (the member opens it) |
 | Rebased on `origin/dev` at | `225c92e` (P0-04 web console, #8) |
 | Overall status | ⚠️ Complete with open issues. All ACs are met; the open items are in §6, and two are Design-System doc gaps for the architect |
@@ -125,6 +125,10 @@ NOT_TRACKED_OK
 
 $ git check-ignore lib/core/design_system/tokens.g.dart
 (no output, exit 1)  → the token file is still tracked
+$ git diff --stat origin/dev -- frontend/mobile/lib/core/design_system/tokens.g.dart
+(no output)
+$ git log --oneline origin/dev..HEAD -- frontend/mobile/lib/core/design_system/tokens.g.dart
+(no output)  → tokens.g.dart is byte-identical to dev
 
 $ flutter emulators --launch Medium_Phone        # citypulse_pixel does not exist on this laptop; Medium_Phone approved
 $ flutter run -d emulator-5554 --dart-define-from-file=env/local.json --route /dev/kit
@@ -144,6 +148,7 @@ The post-rebase reruns are listed at the end of §10.
 | 7 | `flutter run --route /dev/kit` from Git Bash opened `C:/Program Files/Git/dev/kit` | MSYS path conversion | `MSYS_NO_PATHCONV=1` |
 | 8 | `AppLog` lines were invisible in `flutter run` / logcat | `dart:developer` `log()` only reaches DevTools | `AppLog` also calls `debugPrint('[CityPulse] …')`. No PII is ever logged |
 | 9 | Git wanted to add `android/.kotlin/sessions/*.salive` | Kotlin daemon session files | `/android/.kotlin/` added to `frontend/mobile/.gitignore` |
+| 10 | `environment: flutter: 3.50.1` is enforced as an **exact** version: a test with `3.49.0` failed with "requires Flutter SDK version 3.49.0, version solving failed" | CI installs `3.50.x`; a 3.50.2+ runner would have failed `pub get` | Changed to `flutter: ">=3.50.1"` (follow-up commit) |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
@@ -159,7 +164,8 @@ The post-rebase reruns are listed at the end of §10.
 | 9 | Debug network-security config uses `base-config cleartextTrafficPermitted="true"`, because Android cannot match LAN IP ranges | Debug builds only; release has cleartext off (main manifest) | Fine for M3; HTTPS through the tunnel profile for the demo if needed |
 | 10 | MapLibre: first map render in a **debug** build on the emulator takes ~30 s (class verification); log warns "Unexpected platform view context … consider Hybrid Composition". The attribution chip on the full-screen map tab sits under the gesture bar | Map renders correctly (screenshot); cosmetic | Phase 1 map screens: wrap `CpMap` overlays in `SafeArea`; check in a profile/release build before choosing Hybrid Composition |
 | 11 | Goldens are platform-specific (Windows-generated) | CI runs `--exclude-tags golden`; goldens are a local check only | Regenerate with `flutter test --update-goldens --tags golden` after intended visual changes |
-| 12 | Crew "light by default" (DESIGN_SYSTEM §2.3) is not applied yet; theme mode defaults to `system` | Crew shell is a placeholder | Apply when the crew shell is built |
+| 12 | **`mobile.yml` has never run on GitHub.** Every step was run locally on Windows, incl. the full sequence in a clean checkout, but not on `ubuntu-latest` | Possible first-run failures: (a) Gradle must auto-fetch **NDK 28.2.13676358** and the **`android-37`** platform on the runner (the local auto-install failed, but because of the Windows cmdline-tools/`android` CLI wrapper, which may not apply to the runner's SDK); (b) `subosito/flutter-action` `3.50.x` must resolve to ≥ 3.50.1 (fixed by §5 #10) | Watch the first PR run. If (a) fails, add a step `sdkmanager "ndk;28.2.13676358" "platforms;android-37"` before the build |
+| 13 | Crew "light by default" (DESIGN_SYSTEM §2.3) is not applied yet; theme mode defaults to `system` | Crew shell is a placeholder | Apply when the crew shell is built |
 
 ## 7. Manual human steps needed
 - [ ] **Delete the stray NDK copy** this run created by mistake (2.2 GB, only `.sdk/`, `licenses/`, `ndk/`): `C:\Users\<you>\AppData\Local\Android\Sdk`. The real SDK is `C:\Android\Sdk` and is untouched apart from the new NDK. In PowerShell, use the long-path prefix because Explorer may fail: `Remove-Item -LiteralPath "\\?\$env:LOCALAPPDATA\Android" -Recurse -Force`.

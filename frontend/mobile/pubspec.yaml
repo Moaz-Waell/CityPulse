@@ -5,7 +5,7 @@ version: 0.1.0+1
 
 environment:
   sdk: ^3.14.0
-  flutter: 3.50.1
+  flutter: ">=3.50.1"
 
 # Versions are pinned exactly (P0-05, checked against Flutter 3.50.1 / Dart 3.14.0).
 # Upgrades go through a task that re-runs the full mobile verification.
