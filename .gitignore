@@ -54,3 +54,6 @@ citypulse-secrets.txt
 infra/backups/*
 !infra/backups/.gitkeep
 *.dump
+
+# P0-03 CV spike: local-only face photos (never commit)
+backend/packages/worker/spike/faces/
