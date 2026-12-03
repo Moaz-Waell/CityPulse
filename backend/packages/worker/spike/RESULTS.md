@@ -54,8 +54,23 @@ DLIB: Building extension for Python 3.14.10 (main, Nov 24 2026, 04:58:47) [GCC 1
 DLIB: Invoking CMake build: 'cmake --build . --config Release -- -j2'
 ```
 
-Without the variable, dlib picks `min(cpu_count, RAM_GiB / 2)`; the final worker Dockerfile
-sets the same variable in its builder stage.
+On this VM (12 CPU, 3.69 GiB) dlib's own memory rule, `min(cpu_count, floor(RAM_GiB / 2 + 0.5))`,
+would *also* give 2, so the log line alone does not prove the variable is in control. Proof
+that it takes priority: running only dlib 20.0.1's `num_available_cpu_cores(2)` (extracted from
+its `setup.py`) in a `python:3.15-slim` container gives
+`unset → -j2 · CMAKE_BUILD_PARALLEL_LEVEL=1 → -j1 · =2 → -j2 · =8 → -j8`.
+The final worker Dockerfile sets the same variable in its builder stage. uv hides the build
+backend's output there, so `-j2` in that image is inferred (same variable, same `setup.py`,
+dlib built in ~331 s like the spike's 307–328 s), not printed.
+
+## Synthetic card data
+
+All names, addresses, jobs and dates are drawn at random from generic word lists (seed
+`20261203`); the face area is a drawn silhouette. The 14-digit number follows the National ID
+layout (century digit 2/3, YYMMDD birth date, governorate code, 4-digit sequence with odd =
+male, check digit), but **digit 14 is an unofficial placeholder** (a weighted sum mod 11): the
+real algorithm is not public. Do not reuse it to validate real ID numbers. The noisy variant-3
+cards are ~1.5 MB each (noise does not compress).
 
 ## OCR probe (R3) — per card, identical on 3.15 and 3.14
 
@@ -142,7 +157,7 @@ the network was fixed.
    segmented glyphs with a small 10-class Arabic-Indic digit recognizer (e.g. OpenCV kNN/SVM
    or a tiny model), trained on digit images from fonts **other than** the test font or from
    consented real-card samples, and validated against the National ID structure (century
-   digit, valid date, governorate code). Keep the manual-review fallback for rejected
+   digit, valid date, governorate code — not the check digit, whose algorithm is unknown). Keep the manual-review fallback for rejected
    attempts (R-07 mitigation). This is a design change (SAD names only `pytesseract` for
    OCR) → architect decision.
 5. **Face threshold:** keep distance 0.6 (score ≥ 0.400) for M3; re-measure on more people.
