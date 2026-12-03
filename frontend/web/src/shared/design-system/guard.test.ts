@@ -28,7 +28,7 @@ describe('token guard rules', () => {
     'inset-0',
   ])('allows %s', (cls) => expect(isArbitraryValueClass(cls)).toBe(false))
 
-  it('flags AC3 text-[#ff0000] in a className as both raw hex and arbitrary value', () => {
+  it(`flags the AC3 sample ${AC3_SAMPLE} in a className as both raw hex and arbitrary value`, () => {
     const kinds = findViolations(`<p className="${AC3_SAMPLE}" />`).map((v) => v.kind)
     expect(kinds).toEqual(expect.arrayContaining(['raw-hex', 'arbitrary-value']))
   })
