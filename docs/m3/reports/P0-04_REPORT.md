@@ -5,7 +5,7 @@
 | Task | P0-04 — React web console scaffold, Design System base components, MapLibre map and web CI |
 | Member | Zeyad Mohamed (`zeyadx911`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | `feat/P0-04-web-scaffold` @ `297c5fb` (code) + this report commit |
+| Branch | `feat/P0-04-web-scaffold` (see `git log` — code + report commits on top of `e9b5b6e`) |
 | PR | not opened yet |
 | Rebased on `origin/dev` at | `e9b5b6e` (feat(worker): CV spike + final worker image [P0-03]) |
 | Overall status | ⚠️ Complete with open issues (all ACs met; see §6 for token/doc follow-ups) |
@@ -53,7 +53,7 @@ All files are new. No existing file was edited.
 | `frontend/web/src/test/setup.ts` | created | jest-dom, cleanup, i18n |
 | `.github/workflows/web.yml` | created | Job `web` |
 | `.github/workflows/tokens.yml` | created | Job `tokens` |
-| `docs/m3/reports/P0-04_REPORT.md`, `docs/m3/reports/assets/P0-04-{kit-light,kit-dark,map}.png` | created | This report + screenshots |
+| `docs/m3/reports/P0-04_REPORT.md`, `docs/m3/reports/assets/P0-04-{kit-light,kit-dark,map}.png`, `P0-04-overlays-{light,dark}-{dialog,drawer}.png` | created | This report + screenshots |
 
 ### Out-of-scope edits (files not listed in the Task Prompt)
 | Path | Why it was necessary |
@@ -66,7 +66,7 @@ All files are new. No existing file was edited.
 | AC1 | ✅ | `rm -rf node_modules dist && npm ci && npm run lint && npm run typecheck && npm test -- --run && npm run build` all pass (§4) |
 | AC2 | ✅ | `src/features/analytics/probe.ts` importing `@/features/civic-map/ui/TicketMap`, `@/features/civic-map` and `../civic-map/ui/TicketMap` → 3× `boundaries/dependencies` errors, lint exit 1 (output in §4). Reverted. Also checked: page → deep feature file fails, page → feature `index.ts` passes, shared → entities fails, `main.tsx` → pages fails |
 | AC3 | ✅ | `className="px-6 text-[#ff0000]"` in `TriagePage.tsx` → `guard.test.ts` fails on that file with `raw-hex` and `arbitrary-value` (`text-[#ff0000]`). Reverted. Unit cases show `data-[state=open]:opacity-100`, `aria-[…]:`, `group-data-[…]:`, `peer-data-[…]:`, `supports-[…]:` and `[&>svg]:` pass, while `w-[320px]`, `p-[13px]`, `bg-[var(--x)]`, `w-(--x)` and `[mask-type:luminance]` fail |
-| AC4 | ✅ | `docs/m3/reports/assets/P0-04-kit-light.png`, `P0-04-kit-dark.png`: all button variants (incl. loading/dense/disabled), 12 + 7 + 4 status badges, P1–P3, 4 branch tags, KPI tiles, 40 px and 32 px tables, empty state, skeleton, dialog/drawer/toast triggers; the map is in the same page below the panels. **Computed row heights on `/_kit` (`getComputedStyle(tr).height` and `getBoundingClientRect().height`): default table 40px/40/40 rows in light and dark; compact table 32px/32/32 in light and dark.** |
+| AC4 | ✅ | `docs/m3/reports/assets/P0-04-kit-light.png`, `P0-04-kit-dark.png`: all button variants (incl. loading/dense/disabled), 12 + 7 + 4 status badges, P1–P3, 4 branch tags, KPI tiles, 40 px and 32 px tables, empty state, skeleton, dialog/drawer/toast triggers; the map is in the same page below the panels. Dialog, drawer and toast are shown **open** in `P0-04-overlays-light-dialog.png`, `-light-drawer.png`, `-dark-dialog.png` and `-dark-drawer.png` (dark = header toggle, because Radix portals follow `<html data-theme>`, which is correct in the real app). **Computed row heights on `/_kit` (`getComputedStyle(tr).height` and `getBoundingClientRect().height`): default table 40px/40/40 rows in light and dark; compact table 32px/32/32 in light and dark.** |
 | AC5 | ✅ | Browser, empty localStorage: `/dispatcher` → `data-theme="dark"`, `/triage` → `light`. Toggle on `/triage` → `dark`, stored `cp.theme.manager=dark`; full page reload of `/triage` → still `dark`; `/dispatcher` unaffected (`dark` default, no `cp.theme.dispatcher` key). Also covered by `theme.test.ts` (incl. a throwing localStorage) |
 | AC6 | ✅ | `docs/m3/reports/assets/P0-04-map.png`: OpenFreeMap liberty tiles over Cairo at zoom 11; attribution control text `© OpenStreetMap contributors \| OpenFreeMap © OpenMapTiles Data from OpenStreetMap`, expanded (`compact={false}`) |
 | AC7 | ✅ | `src/shared/api/problem.test.ts` › "parses the CLAUDE.md §5 example into a typed ProblemError" (exact body; `extras = {distance_m: 63.4}`, `traceId`, `retryable: false`) |
@@ -111,12 +111,13 @@ Tests  1 failed | 99 passed (100)
 | # | Problem | Root cause | Fix |
 |---|---|---|---|
 | 1 | Latest `typescript` (7.0.2) and `eslint` (10.16) can't be used | `typescript-eslint@8.74` peers on `typescript <6.1`, and `openapi-typescript@7.13` on `^5.x`. `eslint-plugin-jsx-a11y@6.10.2` (required by R1) peers on `eslint ≤9` | Pinned **TypeScript 5.9.3** and **ESLint 9.39.5** (+ `@eslint/js` 9.39.5). npm prints a "no longer supported" deprecation notice for ESLint 9.39.5; see §6 #6 |
-| 2 | Linux lockfile binaries | Concern that a Windows-generated lockfile lacks Linux optional deps | Checked: `package-lock.json` already contains `@rolldown/binding-linux-x64-gnu` (Vite 8 uses rolldown, not rollup), `@tailwindcss/oxide-linux-x64-gnu` and `lightningcss-linux-x64-gnu`. **No regeneration in a `node:26` container was needed** |
+| 2 | Linux lockfile binaries | Concern that a Windows-generated lockfile lacks Linux optional deps | Every `*-win32-x64*` package in `package-lock.json` has `linux-x64-gnu` and `-musl` siblings: `@rolldown/binding-*` (Vite 8 uses rolldown, not rollup), `@tailwindcss/oxide-*`, `lightningcss-*` and `@unrs/resolver-binding-*`. **No regeneration was needed.** I could not run the job in a `node:26` Linux container because Docker Desktop was not running. Instead I ran the full `web.yml` step list (`npm ci`, `gen:api` + `git diff --exit-code`, lint, typecheck, tests, build, `/_kit` exclusion) from a **fresh `git clone` of the branch** in a scratch folder: all green, 203 tests |
 | 3 | eslint-plugin-boundaries v7 config | v7 deprecated `element-types`/`entry-point`, `mode`, `rules` and string selectors | Used the v7 `boundaries/dependencies` policies with object selectors; the entry-point rule is a policy `to: { element: { type: 'features', fileInternalPath: 'index.ts' } }`; root files are classified through `boundaries/files`. AC2 is verified with both `@/` and relative imports |
 | 4 | Map rendered blank in the dev server ("Worker failed to load") | maplibre-gl v6 finds its worker with `new URL('./maplibre-gl-worker.mjs', import.meta.url)`. Vite's dependency pre-bundling moves the module, and the production build did not emit the worker at all | `src/shared/map/worker.ts` imports the worker with Vite `?worker&url` (bundled as an ES-module worker, `worker.format: 'es'`) and calls MapLibre's public `setWorkerUrl()`. The build now emits `maplibre-gl-worker-*.js` and tiles render |
 | 5 | The custom "© OpenStreetMap contributors" text was nearly invisible in dark mode | Attribution text inherits the dark-theme body colour while MapLibre draws a light chip | `.maplibregl-ctrl-attrib { color: var(--cp-ink-900) }` |
 | 6 | `/dispatcher` showed light for one frame before switching to dark | `<html data-theme>` was applied in a React effect | Small pre-paint script in `index.html` (same keys/defaults as `theme.ts`) |
 | 7 | Guard false positives / Node types | A test title contained the AC3 sample (matched the Verification grep). The guard test used `node:fs`, which the app tsconfig doesn't type | The sample is built at runtime; the guard test reads sources with `import.meta.glob(…, { query: '?raw' })` |
+| 8 | Dialog/drawer scrim washed the page light in dark mode | The overlay used `bg-text`, which is a light colour in dark mode | New theme colour `scrim` = `--cp-ink-950` in both modes (`bg-scrim opacity-40`) |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
@@ -129,6 +130,7 @@ Tests  1 failed | 99 passed (100)
 | 6 | ESLint 9.39.5 is flagged "no longer supported" by npm | No functional impact | Move to ESLint 10 once `eslint-plugin-jsx-a11y` supports it |
 | 7 | Dark-mode basemap | `mapStyleFor('dark')` returns the same liberty style, as the task allows | Pick an OpenFreeMap dark style later (one-line change in `shared/map/maplibre.ts`) |
 | 8 | `CpErrorState`, `CpAlertQueueRow`, `CpMapPin` and the signal-lost overlay are not built | Not in R3's list | Later feature tasks (P3-04, P6-02) |
+| 9 | `tokens.css` has no `[data-theme="light"]` rule (light values live only on `:root`) | A light subtree inside a dark page stays dark. On `/_kit`, if the header toggle is set to dark, the "Light" panel also renders dark. The app itself always themes `<html>`, so real screens are unaffected | Token generator: emit `:root, [data-theme="light"] { … }` for the semantic/status values (architect, `build_tokens.py`) |
 
 ## 7. Manual human steps needed
 - [ ] `cd frontend/web && npm ci` once per clone (Node 26, see `.nvmrc`).
@@ -146,6 +148,7 @@ Tests  1 failed | 99 passed (100)
 | Proposal | Reason | Affected docs |
 |---|---|---|
 | Add dark-mode `receipt` status pairs to the token file | §6 #2 | `design-tokens.json`, `DESIGN_SYSTEM.md` §3.1 |
+| `build_tokens.py`: emit light values for `[data-theme="light"]` as well as `:root` | §6 #9 — allows a light panel inside a dark page | `frontend/design-tokens/build_tokens.py`, `tokens.css` |
 | Replace the Mapbox basemap line with OpenFreeMap / MapLibre | Already decided in ADR-012; doc not updated | `DESIGN_SYSTEM.md` §7 |
 | Fix the kickoff tree (`call/README.md` until P4-04; `format.ts`) | §6 #4 | `docs/m3/M3_Kickoff_Plan.md` §2.3 |
 | No ADR needed for TS 5.9 / ESLint 9 | Same tools as planned (CLAUDE.md §2 pins no TS/ESLint version); the newest majors can't be used because of peer ranges | — |
@@ -154,5 +157,6 @@ Tests  1 failed | 99 passed (100)
 - Use theme utilities only: `bg-surface`, `text-text-muted`, `p-4` (16 px), `h-10` (40 px), `rounded-md`, `text-label`, `shadow-e2`, `duration-fast`, `tnum`. Add a named theme variable in `index.css` for any new fixed size (for example `--container-rail`). Never use `w-[…]`.
 - Status colours: use `statusVocabulary.ts` (CSS variable names), not hex. For map layers, resolve tokens with `shared/map/layers.ts` → `resolveTokenColor()`.
 - New features export only from their `index.ts`. Pages compose features. A feature importing another feature fails lint.
-- `/_kit` is the living component gallery (dev only). Add new base components there.
+- `/_kit` is the living component gallery (dev only). Add new base components there. Keep the header theme on light when comparing the two panels (§6 #9).
+- Modal scrims use `bg-scrim`, never `bg-text`.
 - `ConsoleSocket` and the seq rule (`entities/emergency.ts` → `isNewerSeq`) are ready for P3-04's Zustand live store.
