@@ -224,7 +224,7 @@ function KitPanel({ theme }: { theme: Theme }) {
           }
         />
         <CpDrawer open={drawerOpen} onOpenChange={setDrawerOpen} title="Alert 4f9e2c17">
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col items-start gap-2">
             <CpStatusBadge kind="emergency" status="ACKNOWLEDGED" />
             <CpBranchTag branch="AMBULANCE" />
           </div>

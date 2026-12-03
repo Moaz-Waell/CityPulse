@@ -46,6 +46,8 @@
   --color-warning: var(--cp-warning);
   --color-info: var(--cp-info);
   --color-focus-ring: var(--cp-focus-ring);
+  /* Modal scrim: always ink-950 (dark) in both themes. */
+  --color-scrim: var(--cp-ink-950);
 
   /* Spacing: the 4-pt scale only (§5). Step name = px / 4. */
   --spacing-0: var(--cp-space-0);

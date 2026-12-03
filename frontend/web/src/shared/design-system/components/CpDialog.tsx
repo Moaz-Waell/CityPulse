@@ -21,7 +21,7 @@ export function CpDialog({ open, onOpenChange, title, description, children, foo
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-text opacity-40" />
+        <Dialog.Overlay className="fixed inset-0 bg-scrim opacity-40" />
         <Dialog.Content
           className={cn(
             'fixed inset-0 m-auto h-fit w-full max-w-dialog',
