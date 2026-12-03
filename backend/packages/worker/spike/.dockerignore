@@ -1,0 +1,5 @@
+# The spike images copy nothing from this folder. Data (cards, local face photos) is mounted
+# only when a container runs (run_spike.sh). faces/ is listed explicitly as a second guard.
+faces/
+faces
+*

@@ -1,0 +1,56 @@
+# syntax=docker/dockerfile:1
+# P0-03 CV spike image. Dockerfile.py315 and Dockerfile.py314 differ ONLY in the FROM line.
+# Copies no files: scripts, synthetic cards and local face photos are mounted at run time
+# (see run_spike.sh), so no image layer ever holds test data.
+#   cd backend/packages/worker/spike && docker build -t cp-cv-<315|314> -f Dockerfile.py<315|314> .
+# Mirror fallback if deb.debian.org fails: add --build-arg DEBIAN_MIRROR=ftp.de.debian.org
+FROM python:3.14-slim
+
+ARG DEBIAN_MIRROR=deb.debian.org
+
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=120 \
+    PIP_RETRIES=5 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    CMAKE_BUILD_PARALLEL_LEVEL=2
+
+# Tesseract + Arabic/English data, Arabic fonts, FriBiDi (Pillow's bundled raqm loads it at
+# runtime for right-to-left shaping), and the toolchain dlib compiles with. apt retries: the
+# first spike attempts failed on network errors to deb.debian.org (see RESULTS.md).
+RUN sed -i "s|deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources \
+    && printf 'Acquire::Retries "5";\nAcquire::http::Timeout "60";\n' > /etc/apt/apt.conf.d/80-retries \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng \
+        fonts-noto-core libfribidi0 \
+        build-essential cmake \
+    && rm -rf /var/lib/apt/lists/*
+
+# dlib is source-only. dlib's setup.py turns CMAKE_BUILD_PARALLEL_LEVEL into `make -jN`; the
+# grep proves the cap took effect (Docker has ~3.9 GB RAM, more jobs risk an OOM-killed cc1plus).
+RUN pip install -v dlib==20.0.1 > /tmp/dlib-build.log 2>&1; rc=$?; \
+    grep -E "Building extension for Python|Invoking CMake build" /tmp/dlib-build.log \
+        | sed 's/^ *//; s/^/DLIB: /'; \
+    if [ "$rc" -ne 0 ]; then echo "DLIB BUILD FAILED (exit $rc), last lines:"; \
+        tail -40 /tmp/dlib-build.log; fi; \
+    rm -f /tmp/dlib-build.log; exit $rc
+
+# Binary wheels only: a missing wheel for this Python fails in seconds with a clear message
+# instead of starting an hour-long source build.
+RUN pip install --only-binary numpy,opencv-python-headless,pillow \
+        numpy==2.5.5 opencv-python-headless==5.1.0.95 pillow==13.0.0 \
+        pytesseract==0.3.13 setuptools==81.0.0
+
+# face_recognition_models 0.3.0 finds its model files through pkg_resources, which setuptools
+# removed in 82.0.0 -> setuptools pinned to 81.0.0 above (the last release that ships it).
+RUN pip install face_recognition==1.3.0 face_recognition_models==0.3.0
+
+# Import face_recognition_models FIRST: face_recognition swallows its import error, prints a hint
+# and calls quit(), which exits 0 and would let a broken image build "successfully".
+# (python -c, not a heredoc: this file is not covered by the `Dockerfile eol=lf` rule in
+# .gitattributes, and a CRLF checkout would break a heredoc.)
+RUN python -W ignore -c "import sys; from importlib.metadata import version; import face_recognition_models, cv2, face_recognition, pytesseract; from PIL import features; print('PY', sys.version.split()[0]); [print('PKG', p, version(p)) for p in ('dlib', 'face_recognition', 'face_recognition_models',  'opencv-python-headless', 'numpy', 'pillow', 'pytesseract', 'setuptools')]; print('CV2', cv2.__version__); print('TESSERACT', pytesseract.get_tesseract_version()); print('TESS_LANGS', sorted(pytesseract.get_languages())); print('PIL_RAQM', features.check('raqm'))"
+
+WORKDIR /work
