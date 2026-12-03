@@ -1,0 +1,6 @@
+node_modules/
+dist/
+coverage/
+*.local
+*.tsbuildinfo
+# src/shared/api/generated/ is committed on purpose (CI checks it is not stale).

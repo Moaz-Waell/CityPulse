@@ -1,0 +1,38 @@
+# Design-token drift check (task P0-04). Job id/name `tokens`.
+# Fails if tokens.css / tokens.g.dart are stale against design-tokens.json.
+name: tokens
+
+on:
+  pull_request:
+    paths:
+      - "frontend/design-tokens/**"
+      - "frontend/web/src/shared/design-system/tokens.css"
+      - "frontend/mobile/lib/core/design_system/tokens.g.dart"
+      - ".github/workflows/tokens.yml"
+  push:
+    branches: [dev, main]
+    paths:
+      - "frontend/design-tokens/**"
+      - "frontend/web/src/shared/design-system/tokens.css"
+      - "frontend/mobile/lib/core/design_system/tokens.g.dart"
+      - ".github/workflows/tokens.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tokens:
+    name: tokens
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Generated token files are up to date
+        run: python frontend/design-tokens/build_tokens.py --check

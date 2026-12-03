@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CityPulse Console</title>
+    <script>
+      // Pre-paint theme (mirrors src/shared/design-system/theme.ts) so /dispatcher never flashes light.
+      ;(function () {
+        var surface = /^\/dispatcher(\/|$)/.test(location.pathname) ? 'dispatcher' : 'manager'
+        var theme = surface === 'dispatcher' ? 'dark' : 'light'
+        try {
+          var stored = localStorage.getItem('cp.theme.' + surface)
+          if (stored === 'light' || stored === 'dark') theme = stored
+        } catch (e) {}
+        document.documentElement.setAttribute('data-theme', theme)
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
