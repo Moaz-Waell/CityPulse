@@ -1,0 +1,91 @@
+{
+  "app": {
+    "name": "CityPulse",
+    "console": "Console",
+    "skipToContent": "Skip to content"
+  },
+  "nav": {
+    "dispatcher": "Live SOS",
+    "civic": "Civic map",
+    "triage": "Triage",
+    "disputes": "Disputes",
+    "analytics": "Analytics",
+    "admin": "Admin",
+    "kit": "UI kit"
+  },
+  "theme": {
+    "toggle": "Switch theme",
+    "toDark": "Dark mode",
+    "toLight": "Light mode"
+  },
+  "common": {
+    "loading": "Loading",
+    "close": "Close",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "tryAgain": "Try again",
+    "sortAscending": "Sorted ascending",
+    "sortDescending": "Sorted descending",
+    "notSorted": "Not sorted"
+  },
+  "pages": {
+    "login": {
+      "title": "Sign in to the console",
+      "help": "Dispatchers and managers sign in with their staff phone number.",
+      "pending": "Sign-in is added in task P1-03."
+    },
+    "dispatcher": {
+      "title": "Live SOS",
+      "queueTitle": "Alert queue",
+      "emptyTitle": "No active alerts",
+      "emptyHelp": "New SOS alerts appear here and on the map."
+    },
+    "civic": { "title": "Civic map", "emptyTitle": "No tickets loaded", "emptyHelp": "Tickets appear here once the civic API is connected." },
+    "triage": { "title": "Triage", "emptyTitle": "Nothing to triage", "emptyHelp": "Submitted tickets waiting for review appear here." },
+    "disputes": { "title": "Disputes", "emptyTitle": "No open disputes", "emptyHelp": "Disputed repairs waiting for a decision appear here." },
+    "analytics": { "title": "Analytics", "emptyTitle": "No data for this period", "emptyHelp": "Response times, crew ratings and the defect heatmap appear here." },
+    "admin": { "title": "Admin", "emptyTitle": "Nothing configured yet", "emptyHelp": "Departments, categories, zones and crews are managed here." },
+    "kit": { "title": "UI kit", "light": "Light", "dark": "Dark" }
+  },
+  "status": {
+    "ticket": {
+      "SUBMITTED": "Submitted",
+      "TRIAGED": "Triaged",
+      "ASSIGNED": "Assigned",
+      "EN_ROUTE": "Crew en route",
+      "IN_PROGRESS": "In progress",
+      "RESOLVED": "Fixed – confirm?",
+      "CLOSED_VERIFIED": "Closed · verified",
+      "CLOSED_AUTO": "Closed · auto",
+      "CLOSED_BY_MANAGER": "Closed by manager",
+      "DISPUTED_ESCALATED": "Disputed",
+      "REOPENED": "Reopened",
+      "REJECTED": "Rejected"
+    },
+    "emergency": {
+      "RECEIVED": "New alert",
+      "ACKNOWLEDGED": "Acknowledged",
+      "DISPATCHED": "Unit dispatched",
+      "ON_SCENE": "On scene",
+      "CLOSED": "Closed",
+      "CANCELLED": "Cancelled",
+      "FALSE_ALARM": "False alarm"
+    },
+    "receipt": {
+      "QUEUED": "Sending…",
+      "ACCEPTED": "Received",
+      "MERGED": "Added as upvote",
+      "FAILED": "Not sent"
+    }
+  },
+  "priority": { "P1": "P1", "P2": "P2", "P3": "P3" },
+  "branch": {
+    "POLICE": "Police",
+    "AMBULANCE": "Ambulance",
+    "FIRE": "Firefighters",
+    "UNCLASSIFIED": "Unclassified"
+  },
+  "map": {
+    "label": "Map of Cairo"
+  }
+}

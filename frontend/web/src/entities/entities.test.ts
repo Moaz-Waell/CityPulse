@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+import { EMERGENCY_STATUS_STYLES, RECEIPT_STATUS_STYLES, TICKET_STATUS_STYLES } from '@/shared/design-system'
+import { averageRating, isRatingValue } from './rating'
+import {
+  canTransitionEmergency,
+  EMERGENCY_STATES,
+  isEmergencyActive,
+  isEmergencyFinal,
+  isNewerSeq,
+} from './emergency'
+import { canTransitionTicket, isTicketFinal, isTicketOpen, RECEIPT_STATES, TICKET_STATES } from './ticket'
+import { WORK_ORDER_ACTION_TARGET } from './workOrder'
+import { isAssignable } from './crew'
+
+describe('ticket states (SAD Table 1.3)', () => {
+  it('has the 12 states and a badge for each', () => {
+    expect(TICKET_STATES).toHaveLength(12)
+    expect(Object.keys(TICKET_STATUS_STYLES).sort()).toEqual([...TICKET_STATES].sort())
+    expect(Object.keys(RECEIPT_STATUS_STYLES).sort()).toEqual([...RECEIPT_STATES].sort())
+  })
+
+  it('follows the transition table', () => {
+    expect(canTransitionTicket('SUBMITTED', 'ASSIGNED')).toBe(true)
+    expect(canTransitionTicket('ASSIGNED', 'RESOLVED')).toBe(false)
+    expect(canTransitionTicket('RESOLVED', 'CLOSED_AUTO')).toBe(true)
+    expect(canTransitionTicket('REOPENED', 'ASSIGNED')).toBe(true)
+    expect(['CLOSED_VERIFIED', 'CLOSED_BY_MANAGER', 'CLOSED_AUTO', 'REJECTED'].every((s) => isTicketFinal(s as never))).toBe(true)
+  })
+
+  it('counts RESOLVED as open for the 30 m check', () => {
+    expect(isTicketOpen('RESOLVED')).toBe(true)
+    expect(isTicketOpen('CLOSED_AUTO')).toBe(false)
+  })
+})
+
+describe('emergency states (SAD Table 1.4)', () => {
+  it('has the 7 states and a badge for each', () => {
+    expect(EMERGENCY_STATES).toHaveLength(7)
+    expect(Object.keys(EMERGENCY_STATUS_STYLES).sort()).toEqual([...EMERGENCY_STATES].sort())
+  })
+
+  it('allows cancel only before dispatch', () => {
+    expect(canTransitionEmergency('ACKNOWLEDGED', 'CANCELLED')).toBe(true)
+    expect(canTransitionEmergency('DISPATCHED', 'CANCELLED')).toBe(false)
+    expect(isEmergencyFinal('FALSE_ALARM')).toBe(true)
+    expect(isEmergencyActive('ON_SCENE')).toBe(true)
+  })
+
+  it('applies alert.updated only for a newer seq', () => {
+    expect(isNewerSeq(undefined, 1)).toBe(true)
+    expect(isNewerSeq(4, 5)).toBe(true)
+    expect(isNewerSeq(5, 5)).toBe(false)
+    expect(isNewerSeq(5, 3)).toBe(false)
+  })
+})
+
+describe('work orders, crews, ratings', () => {
+  it('maps crew actions to ticket states', () => {
+    expect(WORK_ORDER_ACTION_TARGET).toEqual({ START_TRAVEL: 'EN_ROUTE', START_WORK: 'IN_PROGRESS' })
+  })
+  it('only active crews are assignable', () => {
+    expect(isAssignable({ is_active: false })).toBe(false)
+  })
+  it('validates 1–5 ratings and averages them', () => {
+    expect([0, 1, 5, 6, 2.5].map(isRatingValue)).toEqual([false, true, true, false, false])
+    expect(averageRating([4, 5])).toBe(4.5)
+    expect(averageRating([])).toBeNull()
+  })
+})
