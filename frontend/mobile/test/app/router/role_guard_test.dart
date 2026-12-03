@@ -1,0 +1,82 @@
+import 'package:citypulse_mobile/app/router/role_guard.dart';
+import 'package:citypulse_mobile/app/router/routes.dart';
+import 'package:citypulse_mobile/core/auth/session_state.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+String? guard(SessionState s, String location, {bool devKit = false}) => roleRedirect(s, location, devKitEnabled: devKit);
+
+const List<String> _allRoutes = [Routes.login, Routes.onboarding, Routes.home, Routes.sos, Routes.crew, Routes.staffUseWeb, Routes.devKit];
+
+void main() {
+  const signedOut = SessionState.signedOut();
+  const citizenUnverified = SessionState.signedIn(role: UserRole.citizen);
+  const citizenVerified = SessionState.signedIn(role: UserRole.citizen, kycStatus: KycStatus.verified);
+  const worker = SessionState.signedIn(role: UserRole.worker, kycStatus: KycStatus.verified);
+  const dispatcher = SessionState.signedIn(role: UserRole.dispatcher, kycStatus: KycStatus.verified);
+  const manager = SessionState.signedIn(role: UserRole.manager, kycStatus: KycStatus.verified);
+
+  group('no session → /login', () {
+    for (final route in _allRoutes.where((r) => r != Routes.login)) {
+      test('$route redirects to /login', () => expect(guard(signedOut, route), Routes.login));
+    }
+    test('/login stays', () => expect(guard(signedOut, Routes.login), isNull));
+    test('/sos still needs a session (SOS works for any *signed-in* citizen)', () {
+      expect(guard(signedOut, Routes.sos), Routes.login);
+    });
+    test('loggedIn without role is treated as signed out', () {
+      expect(guard(const SessionState(loggedIn: true), Routes.home), Routes.login);
+    });
+  });
+
+  group('WORKER → /crew', () {
+    for (final route in _allRoutes.where((r) => r != Routes.crew)) {
+      test('$route redirects to /crew', () => expect(guard(worker, route), Routes.crew));
+    }
+    test('/crew stays', () => expect(guard(worker, Routes.crew), isNull));
+    test('/crew sub-routes stay', () => expect(guard(worker, '${Routes.crew}/orders/42'), isNull));
+  });
+
+  group('DISPATCHER / MANAGER → /staff-use-web', () {
+    for (final staff in [dispatcher, manager]) {
+      for (final route in _allRoutes.where((r) => r != Routes.staffUseWeb)) {
+        test('${staff.role!.wire} at $route redirects', () => expect(guard(staff, route), Routes.staffUseWeb));
+      }
+      test('${staff.role!.wire} stays on /staff-use-web', () => expect(guard(staff, Routes.staffUseWeb), isNull));
+    }
+  });
+
+  group('CITIZEN not VERIFIED → /onboarding, but /sos allowed (D6-3)', () {
+    for (final kyc in [KycStatus.unverified, KycStatus.pending, KycStatus.rejected, null]) {
+      final s = SessionState(loggedIn: true, role: UserRole.citizen, kycStatus: kyc);
+      test('kyc=${kyc?.wire}: /sos is allowed', () => expect(guard(s, Routes.sos), isNull));
+      test('kyc=${kyc?.wire}: /home → /onboarding', () => expect(guard(s, Routes.home), Routes.onboarding));
+      test('kyc=${kyc?.wire}: /login → /onboarding', () => expect(guard(s, Routes.login), Routes.onboarding));
+      test('kyc=${kyc?.wire}: /crew → /onboarding', () => expect(guard(s, Routes.crew), Routes.onboarding));
+      test('kyc=${kyc?.wire}: /staff-use-web → /onboarding', () => expect(guard(s, Routes.staffUseWeb), Routes.onboarding));
+      test('kyc=${kyc?.wire}: /onboarding stays', () => expect(guard(s, Routes.onboarding), isNull));
+    }
+    test('/onboarding sub-routes stay', () => expect(guard(citizenUnverified, '${Routes.onboarding}/otp'), isNull));
+    test('/sos sub-routes stay', () => expect(guard(citizenUnverified, '${Routes.sos}/abc/track'), isNull));
+  });
+
+  group('CITIZEN VERIFIED → /home', () {
+    test('/home stays', () => expect(guard(citizenVerified, Routes.home), isNull));
+    test('/sos is allowed', () => expect(guard(citizenVerified, Routes.sos), isNull));
+    for (final route in [Routes.login, Routes.onboarding, Routes.crew, Routes.staffUseWeb, Routes.devKit]) {
+      test('$route redirects to /home', () => expect(guard(citizenVerified, route), Routes.home));
+    }
+  });
+
+  group('/dev/kit (debug builds only)', () {
+    for (final s in [signedOut, citizenUnverified, citizenVerified, worker, dispatcher]) {
+      test('open in debug for $s', () => expect(guard(s, Routes.devKit, devKit: true), isNull));
+    }
+    test('closed in release: signed out → /login', () => expect(guard(signedOut, Routes.devKit), Routes.login));
+    test('closed in release: worker → /crew', () => expect(guard(worker, Routes.devKit), Routes.crew));
+  });
+
+  test('path prefix match is segment-aware (/homework is not /home)', () {
+    expect(guard(citizenVerified, '/homework'), Routes.home);
+    expect(guard(citizenUnverified, '/sosx'), Routes.onboarding);
+  });
+}
