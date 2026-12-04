@@ -43,12 +43,11 @@ enum CpStatus {
   cancelled(CpStatusKind.emergency, CpStatusEmergency.cancelledLight, CpStatusEmergency.cancelledDark, PhosphorIconsFill.prohibit),
   falseAlarm(CpStatusKind.emergency, CpStatusEmergency.falseAlarmLight, CpStatusEmergency.falseAlarmDark, PhosphorIconsFill.bellSlash),
 
-  // Intake receipt (Redis only). The token file has no dark pairs for
-  // receipts, so dark mode reuses the light pair (see P0-05 report §6).
-  queued(CpStatusKind.receipt, CpStatusReceipt.queuedLight, CpStatusReceipt.queuedLight, PhosphorIconsFill.hourglassMedium),
-  accepted(CpStatusKind.receipt, CpStatusReceipt.acceptedLight, CpStatusReceipt.acceptedLight, PhosphorIconsFill.checkCircle),
-  merged(CpStatusKind.receipt, CpStatusReceipt.mergedLight, CpStatusReceipt.mergedLight, PhosphorIconsFill.arrowFatUp),
-  failed(CpStatusKind.receipt, CpStatusReceipt.failedLight, CpStatusReceipt.failedLight, PhosphorIconsFill.warningCircle);
+  // Intake receipt (Redis only). Dark pairs + icons added in tokens v1.1.
+  queued(CpStatusKind.receipt, CpStatusReceipt.queuedLight, CpStatusReceipt.queuedDark, PhosphorIconsFill.hourglassMedium),
+  accepted(CpStatusKind.receipt, CpStatusReceipt.acceptedLight, CpStatusReceipt.acceptedDark, PhosphorIconsFill.checkCircle),
+  merged(CpStatusKind.receipt, CpStatusReceipt.mergedLight, CpStatusReceipt.mergedDark, PhosphorIconsFill.arrowFatUp),
+  failed(CpStatusKind.receipt, CpStatusReceipt.failedLight, CpStatusReceipt.failedDark, PhosphorIconsFill.warningCircle);
 
   new(this.kind, this.light, this.dark, this.icon);
 

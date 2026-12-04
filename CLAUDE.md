@@ -4,7 +4,7 @@
 > `AGENTS.md` is an exact copy of this file (`make sync-agent-docs`; CI fails if they differ). Cursor also loads `.cursor/rules/00-citypulse.mdc`, which only says "Follow CLAUDE.md".
 > **Source of truth order** (higher wins): your **Task Prompt** → this file → `docs/adr/ADR-0xx` (M3 design changes) → `docs/project/architecture.md` → `docs/project/SAD.md` (M2 final text) → `docs/project/project_overview.md` → `docs/design/DESIGN_SYSTEM.md`.
 > If two sources disagree, **stop and report it** in your `<TASK_ID>_REPORT.md` instead of guessing.
-> Last revised: 2026-12-01 — zero-cost provider stack (ADR-011, ADR-012, ADR-013). ADR-010 is superseded.
+> Last revised: 2026-12-04 — Phase 0 wrap-up: as-built pins (MinIO `pgsty`, Python 3.15 everywhere, client packages), shared problem codes, ADR-014 (National ID digit recognizer), protected-docs CI check. Earlier: zero-cost provider stack (ADR-011, ADR-012, ADR-013); ADR-010 is superseded.
 
 ---
 
@@ -23,7 +23,7 @@ Civic defect reporting + real-time emergency SOS for Egyptian cities. Course pro
 
 1. **Stay inside your task scope.** Only create/edit files listed or clearly implied by your Task Prompt. If you must touch anything else, list it under "Out-of-scope edits" in your report with the reason.
 2. **Never push to `main` or `dev`.** Work only on the branch named in your Task Prompt. Never force-push a shared branch. Never rewrite history that is already pushed.
-3. **Never edit these files** (propose changes in your report instead): `CLAUDE.md`, `AGENTS.md`, `docs/project/*`, `docs/adr/*`, `docs/m3/progress_implementation.md`, `docs/design/DESIGN_SYSTEM.md`, `frontend/design-tokens/design-tokens.json`, existing Alembic revision files, anything in `docs/diagrams/`.
+3. **Never edit these files** (propose changes in your report §9 instead): `CLAUDE.md`, `AGENTS.md`, `docs/project/*`, `docs/adr/*`, `docs/m3/progress_implementation.md`, `docs/m3/M3_*.md`, `docs/m3/tasks/*`, `docs/templates/*`, `docs/design/*`, `frontend/design-tokens/*` (token JSON + generator), existing Alembic revision files, anything in `docs/diagrams/`. The CI job `protected-docs` fails any non-`docs/*` branch that touches the doc/token paths; only the architect's wrap-up PR changes them (D-M3-16). Your own `docs/m3/reports/<TASK_ID>_REPORT.md` is always allowed.
 4. **Never commit secrets.** No keys, tokens, passwords, `.env`, `google-services.json`, service-account JSON, the team secrets `.txt`, or files in `infra/secrets/`. Use `.env.example` with placeholder values. The repo is **public**.
 5. **Never log PII.** Phone numbers, National ID, OCR fields, names on ID, tokens, OTP codes (except the dev `ConsoleSmsSender`, §9), presigned URLs, passwords, and WebRTC SDP/ICE payloads never appear in logs, errors, or API responses where the SAD says they must not (e.g., `reporter_phone` is **never** returned by any API).
 6. **No cross-service imports, no cross-service database access.** A service reads/writes only its own store (§4). Services talk via REST or Redis Streams/Pub-Sub only.
@@ -40,14 +40,16 @@ Civic defect reporting + real-time emergency SOS for Egyptian cities. Course pro
 |---|---|---|
 | PostgreSQL + PostGIS | `postgis/postgis:18-3.6` | PostGIS only in `citypulse_db` |
 | Redis | `redis:8.10` | AOF `appendfsync everysec`, `requirepass` |
-| Python | `python:3.15-slim` (services) | **Worker + identity may use `python:3.14-slim`** if the P0-03 CV spike shows `dlib`/`face_recognition`/`opencv` wheels fail on 3.15 |
+| Python | `python:3.15-slim` (**every** image, worker included — decided by the P0-03 spike, D-M3-8) | CV packages (`opencv-python-headless`, `dlib`, `face_recognition`, `pytesseract`) live only in the optional extra `citypulse-worker[cv]`, installed in the worker image, **never in CI**. Any module that uses them imports them lazily (inside the function) or the test skips when they are missing. Pin `setuptools>=81,<82` in that extra; import `face_recognition_models` before `face_recognition` |
 | FastAPI | `fastapi[standard]==0.163.*` | Pydantic v2 |
 | Python tooling | `uv` workspace, `ruff`, `mypy --strict` (domain packages), `pytest`, `import-linter` | |
 | Nginx | `nginx:1.30` | Stable branch |
-| Storage | `minio/minio` (all environments) | S3 API via `boto3` (signing only) |
-| Flutter / Dart | Flutter **3.50** stable / Dart **3.14** | Built-in `material.dart` is deprecated in 3.50 → use the decoupled Material package per the official migration guide |
+| Storage | `pgsty/minio` + `pgsty/mc` (pinned RELEASE tags, all environments, D-M3-13) | S3 API via `boto3` (signing only). `minio/minio` is no longer pullable |
+| Flutter / Dart | Flutter **3.50** stable (≥ 3.50.1) / Dart **3.14** | Material = decoupled **`material_ui`** package: `import 'package:material_ui/material_ui.dart';` (never `package:flutter/material.dart`). Android: minSdk 24, compileSdk 37, NDK 28.2.13676358 |
 | React | `react@19.3`, `react-dom@19.3`, Vite, TypeScript strict | Static build served by the gateway (D8-2) |
-| Maps | Web: `maplibre-gl` + `react-map-gl/maplibre` · Mobile: `maplibre_gl` (or `maplibre`, chosen in P0-05) · Style `MAP_STYLE_URL` = OpenFreeMap `liberty` | ADR-012. No map tokens |
+| Maps | Web: `maplibre-gl` + `react-map-gl/maplibre` · Mobile: **`maplibre_gl` 0.28.1** (chosen in P0-05) · Style `MAP_STYLE_URL` = OpenFreeMap `liberty` | ADR-012. No map tokens |
+| Icons | Mobile **`phosphoricons_flutter`** (`phosphor_flutter` does not compile on Flutter 3.50) · Web `@phosphor-icons/react` | D-M3-15 |
+| e-KYC OCR | National ID number: OpenCV glyph pipeline + Arabic-Indic digit classifier (`cv2.ml`); Tesseract `ara`+`eng` only for name/address; `face_recognition` threshold 0.6 | **ADR-014** — never read the ID number with Tesseract |
 | WebRTC | Browser native `RTCPeerConnection` · Flutter `flutter_webrtc` | ADR-011. Audio only (Opus) |
 | Load testing | k6 | QA 5.1 / 5.2 evidence |
 
@@ -117,7 +119,7 @@ src/<service>/
 5. **Worker modules:** `worker.civic` imports only `civic.domain`, `civic.adapters`, `citypulse_common`, `worker.runtime`; same pattern for `worker.identity` → `identity.*` and `worker.emergency` → `emergency.*`.
 6. **`citypulse_common`** imports no service package and contains **no business rules** (only cross-cutting plumbing).
 
-Run: `cd backend && uv run lint-imports`.
+Run: `cd backend && uv run lint-imports`. The 6 rules above are enforced as **9 contracts** (rule 5 = one contract per worker module + one keeping `worker.runtime` service-neutral); the linter therefore reports "9 kept".
 
 ### 4.3 Data ownership & DB logins
 | Store | Owner | Runtime login | Notes |
@@ -170,7 +172,7 @@ Cross-store user references are **logical** (UUID from JWT `sub`), never foreign
     "distance_m": 63.4
   }
   ```
-  `code` values come from SAD Tables 4.10–4.11 (e.g., `ACTIVE_WORK_ORDER_EXISTS`, `CREW_INACTIVE`, `NOT_ASSIGNED_CREW`, `PHOTO_TOO_OLD`, `DISPUTE_EXISTS`, `DISPUTE_ALREADY_DECIDED`). Use `citypulse_common.problems` — never return FastAPI's default `{"detail": …}`.
+  `code` values come from SAD Tables 4.10–4.11 (e.g., `ACTIVE_WORK_ORDER_EXISTS`, `CREW_INACTIVE`, `NOT_ASSIGNED_CREW`, `PHOTO_TOO_OLD`, `DISPUTE_EXISTS`, `DISPUTE_ALREADY_DECIDED`). Shared codes (D-M3-14): `VALIDATION_FAILED` (request validation — not `VALIDATION_ERROR`), `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `HTTP_ERROR` (framework errors), `INTERNAL_ERROR` (500, never shows internals). `type` = `https://citypulse.local/problems/<kebab-code>`. Use `citypulse_common.problems` — never return FastAPI's default `{"detail": …}`.
 - **OpenAPI:** each service serves OpenAPI 3.1 at `/api/<service>/openapi.json`. `make openapi` exports to `docs/api/openapi-<service>.json`; CI fails if the committed file is stale. Every route has `summary`, `tags`, response models, and documented error responses.
 - **Health:** `GET /healthz` on port 8000 inside each container (not routed by the gateway).
 
@@ -191,7 +193,7 @@ Cross-store user references are **logical** (UUID from JWT `sub`), never foreign
 
 ### 7.1 Shared
 - **Design System is mandatory:** `docs/design/DESIGN_SYSTEM.md`. Use generated tokens only — no raw hex colours, no ad-hoc font sizes, no spacing outside the 4-pt scale. Status badges must use the shared status vocabulary (icon + label + colour).
-- Icons: Phosphor only. Fonts: bundled IBM Plex Sans / Sans Arabic / Mono.
+- Icons: Phosphor only (`phosphoricons_flutter` / `@phosphor-icons/react`). Fonts: bundled IBM Plex Sans / Sans Arabic / Mono (Flutter `assets/fonts/`; web via `@fontsource`).
 - Show problem+json `title`/`detail` to users in plain language; offer retry only if `retryable: true`.
 - Directional layout (RTL-safe). All user-visible strings go through l10n (`intl` ARB / i18n JSON), English first.
 - Maps show "© OpenStreetMap contributors" attribution (keep the style's attribution control visible).
@@ -227,7 +229,7 @@ Cross-store user references are **logical** (UUID from JWT `sub`), never foreign
 | Backend API | Controllers with test client, problem+json shape, auth 401/403 | same |
 | Integration (cross-boundary) | API → Redis Stream → worker → PostgreSQL with testcontainers | `cd backend && uv run pytest tests/integration -q` |
 | Static | `uv run ruff check . && uv run ruff format --check . && uv run mypy packages && uv run lint-imports` | |
-| Flutter | `flutter analyze && dart format --set-exit-if-changed . && flutter test && tool/check_layers.sh` | in `frontend/mobile` |
+| Flutter | `dart format --set-exit-if-changed . && dart run build_runner build --delete-conflicting-outputs && flutter analyze && flutter test --exclude-tags golden && bash tool/check_layers.sh` (format **before** codegen; goldens are local-only: `flutter test --tags golden`) | in `frontend/mobile` |
 | Web | `npm run lint && npm run typecheck && npm test -- --run && npm run build` | in `frontend/web` |
 | Stack | `docker compose up -d --build && make smoke` (health + one request per service) | repo root |
 
@@ -248,5 +250,6 @@ Write tests in the same PR as the code. Do not delete or skip failing tests to g
 | `MAP_STYLE_URL` / `VITE_MAP_STYLE_URL` | URL | `https://tiles.openfreemap.org/styles/liberty` | same | Public, not a secret |
 | `STORAGE_PUBLIC_ENDPOINT` | e.g. `http://localhost:9000` | `http://localhost:9000` | laptop LAN IP or tunnel URL | Use `adb reverse tcp:9000 tcp:9000` for Android |
 | `PUBLIC_BASE_URL` | tunnel URL | empty | set only when the `tunnel` profile is used | Cloudflare Quick Tunnel (ADR-013) |
+| `POSTGRES_HOST_PORT` / `REDIS_HOST_PORT` | port | `5432` / `6379` | not published | Dev override only, bound to `127.0.0.1`. Set in your local `.env` if a native PostgreSQL/Redis already uses the port (e.g. `55432`) |
 
 Never call a live external service from automated tests. Use fakes, `respx`/`httpx` mocks for Nominatim and the SMS gateway, and the fake voice provider.

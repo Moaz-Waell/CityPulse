@@ -1,6 +1,6 @@
 # CityPulse — Project Overview & Requirements Baseline
 
-> Last synced: 2026-11-25 — **Milestone 2 FINAL** (all SAD Sections 1–7 refined and team-approved; change log C-01..C-09 = SAD Table 1.2). Tech versions: see `architecture.md` §2.1. Architecture: `architecture.md`. Status: `progress.md`.
+> Last synced: 2026-12-04 — **M3 provider changes applied** (ADR-011..014; requirements FR-01..FR-14 unchanged). Previously 2026-11-25 — **Milestone 2 FINAL** (all SAD Sections 1–7 refined and team-approved; change log C-01..C-09 = SAD Table 1.2). Tech versions: see `architecture.md` §2.1. Architecture: `architecture.md`. Status: `progress.md`.
 
 ## 1. Project Brief
 
@@ -10,7 +10,7 @@
 2. **Emergency Hazards (Urgent SOS):** Citizens trigger immediate alerts by choosing one of three responder branches (**Police**, **Ambulance**, or **Firefighters**) + a specific incident type (or an **"Immediate SOS / Unsure"** panic fallback). The app captures GPS coordinates instantly and streams live location updates to dispatchers in real time if the user is moving.
    Identity verification (**e-KYC**) happens **strictly once during sign-up**. All subsequent daily reporting is instant and frictionless. **SOS works for any signed-in citizen, whatever the KYC status** (D6-3); civic reporting needs `VERIFIED`.
 
-**External integrations:** Mapbox / Google Maps (tiles + reverse geocoding) · **Twilio** (SMS OTP + **Voice API for the FR-13 dispatcher call**) · **Firebase Cloud Messaging** (push notifications only) · S3-compatible object storage (Supabase Storage; buckets `kyc-private` and `media`).
+**External integrations (M3, all free, no payment card — ADR-011/012/013):** OpenFreeMap tiles rendered with MapLibre + OSM Nominatim reverse geocoding · **SMS Gateway for Android** on one team phone (SMS OTP) · **Firebase Cloud Messaging** (push notifications only) · **in-app WebRTC voice** for the FR-13 dispatcher call (public STUN only) · S3-compatible object storage = MinIO in every environment (buckets `kyc-private` and `media`). _M2 SAD text named Mapbox/Google Maps, Twilio SMS + Voice and Supabase Storage; the M3 report lists these as design changes._
 
 ---
 
@@ -27,11 +27,11 @@
 
 ### Flow A: One-Time Citizen e-KYC Onboarding (Sign-Up Only)
 
-1. **Account & Phone OTP:** User enters Full Name, Phone Number, Password -> verifies via SMS OTP (Twilio).
+1. **Account & Phone OTP:** User enters Full Name, Phone Number, Password -> verifies via SMS OTP (sent through SMS Gateway for Android, ADR-012).
 2. **Home Address Pinning (Uber-Style):** Interactive map centers on GPS; user drops a pin on their home. Reverse-geocoding auto-fills Governorate, District, and Street (2 s timeout, 1 retry, circuit breaker; manual entry on failure). User manually enters Building, Floor, and Apartment.
 3. **Guided National ID Scan:** In-app camera overlay checks card alignment, glare, and tilt. User captures **Front** and **Back** of National ID (uploaded directly to the private `kyc-private` bucket via presigned URL).
 4. **Live Selfie & Facial Match:** Front camera prompts a quick liveness check (e.g., blink/hold steady) and compares the selfie against the ID card photo.
-5. **OCR Extraction & Activation:** Server OCR extracts ID number, name, birth date, etc. (run as a background job on the `kyc.verify` stream, C-08; app shows progress and gets the result by push/polling). Duplicate National IDs are rejected via `national_id_hmac`. Profile marked `VERIFIED`; the app refreshes its tokens (D7-2). **Never repeated on future logins/reports.**
+5. **OCR Extraction & Activation:** Server OCR extracts ID number (OpenCV glyph pipeline + Arabic-Indic digit classifier, ADR-014), name, birth date, etc. (run as a background job on the `kyc.verify` stream, C-08; app shows progress and gets the result by push/polling). Duplicate National IDs are rejected via `national_id_hmac`. Profile marked `VERIFIED`; the app refreshes its tokens (D7-2). **Never repeated on future logins/reports.**
 
 ### Flow B: Day-to-Day Reporting (Zero Re-Verification)
 
@@ -51,7 +51,7 @@ App auto-locks GPS on launch.
      - **Fallback:** _Immediate SOS / Unsure_ (raw GPS -> Priority-1 unclassified alarm; optional 10s audio clip uploaded after the alert via presigned URL, C-07).
   2. Initial SOS payload (< 10 KB) transmits immediately (< 500 ms receipt; < 1s on dispatcher map). If the API is down (`503`), the app shows a direct-dial screen (122 Police, 123 Ambulance, 180 Fire).
   3. If moving, foreground service streams live GPS coordinates every 3 seconds via WebSockets.
-  4. Dispatcher can trigger a bridged Twilio Voice call to the citizen (FR-13); the citizen's number never reaches the console.
+  4. Dispatcher can start an in-app voice call to the citizen's app (FR-13, WebRTC, ADR-011; was a bridged Twilio Voice call in M2); the citizen's number never reaches the console.
 
 ### Flow C: Dispatch, Repair & Citizen Feedback Loop
 
@@ -86,7 +86,7 @@ App auto-locks GPS on launch.
 | `FR-10` | Proof-of-Fix Upload (on-site camera, 50m geofence)                         | Must   | Yes                      |
 | `FR-11` | Citizen Confirmation & 2-Axis Rating Loop                                  | Must   | Yes                      |
 | `FR-12` | Dispute Escalation with photo                                              | Should | **Yes (M2 change C-09)** |
-| `FR-13` | Direct Emergency Call Trigger for unclassified SOS (Twilio Voice)          | Should | **Yes (M2 change C-09)** |
+| `FR-13` | Direct Emergency Call Trigger for unclassified SOS (in-app WebRTC call, ADR-011) | Should | **Yes (M2 change C-09)** |
 | `FR-14` | Manager Analytics & Defect Heatmaps                                        | Could  | **Yes (M2 change C-09)** |
 
 Traceability: SAD Table 6.3 maps every FR to components, endpoints, data and figures.
@@ -130,4 +130,4 @@ _Internal fixes kept out of the PDF: "CivicGuard" → "CityPulse" naming in the 
 
 - **M1:** submitted.
 - **M2 (SAD):** FINAL 2026-11-25 — paste from the seven `claude/M2_Refine_*` files; figures/tables/references in `claude/M2_Final_Assembly.md`. Due 27 Nov 2026 as `7SE2_CityPulse.pdf`.
-- **M3 (prototype) + M4 (ATAM):** due 9 Dec 2026. Full scope FR-01..FR-14, built by Claude Code from `CLAUDE.md`, `architecture.md`, this file and `progress.md`.
+- **M3 (prototype) + M4 (ATAM):** due 9 Dec 2026. Full scope FR-01..FR-14, built by AI coding agents from `CLAUDE.md`, `architecture.md`, this file and the task prompts. Phase 0 merged 4 Dec 2026; live status in `docs/m3/progress_implementation.md`.

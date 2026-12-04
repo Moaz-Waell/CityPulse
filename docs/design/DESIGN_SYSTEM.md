@@ -1,4 +1,4 @@
-# CityPulse Design System (v1.0 — 2026-11-29)
+# CityPulse Design System (v1.1 — 2026-12-04)
 
 > **Repo path:** `docs/design/DESIGN_SYSTEM.md` · **Tokens (source of truth):** `frontend/design-tokens/design-tokens.json`
 > Shared by the **Flutter mobile app** (Citizen + Field Crew) and the **React web console** (Dispatcher + Manager).
@@ -17,7 +17,7 @@
 
 ### Anti-"AI-generated" rules (enforced in review)
 - ❌ No purple/indigo gradients, glassmorphism, neon glows, blurred blobs, or "aurora" backgrounds.
-- ❌ No emoji as icons. Use **Phosphor Icons** only (`phosphor_flutter` / `@phosphor-icons/react`), *regular* weight, *fill* weight only for the active nav item and status badges.
+- ❌ No emoji as icons. Use **Phosphor Icons** only (`phosphoricons_flutter` / `@phosphor-icons/react`), *regular* weight, *fill* weight only for the active nav item and status badges.
 - ❌ No centred "hero card" layouts, no oversized rounded cards with drop shadows everywhere, no `rounded-3xl`.
 - ❌ No generic copy ("Welcome back! 👋", "Unlock the power of…"). Copy is short, specific, and action-first.
 - ❌ No default component-library look (unstyled shadcn/Material 3 purple). Every component reads tokens from this file.
@@ -89,7 +89,13 @@ Badge = pill, radius `xs` (4), padding 2×8, `label` text style, Phosphor icon 1
 
 Note: **Disputed is orange, not red.** A dispute is a civic workflow problem, not an emergency.
 
-Intake receipt (Redis only): QUEUED "Sending…", ACCEPTED "Received", MERGED "Added as upvote", FAILED "Not sent".
+#### Intake receipt (Redis only, before a ticket exists) — v1.1 adds icons + dark pairs
+| State | Label shown | Icon | Light | Dark |
+|---|---|---|---|---|
+| QUEUED | Sending… | hourglass-medium | `#5B6677` on `#F1F3F6` | `#9AA5B5` on `#1F2530` |
+| ACCEPTED | Received | check-circle | `#186A42` on `#E8F5EE` | `#75D6A3` on `#0F2E20` |
+| MERGED | Added as upvote | arrow-fat-up | `#183F76` on `#EEF4FB` | `#A9C6EA` on `#132F58` |
+| FAILED | Not sent | warning-circle | `#B42318` on `#FDF0EF` | `#F08C82` on `#55160C` |
 
 ### 3.2 Emergency (SAD Table 1.4)
 | State | Label | Icon | Colours (both modes) | Motion |
@@ -115,7 +121,7 @@ Branch tags (solid, white text): **Police** `#3949AB` shield-star · **Ambulance
 | **IBM Plex Sans Arabic** | Arabic text (auto fallback) | Designed as Plex's Arabic pair; same metrics feel |
 | **IBM Plex Mono** | Ticket IDs, coordinates, timestamps, receipt IDs | Tabular by design |
 
-Fonts are **bundled** (Flutter `assets/fonts/`, web `public/fonts/` with `font-display: swap`). No runtime Google Fonts calls (works offline, no tracking).
+Fonts are **bundled** (Flutter `assets/fonts/`; web via `@fontsource/ibm-plex-*` packages, which ship `font-display: swap`). No runtime Google Fonts calls (works offline, no tracking).
 
 | Style | Size / line (px = dp) | Weight | Typical use |
 |---|---|---|---|
@@ -170,7 +176,7 @@ Rules: sentence case everywhere (no ALL CAPS except "SOS" and "P1–P3"). Arabic
 ---
 
 ## 7. Maps & data viz
-- **Basemaps:** Mapbox `light-v11` (light) / `dark-v11` (dark console). No satellite by default.
+- **Basemaps (ADR-012):** OpenFreeMap `liberty` style rendered with MapLibre (web `maplibre-gl` via `react-map-gl/maplibre`; mobile `maplibre_gl`). No token. The dark console uses the same style until an OpenFreeMap dark style is chosen (one-line change in `shared/map/maplibre.ts`). Keep the "© OpenStreetMap contributors" attribution visible. No satellite.
 - **Heatmap (FR-14):** ramp `#FEF4E6 → #FDB022 → #F79009 → #B54708 → #7A2E0E` (amber/brown, deliberately **not red**).
 - **Category colours (charts):** Roads `#2563B0` · Street lighting `#F79009` · Water & sewage `#0E7C86` · Waste `#6927DA` · Parks `#1E7F4F`.
 - Charts: no 3-D, no pie charts (use bars), axis labels in `caption`, gridlines `border`, always show units (minutes, count, stars).
@@ -182,7 +188,7 @@ Short, calm, specific. "Help is on the way. Keep this screen open." not "Your re
 | Token group | Flutter | React |
 |---|---|---|
 | Source | `frontend/design-tokens/design-tokens.json` | same file |
-| Generated | `lib/core/design_system/tokens.g.dart` (`CpColors`, `CpSpace`, `CpRadius`, `CpType`) → `ThemeData` + `ThemeExtension<CpStatusColors>` | `src/shared/design-system/tokens.css` (CSS variables, `[data-theme="dark"]` override) → Tailwind v4 `@theme` mapping |
+| Generated | `lib/core/design_system/tokens.g.dart` (`CpColors`, `CpSpace`, `CpRadius`, `CpType`) → `ThemeData` + `ThemeExtension<CpStatusColors>` | `src/shared/design-system/tokens.css` (CSS variables on `:root, [data-theme="light"]`, `[data-theme="dark"]` override) → Tailwind v4 `@theme` mapping |
 | Generator | `frontend/design-tokens/build_tokens.py` (one script writes both outputs; CI fails if outputs are stale) | same |
-| Icons | `phosphor_flutter` | `@phosphor-icons/react` |
+| Icons | `phosphoricons_flutter` (fill weight for badges) | `@phosphor-icons/react` |
 | Lint | Grep check: no `Color(0x` outside `tokens.g.dart` | ESLint/Stylelint: no hex literals outside `tokens.css` |
