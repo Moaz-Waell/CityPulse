@@ -30,7 +30,8 @@ jobs:
 
   # D-M3-16: architect-owned docs change only on docs/* branches (one wrap-up PR per gate).
   # Coding-agent branches (feat/*, fix/*, chore/*) that touch them fail here. Reports in
-  # docs/m3/reports/ are allowed. Skipped on push (counts as passed for required checks).
+  # docs/m3/reports/ are allowed. Release PRs into main pass (their docs were reviewed on dev).
+  # Skipped on push (counts as passed for required checks).
   protected-docs:
     name: protected-docs
     if: github.event_name == 'pull_request'
@@ -45,7 +46,11 @@ jobs:
         env:
           HEAD_REF: ${{ github.head_ref }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
+          if [ "$BASE_REF" = "main" ]; then
+            echo "Release PR into main: it carries docs already reviewed on dev."; exit 0
+          fi
           case "$HEAD_REF" in
             docs/*) echo "Branch $HEAD_REF is a docs branch: protected docs may change."; exit 0 ;;
           esac
