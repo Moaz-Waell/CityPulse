@@ -39,7 +39,8 @@ def camel(*parts: str) -> str:
 
 
 def build_css(t: dict) -> str:
-    lines = [f"/* {HEADER} */", ":root {"]
+    # Light values on :root AND [data-theme="light"], so a light panel can sit inside a dark page.
+    lines = [f"/* {HEADER} */", ':root,\n[data-theme="light"] {']
     for scale, steps in t["color"].items():
         for step, hexv in steps.items():
             lines.append(f"  --cp-{scale}-{step}: {hexv};")
@@ -87,7 +88,7 @@ def build_css(t: dict) -> str:
         lines.append(f"  --cp-{kebab(name)}: {val};")
     for name, val in t["elevation"]["dark"].items():
         lines.append(f"  --cp-shadow-{name}: {val};")
-    for group in ("ticket", "emergency", "priority"):
+    for group in ("ticket", "emergency", "priority", "receipt"):
         for state, spec in t["status"][group].items():
             if "dark" in spec:
                 fg, bg = spec["dark"]

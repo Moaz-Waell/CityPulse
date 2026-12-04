@@ -1,5 +1,6 @@
 /* GENERATED FILE — do not edit. Source: frontend/design-tokens/design-tokens.json */
-:root {
+:root,
+[data-theme="light"] {
   --cp-blue-50: #EEF4FB;
   --cp-blue-100: #D5E3F5;
   --cp-blue-200: #A9C6EA;
@@ -276,5 +277,13 @@
   --cp-status-priority-p2-bg: #3A2108;
   --cp-status-priority-p3-fg: #C9D0DA;
   --cp-status-priority-p3-bg: #263041;
+  --cp-status-receipt-queued-fg: #9AA5B5;
+  --cp-status-receipt-queued-bg: #1F2530;
+  --cp-status-receipt-accepted-fg: #75D6A3;
+  --cp-status-receipt-accepted-bg: #0F2E20;
+  --cp-status-receipt-merged-fg: #A9C6EA;
+  --cp-status-receipt-merged-bg: #132F58;
+  --cp-status-receipt-failed-fg: #F08C82;
+  --cp-status-receipt-failed-bg: #55160C;
 }
 @media (prefers-reduced-motion: reduce) { :root { --cp-duration-pulse: 0ms; } }

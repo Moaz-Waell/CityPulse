@@ -1,16 +1,17 @@
 import type { Icon } from '@phosphor-icons/react'
 import {
   ArrowCounterClockwise,
+  ArrowFatUp,
   BellSlash,
   Check,
   CheckCircle,
   Clock,
-  CircleNotch,
   Eye,
   FirstAid,
   Fire,
   Funnel,
   Gavel,
+  HourglassMedium,
   MapPin,
   NavigationArrow,
   PaperPlaneTilt,
@@ -24,7 +25,6 @@ import {
   WarningDiamond,
   Wrench,
   XCircle,
-  ArrowsMerge,
 } from '@phosphor-icons/react'
 
 /**
@@ -104,9 +104,9 @@ export const EMERGENCY_STATUS_STYLES = {
 
 /** Intake receipt (Redis only): Sending… / Received / Added as upvote / Not sent. */
 export const RECEIPT_STATUS_STYLES = {
-  QUEUED: { labelKey: 'status.receipt.QUEUED', icon: CircleNotch, ...tokenPair('receipt', 'QUEUED') },
+  QUEUED: { labelKey: 'status.receipt.QUEUED', icon: HourglassMedium, ...tokenPair('receipt', 'QUEUED') },
   ACCEPTED: { labelKey: 'status.receipt.ACCEPTED', icon: CheckCircle, ...tokenPair('receipt', 'ACCEPTED') },
-  MERGED: { labelKey: 'status.receipt.MERGED', icon: ArrowsMerge, ...tokenPair('receipt', 'MERGED') },
+  MERGED: { labelKey: 'status.receipt.MERGED', icon: ArrowFatUp, ...tokenPair('receipt', 'MERGED') },
   FAILED: { labelKey: 'status.receipt.FAILED', icon: WarningCircle, ...tokenPair('receipt', 'FAILED') },
 } as const satisfies Record<string, StatusStyle>
 

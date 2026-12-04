@@ -213,13 +213,21 @@ abstract final class CpStatusPriority {
 
 abstract final class CpStatusReceipt {
   static const queuedLight = CpStatusPair(Color(0xFF5B6677), Color(0xFFF1F3F6));
+  static const queuedDark = CpStatusPair(Color(0xFF9AA5B5), Color(0xFF1F2530));
   static const queuedLabel = 'Sending…';
+  static const queuedIcon = 'hourglass-medium';
   static const acceptedLight = CpStatusPair(Color(0xFF186A42), Color(0xFFE8F5EE));
+  static const acceptedDark = CpStatusPair(Color(0xFF75D6A3), Color(0xFF0F2E20));
   static const acceptedLabel = 'Received';
+  static const acceptedIcon = 'check-circle';
   static const mergedLight = CpStatusPair(Color(0xFF183F76), Color(0xFFEEF4FB));
+  static const mergedDark = CpStatusPair(Color(0xFFA9C6EA), Color(0xFF132F58));
   static const mergedLabel = 'Added as upvote';
+  static const mergedIcon = 'arrow-fat-up';
   static const failedLight = CpStatusPair(Color(0xFFB42318), Color(0xFFFDF0EF));
+  static const failedDark = CpStatusPair(Color(0xFFF08C82), Color(0xFF55160C));
   static const failedLabel = 'Not sent';
+  static const failedIcon = 'warning-circle';
 }
 
 abstract final class CpBranch {

@@ -64,9 +64,13 @@ void main() {
       expect(CpStatusColors.dark.priority(CpPriority.p2).fg, CpStatusPriority.p2Dark.fg);
     });
 
-    test('receipt states reuse the light pair in dark mode (no dark tokens)', () {
+    test('receipt states have their own dark pairs (tokens v1.1)', () {
+      expect(CpStatusColors.dark.status(CpStatus.queued).bg, CpStatusReceipt.queuedDark.bg);
+      expect(CpStatusColors.dark.status(CpStatus.accepted).fg, CpStatusReceipt.acceptedDark.fg);
+      expect(CpStatusColors.dark.status(CpStatus.merged).bg, CpStatusReceipt.mergedDark.bg);
+      expect(CpStatusColors.dark.status(CpStatus.failed).fg, CpStatusReceipt.failedDark.fg);
       for (final s in CpStatus.values.where((s) => s.kind == CpStatusKind.receipt)) {
-        expect(identical(CpStatusColors.dark.status(s), CpStatusColors.light.status(s)), isTrue);
+        expect(identical(CpStatusColors.dark.status(s), CpStatusColors.light.status(s)), isFalse);
       }
     });
   });

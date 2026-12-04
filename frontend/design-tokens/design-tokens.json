@@ -1,6 +1,6 @@
 {
-  "$schema": "CityPulse design tokens v1.0 — single source of truth for Flutter + React. Do not hand-edit generated files; edit this file and regenerate.",
-  "meta": { "version": "1.0.0", "updated": "2026-11-29", "owner": "Group 7SE2" },
+  "$schema": "CityPulse design tokens v1.1 — single source of truth for Flutter + React. Do not hand-edit generated files; edit this file and regenerate.",
+  "meta": { "version": "1.1.0", "updated": "2026-12-04", "owner": "Group 7SE2" },
 
   "color": {
     "blue":  { "50": "#EEF4FB", "100": "#D5E3F5", "200": "#A9C6EA", "300": "#74A2DB", "400": "#4380C9", "500": "#2563B0", "600": "#1D4F94", "700": "#183F76", "800": "#132F58", "900": "#0D1F3B" },
@@ -51,10 +51,10 @@
       "REJECTED":           { "label": "Rejected",         "icon": "x-circle",         "light": ["#5B6677", "#F1F3F6"], "dark": ["#9AA5B5", "#1F2530"] }
     },
     "receipt": {
-      "QUEUED":   { "label": "Sending…",   "light": ["#5B6677", "#F1F3F6"] },
-      "ACCEPTED": { "label": "Received",   "light": ["#186A42", "#E8F5EE"] },
-      "MERGED":   { "label": "Added as upvote", "light": ["#183F76", "#EEF4FB"] },
-      "FAILED":   { "label": "Not sent",   "light": ["#B42318", "#FDF0EF"] }
+      "QUEUED":   { "label": "Sending…",   "icon": "hourglass-medium", "light": ["#5B6677", "#F1F3F6"], "dark": ["#9AA5B5", "#1F2530"] },
+      "ACCEPTED": { "label": "Received",   "icon": "check-circle",     "light": ["#186A42", "#E8F5EE"], "dark": ["#75D6A3", "#0F2E20"] },
+      "MERGED":   { "label": "Added as upvote", "icon": "arrow-fat-up", "light": ["#183F76", "#EEF4FB"], "dark": ["#A9C6EA", "#132F58"] },
+      "FAILED":   { "label": "Not sent",   "icon": "warning-circle",   "light": ["#B42318", "#FDF0EF"], "dark": ["#F08C82", "#55160C"] }
     },
     "emergency": {
       "RECEIVED":     { "label": "New alert",     "icon": "siren",          "light": ["#FFFFFF", "#B42318"], "dark": ["#FFFFFF", "#B42318"], "pulse": true },
