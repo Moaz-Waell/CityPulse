@@ -1,7 +1,7 @@
 # CityPulse — Milestone 3 Implementation Kickoff Plan
 
 > **Repo path:** `docs/m3/M3_Kickoff_Plan.md` · Date: 29 Nov 2026 · Prepared by: Lead Architect (Claude Project) for Group 7SE2
-> **Status:** G0 passed 29 Nov 2026. **Amended 1 Dec 2026: zero-cost stack** (ADR-011 WebRTC call, ADR-012 SMS gateway + OpenFreeMap/MapLibre + Nominatim, ADR-013 laptop-hosted, no VM). Next: close gate GH, then Phase 0 prompts.
+> **Status:** G0 passed 29 Nov 2026. Amended 1 Dec 2026: zero-cost stack (ADR-011 WebRTC call, ADR-012 SMS gateway + OpenFreeMap/MapLibre + Nominatim, ADR-013 laptop-hosted, no VM). **Phase 0 merged 4 Dec 2026; as-built facts in `docs/project/architecture.md` §12; ADR-014 (National ID digit recognizer).** Live status and decisions: `docs/m3/progress_implementation.md` (this plan is not updated per task).
 > Companion files: `CLAUDE.md` · `docs/m3/progress_implementation.md` · `docs/templates/TASK_PROMPT_TEMPLATE.md` · `docs/templates/AGENT_REPORT_TEMPLATE.md` · `docs/design/DESIGN_SYSTEM.md` · `frontend/design-tokens/design-tokens.json` + `build_tokens.py`
 
 **Time reality check:** 10 days to 9 Dec, and M4 (ATAM) is due the same day. Plan = 8 short phases, 5 parallel tasks per phase, one gate per phase. Phases 2 and 3 do not depend on each other, so if a phase finishes early the next one starts early.
@@ -55,11 +55,11 @@ There is **no cloud VM and no shared dev server** (Azure for Students failed; ev
 | `worker` | `…/worker/Dockerfile` (CV libs) | — | none | redis, postgres (one pool per module), minio, SMS Gateway for Android, FCM |
 | `postgres` | `postgis/postgis:18-3.6` | 5432 | dev override only: `127.0.0.1:5432` | — |
 | `redis` | `redis:8.10` | 6379 | dev override only: `127.0.0.1:6379` | — |
-| `minio` | `minio/minio` | 9000 / 9001 | `9000` (S3 API for presigned uploads), `9001` (console) | — |
+| `minio` | `pgsty/minio` (pinned RELEASE tag, D-M3-13) | 9000 / 9001 | `9000` (S3 API for presigned uploads) | — |
 | `minio-init`, `migrate-identity`, `migrate-civic`, `migrate-emergency`, `seed` | one-shot jobs | — | — | exit 0 when done |
 | tunnel (optional, profile "tunnel") | cloudflare/cloudflared | — | — | gateway (Quick Tunnel) |
 
-**How they find each other:** Docker gives every service a DNS name on the internal network. Code connects to `postgres:5432`, `redis:6379`, `minio:9000`, `http://civic:8000` — never `localhost`. All of this comes from env vars (`DATABASE_URL`, `REDIS_URL`, …), so the same image runs locally, on shared dev, and on the demo VM.
+**How they find each other:** Docker gives every service a DNS name on the internal network. Code connects to `postgres:5432`, `redis:6379`, `minio:9000`, `http://civic:8000` — never `localhost`. All of this comes from env vars (`DB_HOST`, `DB_NAME`, `DB_USER`, `REDIS_HOST`, …) plus password files in `/run/secrets/` (as built in P0-01/P0-02; no `DATABASE_URL`), so the same image runs locally and on the demo laptop.
 
 **Start order:** `postgres` and `redis` have health checks (`pg_isready`, `redis-cli ping`) → `migrate-*` jobs run with `depends_on: {postgres: {condition: service_healthy}}` → services start with `depends_on: {migrate-identity: {condition: service_completed_successfully}}` → `gateway` waits for services' `/healthz`. If anything dies, `restart: unless-stopped` brings it back.
 
@@ -222,9 +222,9 @@ frontend/mobile/
 │   │   ├── media/ image_compressor.dart · presigned_uploader.dart · in_app_camera.dart
 │   │   ├── notifications/ fcm_service.dart · deep_links.dart
 │   │   ├── l10n/ app_en.arb · app_ar.arb
-│   │   └── utils/ result.dart · clock.dart · logger.dart
-│   │   └── utils/ result.dart · clock.dart · logger.dart
-│   └── featcall/ webrtc_call.dart · incoming_call_sheet
+│   │   ├── utils/ result.dart · clock.dart · logger.dart
+│   │   └── call/ webrtc_call.dart · incoming_call_sheet.dart   # placeholder README until P4-05 (ADR-011)
+│   └── features/
 │       ├── auth/             data/ domain/ presentation/
 │       ├── onboarding/       (sign-up, OTP, address pin, ID scan, selfie, KYC status)
 │       ├── civic_report/     (category, photos, pin, nearby/upvote, submit + receipt)
@@ -240,12 +240,11 @@ frontend/mobile/
 ├── test/                    # mirrors lib/: unit (domain, controllers), widget, golden (Cp components)
 └── integration_test/        # onboarding_flow · civic_report_flow · sos_flow
 ```
-Key packages (versions pinned in P0-05 after checking pub.dev for Flutter 3.50 compatibility): `flutter_riverpod` + `riverpod_generator`, `go_router`, `dio`, `freezed` + `json_serializable`, `flutter_secure_storage`, `geolocator`, `camera`, `flutter_image_compress`, `maplibre_gl` (or `maplibre`, chosen in P0-05) with OpenFreeMap style, `flutter_webrtc` (FR-13 audio), `web_socket_channel`, `firebase_messaging`, `google_mlkit_face_detection` (blink liveness on-device), `flutter_foreground_task` (SOS tracking), `record` (10 s audio), `permission_handler`, `url_launcher` (direct-dial), `phosphor_flutter`, `intl`.
+Key packages (pinned in P0-05, full list in the P0-05 report §10): `material_ui` (decoupled Material), `flutter_riverpod` + `riverpod_generator`, `go_router`, `dio`, `freezed` + `json_serializable`, `flutter_secure_storage`, `geolocator`, `camera`, `flutter_image_compress`, `maplibre_gl` 0.28.1 (chosen in P0-05) with OpenFreeMap style, `flutter_webrtc` (FR-13 audio), `web_socket_channel`, `firebase_messaging`, `google_mlkit_face_detection` (blink liveness on-device), `flutter_foreground_task` (SOS tracking), `record` (10 s audio), `permission_handler`, `url_launcher` (direct-dial), `phosphoricons_flutter` (replaces `phosphor_flutter`, which fails on 3.50), `intl`.
 ### 2.3 Web — React console (Dispatcher + Manager)
 ```
 frontend/web/
 ├── package.json · vite.config.ts (proxy /api, /ws → :8080) · tsconfig.json (strict) · eslint.config.js (boundaries) · .env.example
-├── public/fonts/
 └── src/
     ├── main.tsx
     ├── app/        App.tsx · providers.tsx (QueryClient, theme, session) · router.tsx (role-guarded) · layouts/ConsoleLayout.tsx
@@ -267,8 +266,8 @@ frontend/web/
         ├── realtime/   consoleSocket.ts (first-frame auth, reconnect, seq ordering)
         ├── auth/       session.ts · RequireRole.tsx
         ├── map/        maplibre.ts · layers.ts
-        └── lib/        forlibre.ts · geo.ts · logger.ts
-        └── call/ webrtcCall.ts (RTCPeerConnection, mic, signalling over consoleSocket)
+        ├── lib/        format.ts · geo.ts · logger.ts
+        └── call/       README.md (P0-04) → webrtcCall.ts in P4-04 (RTCPeerConnection, mic, signalling over consoleSocket)
         
 ```
         
@@ -475,7 +474,7 @@ Phases 2, 3 and 4 depend only on Phase 1. We still run them one after another (s
 | **6** Analytics & hardening | Heatmap + admin; contract/security tests | Contract + security tests **(tests)** | Integration + resilience **(tests+worker)** | Admin config UI **(web)** | Analytics dashboard **(web)** | Admin + analytics API **(backend)** |
 | **7** Evidence & release | QA 5.1 k6 + demo runbook **(tests+infra)** | QA 5.1 k6 + demo deploy **(tests+infra)** | QA 5.2 run + fault injection **(tests)** | QA 5.5 + 5.4 **(tests)** | Web E2E + demo script **(tests)** | Mobile E2E + docs **(tests+docs)** |
 
-Moaz and Shahd carry the heavier infrastructure (compose, gateway, worker runtime, migrations, archive/CV/Twilio work). Every member has backend, frontend and testing work (see the layer-coverage table in the tracker). Full task list with branches: `docs/m3/progress_implementation.md`.
+Moaz and Shahd carry the heavier infrastructure (compose, gateway, worker runtime, migrations, archive/CV/call work). Every member has backend, frontend and testing work (see the layer-coverage table in the tracker). Full task list with branches: `docs/m3/progress_implementation.md`.
 
 ### 7.3 M3 rubric coverage
 | Rubric item | Where it is produced |
@@ -497,6 +496,7 @@ Moaz and Shahd carry the heavier infrastructure (compose, gateway, worker runtim
 ---
 
 ## 8. Decisions to confirm before Phase 0 prompts (Gate G0)
+> **Historical (G0, 29 Nov).** Several answers changed later (D-M3-2, -4, -5 amended 1 Dec; D-M3-8 decided 4 Dec; D-M3-9..16 added). Current decisions: tracker "Decisions" table.
 | ID | Proposal | Your answer |
 |---|---|---|
 | D-M3-1 | Steward mapping in the tracker (adjust to your M2 contribution table if it differs) | |
@@ -512,5 +512,6 @@ Moaz and Shahd carry the heavier infrastructure (compose, gateway, worker runtim
 **Note on Phase 0 vs Phase 1:** your message says "before Phase 1 coding". Phase 0 here is the setup/scaffolding phase (the repo is empty today), so after you confirm, the first prompts I issue are the **five Phase 0 prompts (P0-01..P0-05)** plus the human checklist H-01..H-05.
 
 ## 9. Sync notes (Project Knowledge)
+> **Historical (29 Nov).** Superseded by the "Doc sync protocol" (D-M3-16) in `docs/m3/progress_implementation.md`.
 - **Add to `progress.md` → Milestone 3 section:** "2026-11-29 — M3 kickoff plan drafted (`docs/m3/M3_Kickoff_Plan.md`); tracker moved to `docs/m3/progress_implementation.md`; awaiting G0." and a Decision-log row: `| 2026-11-29 | M3 kickoff: 8 phases, local + shared-dev environments, one Flutter app, Design System v1.0, FR-13 conference bridge proposed (ADR-010) | progress_implementation.md, CLAUDE.md, DESIGN_SYSTEM.md | Awaiting G0 |`
 - **`architecture.md`:** no change until G0. After confirmation: §3.B FR-13 bullet → "two-leg conference bridge (ADR-010)"; §6 ADR register gains ADR-010; §8 gains the shared-dev environment row.

@@ -175,24 +175,29 @@ Goal: cut wording ~40–50% so tables fit cleanly on Word pages; zero meaning lo
 
 ---
 
-## Milestone 3: Architectural Prototype — [IN PROGRESS — G0 passed 2026-11-29]
+## Milestone 3: Architectural Prototype — [IN PROGRESS — Phase 0 merged 2026-12-04, Gate G1 next]
 
-> Detailed per-task status lives in `docs/m3/progress_implementation.md`; this section keeps only milestone-level items.- 2026-12-01 — H-01/H-03/H-05 nearly verified; H-02 blocked by card requirements (Twilio, Mapbox, Azure). Adopted the zero-cost stack: ADR-011 (FR-13 in-app WebRTC, ADR-010 superseded), ADR-012 (SMS Gateway for Android, OpenFreeMap + MapLibre, Nominatim), ADR-013 (no cloud VM; laptop-hosted demo; MinIO everywhere). Phase 0 on hold until gate GH.
+> Detailed per-task status lives in `docs/m3/progress_implementation.md`; this section keeps only milestone-level items.
+
+- 2026-12-01 — H-01/H-03/H-05 nearly verified; H-02 blocked by card requirements (Twilio, Mapbox, Azure). Adopted the zero-cost stack: ADR-011 (FR-13 in-app WebRTC, ADR-010 superseded), ADR-012 (SMS Gateway for Android, OpenFreeMap + MapLibre, Nominatim), ADR-013 (no cloud VM; laptop-hosted demo; MinIO everywhere). Phase 0 on hold until gate GH.
 
 
 - [x] Kickoff plan (`docs/m3/M3_Kickoff_Plan.md`), coding `CLAUDE.md`, tracker, task/report templates, Design System v1.0 + tokens — delivered 2026-11-29
-- [x] **Gate G0:** D-M3-1..8 confirmed (Moaz + Shahd review/merge; independent M3 contribution table; local + shared dev VM; staff via seed/CLI; ADR-010 conference bridge; Mapbox; squash → dev; Vite/React stack; Python version via spike); iOS optional check on Moaz's Mac; all laptops 16 GB+
-- [ ] **Human setup H-01..H-05** (guide: `docs/m3/M3_Human_Setup_Guide.md`) — outputs to be verified by architect
-- [ ] Move finalized `CLAUDE.md`, `architecture.md`, `project_overview.md`, and `progress.md` into GitHub repo (done as part of H-03)
+- [x] **Gate G0:** D-M3-1..8 confirmed (Moaz + Shahd review/merge; independent M3 contribution table; local + shared dev VM; staff via seed/CLI; ADR-010 conference bridge; Mapbox; squash → dev; Vite/React stack; Python version via spike); iOS optional check on Moaz's Mac; all laptops 16 GB+ — _shared VM, ADR-010 and Mapbox later replaced by ADR-011/012/013 (1 Dec)_
+- [x] **Gate GH** (2 Dec): human setup H-01..H-06 verified; zero-cost docs PR #3 merged
+- [x] **Phase 0** (4 Dec): P0-01..P0-05 merged (#5–#9) — compose stack, backend skeleton, CV spike (Python 3.15 confirmed), web + mobile scaffolds; ADR-014 (National ID digit recognizer) from the P0-03 OCR result
+- [ ] **Gate G1:** clean-clone check of `dev` on 2 laptops
+- [x] **Human setup H-01..H-06** (guide: `docs/m3/M3_Human_Setup_Guide.md`) — verified 2 Dec
+- [x] Move finalized `CLAUDE.md`, `architecture.md`, `project_overview.md`, and `progress.md` into GitHub repo (H-03)
 - [ ] **Full-Scope Implementation (NO shortcuts):** Implement **100% of all Functional Requirements (`FR-01` to `FR-14`)** and all complete end-to-end user flows:
   - [ ] One-Time e-KYC Onboarding (OTP, Map Pin Address, ID OCR, Selfie Face Match)
   - [ ] Civic Reporting, Client Compression, S3 Presigned Uploads & 30m PostGIS Deduplication (nearby check + Redis Streams intake + worker recheck)
-  - [ ] Emergency SOS (Police, Ambulance, Firefighters, Panic Fallback) + WebSocket/Redis Live GPS Tracking + Direct Call Trigger (Twilio Voice)
+  - [ ] Emergency SOS (Police, Ambulance, Firefighters, Panic Fallback) + WebSocket/Redis Live GPS Tracking + Direct Call Trigger (in-app WebRTC call, ADR-011)
   - [ ] Dispatcher Map Console & Work Order Assignment
   - [ ] Field Crew Mobile Flow & On-Site Proof Photo
   - [ ] Citizen Confirmation, 2-Axis Rating Loop & Dispute Escalation Flow
   - [ ] Manager Analytics & Defect Heatmaps
-- [ ] Pin versions from `architecture.md` §2.1 (PostgreSQL 18 + PostGIS 3.6, Redis 8.10, Python 3.15, FastAPI 0.163, Flutter 3.50, React 19.3, Nginx 1.30)
+- [x] Pin versions from `architecture.md` §2.1 (Phase 0; Python 3.15 everywhere) (PostgreSQL 18 + PostGIS 3.6, Redis 8.10, Python 3.15, FastAPI 0.163, Flutter 3.50, React 19.3, Nginx 1.30)
 - [ ] DB migrations generated from the approved Data View (one DB user per database/schema; worker uses one pool per module)
 - [ ] import-linter contracts per Section 3.3 layering (`architecture.md` §2.3)
 - [ ] Generated OpenAPI (`docs/api/`) matches SAD Tables 4.3–4.5; contract tests; problem+json everywhere incl. Nginx `error_page`
@@ -270,3 +275,4 @@ Goal: cut wording ~40–50% so tables fit cleanly on Word pages; zero meaning lo
 | 2026-11-29 | **ADR-010 Accepted:** FR-13 as two-leg Twilio Conference bridge (trial blocks `<Dial><Number>`)                                                                                                                                                                                                                 | `architecture.md` §3.B, §6; `docs/adr/ADR-010-…md`; M3 report "Design changes"; Figure 8 note in M3                                  | Synced (apply this patch)                                                                  |
 | 2026-11-29 | **Correction:** Mapbox reverse geocoding uses a server-only public token (Geocoding API accepts public tokens), not an `sk.` secret token as the kickoff plan §1.5 said                                                                                                                                         | `M3_Human_Setup_Guide.md` H-02; Kickoff Plan §1.5 superseded                                                                         | Synced                                                                                     |
 | 2026-12-01 | Zero-cost M3 stack: WebRTC call, SMS gateway phone, OpenFreeMap/MapLibre, Nominatim, laptop-hosted demo | ADR-011..013, CLAUDE.md, progress_implementation.md, M3_Kickoff_Plan.md, M3_Human_Setup_Guide.md, architecture.md | Accepted |
+| 2026-12-04 | Phase 0 wrap-up: National ID number read by a digit classifier (Tesseract read 0/6); Python 3.15 everywhere; MinIO `pgsty` images; shared problem codes; tokens v1.1; docs single-writer rule + `protected-docs` CI | ADR-014, architecture.md §12, CLAUDE.md, DESIGN_SYSTEM.md, progress_implementation.md | Accepted |

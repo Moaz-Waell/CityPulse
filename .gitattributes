@@ -10,3 +10,4 @@ Dockerfile text eol=lf
 *.pdf  binary
 *.ttf  binary
 *.otf  binary
+Dockerfile.* text eol=lf

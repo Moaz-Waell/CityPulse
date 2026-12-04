@@ -27,3 +27,33 @@ jobs:
             diff -u CLAUDE.md AGENTS.md || true
             exit 1
           fi
+
+  # D-M3-16: architect-owned docs change only on docs/* branches (one wrap-up PR per gate).
+  # Coding-agent branches (feat/*, fix/*, chore/*) that touch them fail here. Reports in
+  # docs/m3/reports/ are allowed. Skipped on push (counts as passed for required checks).
+  protected-docs:
+    name: protected-docs
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Only docs/* branches may change protected docs
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          case "$HEAD_REF" in
+            docs/*) echo "Branch $HEAD_REF is a docs branch: protected docs may change."; exit 0 ;;
+          esac
+          protected='^(CLAUDE\.md|AGENTS\.md|docs/project/|docs/adr/|docs/design/|docs/m3/progress_implementation\.md|docs/m3/M3_[^/]*\.md|docs/m3/tasks/|docs/templates/|frontend/design-tokens/)'
+          hits="$(git diff --name-only "$BASE_SHA" HEAD | grep -E "$protected" || true)"
+          if [ -n "$hits" ]; then
+            echo "::error::Branch $HEAD_REF changes architect-owned files (CLAUDE.md rule 3, D-M3-16). Put the change in your report §9 instead:"
+            echo "$hits"
+            exit 1
+          fi
+          echo "No protected docs changed."
