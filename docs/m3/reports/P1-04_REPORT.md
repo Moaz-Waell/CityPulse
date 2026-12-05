@@ -43,6 +43,7 @@
 | `backend/tests/support/pg_harness.py` | The shared harness. Package tests cannot import from `tests/integration` (pytest runs with `--import-mode=importlib`) |
 | `backend/conftest.py` | Loads the harness fixtures for `packages/` and `tests/` |
 | `backend/pyproject.toml` | `tests/support` added to pytest `pythonpath`, `mypy_path` and ruff `src`, so `import pg_harness` works. No dependency change |
+| `.github/workflows/backend.yml`, step `Tests (unit + api)` | Now `uv run pytest -q -m "not integration"`, so integration tests run only in their own step (the fence allowed one new step only; approved by Moaz) |
 
 ### Scope deviations approved by Moaz before coding
 | Deviation | Reason |
@@ -129,15 +130,14 @@ Extra checks:
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
 |---|---|---|---|
-| 1 | P1-02 not merged | AC1, AC2, AC7 open; this branch alone breaks `docker compose up`, and a PR opened now would be red in `Tests (unit + api)` and `Integration tests` | Merge it, rebase this branch, rerun §5 of the task |
+| 1 | P1-02 not merged | AC1, AC2, AC7 open; this branch alone breaks `docker compose up`, and a PR opened now would be red in `Integration tests` | Merge it, rebase this branch, rerun §5 of the task |
 | 2 | **Redis cannot restart (P0-01 bug, not fixed here: outside the fence).** After `docker compose stop/start redis` or any automatic restart: `sh: cannot create /tmp/redis.conf: Permission denied`, crash loop. Likely cause: the first start leaves the file owned by `redis` in sticky `/tmp`, and with `fs.protected_regular=2` (seen in the container) root may not reopen it for writing | After a Redis crash, `restart: unless-stopped` does not recover it; SOS and all queues stay down until `docker compose up -d --force-recreate redis` | See §9 |
 | 3 | A handler that crashes the whole process (e.g. dlib) costs one delivery for every entry read with it | After 5 such crashes, healthy neighbours are dead-lettered unhandled | P2-02: `Consumer(…, batch=1)` |
 | 4 | Dead letters keep the original `data` for 7 days; for `notify.outbound` that can be a phone number and OTP | Personal data at rest in Redis | P2-03 should decide how OTP messages are dead-lettered (D6-8 deletes them after sending) |
 | 5 | If the worker dies between dead-lettering and `on_dead`, the hook does not run | A receipt could stay QUEUED | Entry is in the DLQ; replay it |
 | 6 | CSP has no MinIO origin (R6 does not list it) | Presigned photos/audio and uploads will be blocked in the console | See §9, before the first console photo |
 | 7 | Swagger UI at `/api/<service>/docs` loads scripts from a CDN, which the CSP on `/api/*` should block (not tested) | Docs page blank through the gateway | Use the dev ports 8001–8003 |
-| 8 | The existing CI step `uv run pytest -q` also collects `tests/integration` | Integration tests run twice (~25 s) | Add `-m "not integration"` there (the fence allowed one new step only) |
-| 9 | A stopped service answered 504 here, not 503 | Still problem+json and `retryable: true` | P0-01 behaviour, unchanged |
+| 8 | A stopped service answered 504 here, not 503 | Still problem+json and `retryable: true` | P0-01 behaviour, unchanged |
 
 ## 7. Manual human steps needed
 - [ ] Merge P1-02, then rebase this branch and rerun the verification.
