@@ -95,7 +95,12 @@ services:
       DB_USER: civic_svc
       DB_PASSWORD_SECRET: civic_svc_password
     secrets: [civic_svc_password, redis_password, jwt_public, minio_root_user, minio_root_password]
-    depends_on: *depends-infra
+    depends_on:
+      <<: *depends-infra
+      migrate-civic:
+        condition: service_completed_successfully
+      seed:                             # categories/zones/crews exist before the first request
+        condition: service_completed_successfully
     healthcheck: *service-healthcheck
     networks: [backend]
 
@@ -263,12 +268,11 @@ services:
     networks: [backend]
 
   migrate-civic:
-    profiles: [migrations]
     build:
       context: ./backend
       dockerfile: packages/civic/Dockerfile
     restart: "no"
-    command: ["python", "-c", "print('migrate-civic: added in P1-01')"]
+    command: ["alembic", "-c", "/app/alembic.ini", "upgrade", "head"]
     environment:
       <<: *service-env
       SERVICE_NAME: migrate-civic
@@ -299,23 +303,23 @@ services:
         condition: service_healthy
     networks: [backend]
 
-  seed:
-    profiles: [migrations]
+  seed:                                 # civic config rows from infra/seed (idempotent, every `up`)
     build:
       context: ./backend
       dockerfile: packages/civic/Dockerfile
     restart: "no"
-    command: ["python", "-c", "print('seed: added in P1-02')"]
+    command: ["python", "-m", "civic.seed", "--manifest", "/seed/seed_manifest.json"]
     environment:
       <<: *service-env
       SERVICE_NAME: seed
-      DB_USER: postgres
+      DB_NAME: citypulse_db
+      DB_USER: postgres                 # admin: explicit ids into identity columns + setval
       DB_PASSWORD_SECRET: postgres_admin_password
-    secrets: [postgres_admin_password, minio_root_user, minio_root_password]
+    secrets: [postgres_admin_password]
+    volumes:
+      - ./infra/seed:/seed:ro
     depends_on:
-      postgres:
-        condition: service_healthy
-      minio-init:
+      migrate-civic:
         condition: service_completed_successfully
     networks: [backend]
 
