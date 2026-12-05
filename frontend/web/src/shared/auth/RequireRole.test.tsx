@@ -2,9 +2,16 @@ import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
 import { RequireRole } from './RequireRole'
-import { useSession } from './session'
+import { type Role, useSession } from './session'
 
 afterEach(() => useSession.getState().clear())
+
+const signIn = (role: Role) =>
+  useSession.getState().setSession({
+    accessToken: 't',
+    refreshToken: 'r',
+    user: { id: 'u', fullName: 'Test User', role, kycStatus: 'VERIFIED' },
+  })
 
 function renderAt(path: string) {
   const router = createMemoryRouter(
@@ -13,7 +20,7 @@ function renderAt(path: string) {
       {
         path: '/dispatcher',
         element: (
-          <RequireRole roles={['DISPATCHER']} forbidden={<p>Not allowed</p>}>
+          <RequireRole roles={['DISPATCHER']} forbidden={<p>Not allowed</p>} pending={<p>Restoring</p>}>
             <p>Console</p>
           </RequireRole>
         ),
@@ -33,14 +40,22 @@ describe('RequireRole', () => {
   })
 
   it('renders children for an allowed role', () => {
-    useSession.getState().setSession('t', { id: 'u', role: 'DISPATCHER', kycStatus: 'VERIFIED' })
+    signIn('DISPATCHER')
     renderAt('/dispatcher')
     expect(screen.getByText('Console')).toBeInTheDocument()
   })
 
-  it('renders the forbidden fallback for a wrong role', () => {
-    useSession.getState().setSession('t', { id: 'u', role: 'MANAGER', kycStatus: 'VERIFIED' })
+  it('blocks a wrong role with the forbidden fallback', () => {
+    signIn('MANAGER')
     renderAt('/dispatcher')
     expect(screen.getByText('Not allowed')).toBeInTheDocument()
+    expect(screen.queryByText('Console')).not.toBeInTheDocument()
+  })
+
+  it('waits (no redirect) while a reloaded tab restores its session', () => {
+    useSession.setState({ status: 'restoring', user: null, accessToken: null })
+    const router = renderAt('/dispatcher')
+    expect(screen.getByText('Restoring')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/dispatcher')
   })
 })

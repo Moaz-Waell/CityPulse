@@ -6,16 +6,22 @@ import {
   MapTrifold,
   Moon,
   Scales,
+  SignOut,
   Siren,
   SquaresFour,
   Sun,
+  UserCircle,
 } from '@phosphor-icons/react'
+import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { logout } from '@/shared/auth/authApi'
+import { canOpen, type ConsolePath } from '@/shared/auth/roles'
+import { useSession } from '@/shared/auth/session'
 import { cn, useThemeStore } from '@/shared/design-system'
 
 interface NavItem {
-  to: string
+  to: ConsolePath
   labelKey: string
   icon: Icon
 }
@@ -31,12 +37,18 @@ const NAV: NavItem[] = [
 
 if (import.meta.env.DEV) NAV.push({ to: '/_kit', labelKey: 'nav.kit', icon: SquaresFour })
 
-/** Console shell: one header row (brand, navigation, theme toggle) above the page. */
+/**
+ * Console shell: one header row (brand, the pages this role may open, theme toggle, user name,
+ * sign out) above the page.
+ */
 export function ConsoleLayout() {
   const { t } = useTranslation()
   const theme = useThemeStore((s) => s.theme)
   const toggle = useThemeStore((s) => s.toggle)
+  const user = useSession((s) => s.user)
+  const [signingOut, setSigningOut] = useState(false)
   const ThemeIcon = theme === 'dark' ? Sun : Moon
+  const items = user ? NAV.filter((item) => canOpen(user.role, item.to)) : []
 
   return (
     <div className="flex h-dvh flex-col bg-bg text-text">
@@ -48,7 +60,7 @@ export function ConsoleLayout() {
           {t('app.name')} <span className="text-text-muted">{t('app.console')}</span>
         </span>
         <nav aria-label={t('app.console')} className="flex flex-1 items-center gap-1">
-          {NAV.map(({ to, labelKey, icon: IconCmp }) => (
+          {items.map(({ to, labelKey, icon: IconCmp }) => (
             <NavLink
               key={to}
               to={to}
@@ -77,6 +89,24 @@ export function ConsoleLayout() {
           className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-text-muted hover:bg-surface-sunken hover:text-text"
         >
           <ThemeIcon size={18} aria-hidden />
+        </button>
+        {user ? (
+          <span className="inline-flex items-center gap-2 text-label text-text" data-testid="console-user">
+            <UserCircle size={18} className="text-text-muted" aria-hidden />
+            {user.fullName}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          disabled={signingOut}
+          onClick={() => {
+            setSigningOut(true)
+            void logout()
+          }}
+          className="inline-flex h-8 items-center gap-2 rounded-sm px-3 text-label text-text-muted hover:bg-surface-sunken hover:text-text disabled:opacity-60"
+        >
+          <SignOut size={16} aria-hidden />
+          {t('auth.logout')}
         </button>
       </header>
       <main id="main" className="flex min-h-0 flex-1 flex-col">

@@ -1,3 +1,4 @@
+import { useEffect, type ReactNode } from 'react'
 import { createBrowserRouter, Navigate, Outlet, type RouteObject, useLocation } from 'react-router'
 import { AdminPage } from '@/pages/AdminPage'
 import { AnalyticsPage } from '@/pages/AnalyticsPage'
@@ -7,40 +8,85 @@ import { DisputesPage } from '@/pages/DisputesPage'
 import { KitPage } from '@/pages/KitPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { TriagePage } from '@/pages/TriagePage'
+import { UseMobileAppPage } from '@/pages/UseMobileAppPage'
+import { restoreSession } from '@/shared/auth/authApi'
+import { RequireRole } from '@/shared/auth/RequireRole'
+import { CONSOLE_ROLES, homePathFor, PAGE_ROLES, type ConsolePath, USE_MOBILE_APP_PATH } from '@/shared/auth/roles'
+import { type Role, useSession } from '@/shared/auth/session'
 import { useRouteTheme } from '@/shared/design-system/theme'
 import { ConsoleLayout } from './layouts/ConsoleLayout'
 
-/** Applies the per-surface theme (dispatcher dark, manager light) on every navigation. */
+const ALL_ROLES: readonly Role[] = ['CITIZEN', 'DISPATCHER', 'WORKER', 'MANAGER']
+
+/**
+ * Applies the per-surface theme (dispatcher dark, manager light) on every navigation, and
+ * restores a session from sessionStorage once after a reload.
+ */
 function RootRoute() {
   const { pathname } = useLocation()
   useRouteTheme(pathname)
+  useEffect(() => {
+    void restoreSession()
+  }, [])
   return <Outlet />
 }
 
-/**
- * Console routes. Role guards (`RequireRole` from shared/auth: DISPATCHER for /dispatcher,
- * MANAGER for the manager pages) are wrapped around these once real sign-in lands in P1-03.
- */
+/** Signed in: the role's landing page; signed out: /login. */
+function RoleHome() {
+  const status = useSession((s) => s.status)
+  const user = useSession((s) => s.user)
+  if (status === 'restoring') return null
+  return <Navigate to={user ? homePathFor(user.role) : '/login'} replace />
+}
+
+function guard(path: ConsolePath, element: ReactNode): RouteObject {
+  return {
+    path,
+    element: (
+      <RequireRole roles={PAGE_ROLES[path]} forbidden={<RoleHome />}>
+        {element}
+      </RequireRole>
+    ),
+  }
+}
+
+/** Console routes, each wrapped by `RequireRole` (P1-03 R5). */
 const consoleRoutes: RouteObject[] = [
-  { path: '/dispatcher', element: <DispatcherConsolePage /> },
-  { path: '/civic', element: <CivicMapPage /> },
-  { path: '/triage', element: <TriagePage /> },
-  { path: '/disputes', element: <DisputesPage /> },
-  { path: '/analytics', element: <AnalyticsPage /> },
-  { path: '/admin', element: <AdminPage /> },
+  guard('/dispatcher', <DispatcherConsolePage />),
+  guard('/civic', <CivicMapPage />),
+  guard('/triage', <TriagePage />),
+  guard('/disputes', <DisputesPage />),
+  guard('/analytics', <AnalyticsPage />),
+  guard('/admin', <AdminPage />),
 ]
 
 /** `/_kit` exists only in dev builds; Vite drops it (and KitPage) from the production bundle. */
-if (import.meta.env.DEV) consoleRoutes.push({ path: '/_kit', element: <KitPage /> })
+if (import.meta.env.DEV) consoleRoutes.push(guard('/_kit', <KitPage />))
 
 export const routes: RouteObject[] = [
   {
     element: <RootRoute />,
     children: [
-      { index: true, element: <Navigate to="/login" replace /> },
+      { index: true, element: <RoleHome /> },
       { path: '/login', element: <LoginPage /> },
-      { element: <ConsoleLayout />, children: consoleRoutes },
-      { path: '*', element: <Navigate to="/login" replace /> },
+      {
+        path: USE_MOBILE_APP_PATH,
+        element: (
+          <RequireRole roles={ALL_ROLES}>
+            <UseMobileAppPage />
+          </RequireRole>
+        ),
+      },
+      {
+        // The shell itself is staff-only: CITIZEN / WORKER are sent to /use-mobile-app.
+        element: (
+          <RequireRole roles={CONSOLE_ROLES} forbidden={<RoleHome />}>
+            <ConsoleLayout />
+          </RequireRole>
+        ),
+        children: consoleRoutes,
+      },
+      { path: '*', element: <RoleHome /> },
     ],
   },
 ]
