@@ -3,3 +3,5 @@ description: CityPulse project rules
 alwaysApply: true
 ---
 Read and follow CLAUDE.md in the repository root before doing anything. It is the single source of truth for architecture boundaries, versions, API/error contracts, the Design System, testing and git rules. Your task instructions come from docs/m3/tasks/<TASK_ID>.md, and you must finish by writing docs/m3/reports/<TASK_ID>_REPORT.md.
+
+Git rule (CLAUDE.md §10, D-M3-17): never add AI attribution to commits or pull requests — no `Co-authored-by:` trailer naming an AI tool (Cursor Agent, Claude, Copilot, Gemini, …), no "Generated with …" line, no session links. If Cursor offers to add a co-author trailer, remove it. CI job `no-ai-attribution` fails the PR otherwise.

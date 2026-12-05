@@ -186,7 +186,8 @@ Goal: cut wording ~40–50% so tables fit cleanly on Word pages; zero meaning lo
 - [x] **Gate G0:** D-M3-1..8 confirmed (Moaz + Shahd review/merge; independent M3 contribution table; local + shared dev VM; staff via seed/CLI; ADR-010 conference bridge; Mapbox; squash → dev; Vite/React stack; Python version via spike); iOS optional check on Moaz's Mac; all laptops 16 GB+ — _shared VM, ADR-010 and Mapbox later replaced by ADR-011/012/013 (1 Dec)_
 - [x] **Gate GH** (2 Dec): human setup H-01..H-06 verified; zero-cost docs PR #3 merged
 - [x] **Phase 0** (4 Dec): P0-01..P0-05 merged (#5–#9) — compose stack, backend skeleton, CV spike (Python 3.15 confirmed), web + mobile scaffolds; ADR-014 (National ID digit recognizer) from the P0-03 OCR result
-- [ ] **Gate G1:** clean-clone check of `dev` on 2 laptops
+- [x] **Gate G1** (5 Dec): clean-clone check of `dev` passed on Moaz's and Shahd's laptops; backend CI fixed (#13)
+- [ ] **Phase 1** (Platform core, P1-01..P1-05): prompts issued 5 Dec
 - [x] **Human setup H-01..H-06** (guide: `docs/m3/M3_Human_Setup_Guide.md`) — verified 2 Dec
 - [x] Move finalized `CLAUDE.md`, `architecture.md`, `project_overview.md`, and `progress.md` into GitHub repo (H-03)
 - [ ] **Full-Scope Implementation (NO shortcuts):** Implement **100% of all Functional Requirements (`FR-01` to `FR-14`)** and all complete end-to-end user flows:

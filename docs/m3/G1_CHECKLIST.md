@@ -4,6 +4,18 @@
 > **Shell:** Git Bash on Windows (not PowerShell) unless a step says otherwise. No `make`? Run the script it wraps: `make smoke` = `bash infra/scripts/smoke.sh`, `make keys` = `bash infra/scripts/gen-keys.sh` (or `pwsh -File infra/scripts/gen-keys.ps1`).
 > **Pass condition (tracker G1):** on a clean clone of `dev` after the wrap-up PR: all containers healthy, `SMOKE_STRICT=1 make smoke` green (3 × 200 through the gateway), web `/_kit` and mobile `/dev/kit` run, on 2 laptops.
 
+## Windows shells (learned in G1, 5 Dec)
+| Checklist line | PowerShell 7 (`pwsh`) | Windows PowerShell 5.1 | Git Bash / MSYS2 |
+|---|---|---|---|
+| `make keys` | `pwsh -File infra/scripts/gen-keys.ps1` | same | `bash infra/scripts/gen-keys.sh` |
+| `make smoke` | `$env:SMOKE_STRICT="1"; bash infra/scripts/smoke.sh` | same | `SMOKE_STRICT=1 bash infra/scripts/smoke.sh` |
+| `make android-ports` | `adb reverse tcp:8080 tcp:8080; adb reverse tcp:9000 tcp:9000` | same | `bash infra/scripts/android-ports.sh` |
+| `printf '…' >> .env` | `Add-Content .env "POSTGRES_HOST_PORT=55432"` | same | as written |
+| `a && b` | works | use `a; b` | works |
+| paths | `C:\Users\…` | same | `/c/Users/…` |
+
+Android SDK needs **platform 37, NDK 28.2.13676358, build-tools 36+** installed in SDK Manager before the first `flutter run` (Gradle's auto-download fails on Windows Temp). Never run `flutter create .`.
+
 ## 0. Before you start (once)
 - Docker Desktop running, 8 GB RAM / 4 CPU for Docker, **≥ 15 GB free disk** (the worker image compiles dlib, ~5–6 min the first time).
 - Node 26 (`node -v`), Flutter 3.50.1+ (`flutter --version`), Android emulator or USB phone, `adb` on PATH.

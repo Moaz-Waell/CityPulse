@@ -399,7 +399,7 @@ feat/P2-01-onboarding-api   feat/P2-04-onboarding-account-address   …
 ### 5.3 Commits
 Conventional Commits + task id: `type(scope): imperative summary [TASK_ID]`
 Types `feat fix test refactor docs chore build ci perf` · Scopes `identity civic emergency worker common gateway infra db mobile web tokens docs load`.
-Agents may add a `Co-Authored-By:` trailer; the author must be the member.
+**No AI attribution (D-M3-17, CLAUDE.md §10):** no `Co-Authored-By:`/`Co-authored-by:` trailer naming an AI tool, no "Generated with …" footer, no session links, in commits or PR text. The author is always the member. CI job `no-ai-attribution` enforces it.
 
 ### 5.4 Avoiding merge conflicts (5 parallel tasks per phase)
 1. **Scope fences:** every Task Prompt lists the exact files it owns and the files it must not touch.

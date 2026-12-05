@@ -44,6 +44,8 @@
 ```
 (Every command from the Task Prompt. If one was skipped, say why.)
 
+**PR CI (mandatory, D-M3-17):** paste the PR's checks after the last push, e.g. `backend ✅ · agent-docs ✅ · protected-docs ✅ · no-ai-attribution ✅` (only the ones that ran). A red or missing check = task not done.
+
 ## 5. Problems faced & how they were fixed
 | # | Problem | Root cause | Fix |
 |---|---|---|---|
@@ -65,6 +67,8 @@
 - [ ] No secrets or PII in code, logs, fixtures, or commits
 - [ ] OpenAPI export updated (`docs/api/…`) if routes changed
 - [ ] Design System tokens used (no raw hex / ad-hoc sizes) for UI work
+- [ ] No AI attribution in any commit or the PR text (no `Co-Authored-By` AI trailer, no "Generated with …", no session link) — CLAUDE.md §10
+- [ ] Commits authored by the member's own git identity
 
 ## 9. Proposed design changes (for the architect → ADR)
 | Proposal | Reason | Affected docs (SAD sections, diagrams, architecture.md) |
