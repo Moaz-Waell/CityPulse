@@ -9,6 +9,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
+from citypulse_common.auth import jwks_lifespan
 from citypulse_common.logging import configure_logging
 from citypulse_common.problems import install_problem_handlers
 from citypulse_common.tracing import TraceMiddleware
@@ -56,6 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url=f"{API_PREFIX}/docs",
         redoc_url=None,
         openapi_tags=OPENAPI_TAGS,
+        lifespan=jwks_lifespan(),  # cached JWKS from Identity (ADR-008, P1-03)
     )
     install_problem_handlers(app)
     app.add_middleware(TraceMiddleware)
