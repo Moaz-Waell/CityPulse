@@ -5,7 +5,7 @@ SHELL := bash
 .DEFAULT_GOAL := help
 S := infra/scripts
 
-.PHONY: help keys up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi
+.PHONY: help keys up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -25,7 +25,7 @@ ps: ## Container status
 logs: ## Follow logs: make logs s=civic
 	bash $(S)/logs.sh $(s)
 
-smoke: ## Health of every container + one request per API prefix
+smoke: ## Health of every container, APIs, web console + headers, worker
 	bash $(S)/smoke.sh
 
 reset: ## DELETE local data (asks first), then start fresh
@@ -55,5 +55,8 @@ migrate: ## Re-run all migration jobs
 seed: ## (placeholder) seed data
 	@echo "seed: added in P1-02"
 
-openapi: ## (placeholder) export docs/api/openapi-*.json
-	@echo "openapi: added in P0-02 follow-up / P1-02"
+openapi: ## Export docs/api/openapi-*.json from the services
+	cd backend && uv run python scripts/export_openapi.py
+
+test-integration: ## Cross-boundary tests (testcontainers; needs Docker)
+	cd backend && uv run pytest -q -m integration tests/integration
