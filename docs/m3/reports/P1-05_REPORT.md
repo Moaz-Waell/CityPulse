@@ -8,7 +8,8 @@
 | Branch | `feat/P1-05-mobile-core` — code `69974d4`, format fix `d82e500`, this report (latest commit) |
 | PR | not opened (member's instruction: no push, no PR) |
 | Rebased on `origin/dev` at | `5417a3c` (P1-03 session auth, #20); already up to date, re-verified (§4) |
-| Overall status | ⚠️ Complete with open issues — all code, tests and non-live checks are green; the **live-run ACs (AC2–AC5) are pending** because this laptop (8 GB RAM) cannot run the Docker stack and the Android emulator at the same time (§5 #6). Live steps for Shahd are in §7 |
+| Overall status | ⚠️ Complete with open issues — all code, tests and non-live checks are green. **The live run (AC2–AC5) was verified live by Shahd on 2026-12-05** (§3, §4 "Live run"); all four pass. Still open: AC6 (PR not opened), and the extra offline cold-start check (10b), which works but took ~4 s to home in a debug build against a ~2 s target (§6 #13) |
+| Live run by | Shahd (`shahd-soud`), 2026-12-05, on the code at `78368d7`. No app code changed |
 
 ## 1. Summary
 - **`ApiClient` (Dio):** `API_BASE_URL` from `--dart-define-from-file`, 10 s timeouts, an `X-Request-ID` (UUID v4) on every call, and logs of only `HTTP <METHOD> <path> → <status>`. Every failure becomes one `Problem` type (RFC 9457 + `code`/`trace_id`/`retryable`, `extra`, `errors[]`). Answers that are not problem+json become a client-side `NETWORK_UNAVAILABLE` / `HTTP_ERROR`. `ProblemMapper` turns `code`, falling back to status (SAD Table 4.9), into English/Arabic l10n text.
@@ -85,12 +86,13 @@ All paths below are under `frontend/mobile/`.
 | AC | Status | Evidence |
 |---|---|---|
 | AC1 | ✅ | `flutter analyze` → **No issues found!** `flutter test --exclude-tags golden` → **+273, all passed** (P0-05 had 123). `bash tool/check_layers.sh` → **`check_layers: OK (3 domain files checked)`** (P0-05: 0). Goldens: +4 passed. §4 |
-| AC2 | ⏳ pending — live run by Shahd (8 GB laptop) | Covered by tests in the meantime: `app_router_test.dart` runs the real router + real `SessionController` against a fake identity server: manager → staff screen, worker → crew, verified citizen → home, unverified citizen → onboarding **and `/sos` opens**, restore shows the splash (no `/login` flash). Live screenshots `docs/m3/reports/assets/P1-05-*.png` → §7 steps 6–9 |
-| AC3 | ⏳ pending — live run by Shahd (8 GB laptop) | **Server half done, against the real stack on this laptop (curl, §4):** login 200 → refresh 200 → logout 204 → refresh with the logged-out token **401 `TOKEN_REVOKED`**. App half (kill + reopen restores without the login screen) covered by `session_controller_test.dart › restore()` and `app_router_test.dart › restored offline → role home`. Live: §7 steps 10–11 |
-| AC4 | ⏳ pending — live run by Shahd (8 GB laptop) | Covered by `login_screen_test.dart`: `INVALID_CREDENTIALS` → "Phone number or password is wrong." (also in Arabic); offline → "You're offline. Check your connection and try again."; `ACCOUNT_DISABLED` message. Live: §7 steps 12–13 |
-| AC5 | ⏳ pending — live run by Shahd (8 GB laptop) | Covered by `trace_interceptor_test.dart` and `session_controller_test.dart › no phone, password or token in the logs (AC5)`: the log lines contain none of the phone (both forms), the password, the refresh token or the access token. Live logcat grep: §7 step 14 |
+| AC2 | ✅ verified live by Shahd | Emulator + real stack (§4 "Live run"). Manager `…0001` → "Please use the web console" (`P1-05-manager.png`). Worker `…0004` → crew "Work orders" (`P1-05-worker.png`). Verified citizen `…0009` → "My city" home with the red SOS bar (`P1-05-citizen-verified.png`). Unverified citizen `…0010` → "Verify your identity" (`P1-05-citizen-onboarding.png`); tapping **Emergency SOS** opens the SOS screen (`P1-05-sos-unverified.png`). Each login logged `auth/login → 200` + `signed in (role …)`, each sign-out `auth/logout → 204`. Also covered by `app_router_test.dart` |
+| AC3 | ✅ verified live by Shahd | **Restore:** `am force-stop` + launcher start → splash → onboarding, no login screen; logcat `auth/refresh → 200`, `GET /me → 200`, `session: restored (role CITIZEN)` (`P1-05-restore.png`). **Revoke:** in-app sign-out logged `session: signed out` + `auth/logout → 204`. curl sequence: login 200 → refresh 200 → logout 204 → refresh with the logged-out token **401 `TOKEN_REVOKED`** (§4) |
+| AC4 | ✅ verified live by Shahd | Wrong password → toast "Phone number or password is wrong." (`auth/login → 401`, `P1-05-wrong-password.png`). Gateway stopped → toast "You're offline. Check your connection and try again." (`auth/login → connectionError`). The app stayed up, same pid before and after (`P1-05-offline.png`) |
+| AC5 | ✅ verified live by Shahd | PII grep over every log of the run (`flutter run` output for steps 6–9 plus logcat for steps 10–13, 17,518 lines): **0 hits from the app**. The only 6 hits are `adbd` lines echoing the test harness's own `adb shell input text …` commands, not app output (§4). App lines contain only method, path, status and role |
+| 10b (extra) | ⚠️ works, timing target missed (debug build) — verified live by Shahd | Offline cold start (airplane mode **and** `adb reverse` removed): launch → home with the SOS bar in **3.95 s**; the refresh failed fast (`connectionError` 0.34 s after the first frame), so there was **no 10 s wait**. Tapping SOS offline opens the SOS screen. Target "home within about 2 s" not met: most of the time is debug-engine start-up before the first frame (§4, §6 #13). Screenshots `P1-05-offline-cold-start.png`, `P1-05-offline-sos.png` |
 | AC6 | ⏳ pending | PR not opened (member's instruction). After the PR: paste `mobile · no-ai-attribution · agent-docs · protected-docs` here |
-| AC7 | ⚠️ | All non-live Verification Commands pass and are pasted in §4. The two live commands (`adb reverse`, `flutter run … env/local.json`) are in §7 for Shahd |
+| AC7 | ✅ (report) | All Verification Commands pass and are pasted in §4, including the two live ones (`adb reverse tcp:8080 tcp:8080`, `flutter run -d emulator-5554 --dart-define-from-file=env/local.json`), run by Shahd |
 
 ## 4. Verification commands — real results
 Run in `frontend/mobile` (Git Bash, Windows 11) after `docker compose down` and with the emulator stopped:
@@ -138,7 +140,105 @@ GET /me without token           → 401 AUTH_REQUIRED
 
 `docker compose up -d --build` (stack images): the first attempt failed in the worker image's `apt-get` step (§5 #4). The retry built every image (exit 0). Containers then started healthy after the secrets fix: migrations and both seeds `Exited (0)`, `postgres`/`redis`/`minio`/`gateway` healthy, `GET /api/identity/.well-known/jwks.json` → 200.
 
-Live commands **not run** (pending, §7): `adb reverse tcp:8080 tcp:8080` and `flutter run -d emulator-5554 --dart-define-from-file=env/local.json` with the stack up.
+### Live run — verified live by Shahd (2026-12-05)
+Setup: Windows 11, Git Bash. The Docker stack was already up and healthy (8 services `healthy`, `jwks.json` → 200), so it was not rebuilt. Emulator `citypulse_pixel` (`sdk_gphone64_x86_64`, Android 17 / API 37, 1080×2400). Branch `feat/P1-05-mobile-core` @ `78368d7`, even with origin. **No app code was changed.** The UI was driven with `adb shell input` and checked with `uiautomator dump` + `screencap`.
+```text
+$ flutter pub get                     8 packages have newer versions incompatible with dependency constraints.
+$ dart run build_runner build         Built with build_runner/aot in 117s; wrote 22 outputs.
+$ adb reverse tcp:8080 tcp:8080 && adb reverse tcp:9000 tcp:9000
+host-15 tcp:8080 tcp:8080
+host-15 tcp:9000 tcp:9000
+$ flutter run -d emulator-5554 --dart-define-from-file=env/local.json
+Syncing files to device sdk gphone64 x86 64...   696ms
+A Dart VM Service on sdk gphone64 x86 64 is available at: http://127.0.0.1:…
+```
+
+**Steps 6–9 (AC2)** — app log from `flutter run`:
+```text
+[CityPulse] push enabled
+[CityPulse] HTTP POST /api/identity/auth/login → 200
+[CityPulse] session: signed in (role MANAGER)        → "Please use the web console"   P1-05-manager.png
+[CityPulse] session: signed out
+[CityPulse] HTTP POST /api/identity/auth/logout → 204
+[CityPulse] HTTP POST /api/identity/auth/login → 200
+[CityPulse] session: signed in (role WORKER)         → "Work orders" (crew)            P1-05-worker.png
+[CityPulse] session: signed out
+[CityPulse] HTTP POST /api/identity/auth/logout → 204
+[CityPulse] HTTP POST /api/identity/auth/login → 200
+[CityPulse] session: signed in (role CITIZEN)        → "My city" + Emergency SOS bar   P1-05-citizen-verified.png
+[CityPulse] session: signed out
+[CityPulse] HTTP POST /api/identity/auth/logout → 204
+[CityPulse] HTTP POST /api/identity/auth/login → 200
+[CityPulse] session: signed in (role CITIZEN)        → "Verify your identity"          P1-05-citizen-onboarding.png
+  tap "Emergency SOS" → "Emergency SOS" screen (Immediate SOS, press and hold)        P1-05-sos-unverified.png
+```
+
+**Step 10 (AC3 restore)**: `am force-stop com.citypulse`, then start from the launcher:
+```text
+23:39:59.038 ActivityTaskManager: START … cmp=com.citypulse/.MainActivity
+23:40:01.824 [CityPulse] push enabled
+23:40:03.367 ActivityTaskManager: Displayed com.citypulse/.MainActivity … +4s339ms
+23:40:04.085 [CityPulse] HTTP POST /api/identity/auth/refresh → 200
+23:40:04.204 [CityPulse] HTTP GET /api/identity/me → 200
+23:40:04.290 [CityPulse] session: restored (role CITIZEN)      → "Verify your identity", no login screen   P1-05-restore.png
+```
+
+**Step 10b (extra): offline cold start, citizen `…0009`.** Airplane mode was turned on with `adb shell cmd connectivity airplane-mode enable` (`airplane_mode_on` = 1). The `adb reverse` tunnels were **also removed** (`adb reverse --list` empty). The reverse tunnel runs over the adb link, not the emulator's network, so with airplane mode alone the app could still have reached the API. Then `am force-stop` and a launcher start:
+```text
+23:40:54.589 ActivityTaskManager: START … cmp=com.citypulse/.MainActivity          t = 0
+23:40:56.864 [CityPulse] push enabled                                              +2.28 s  (Dart main running)
+23:40:58.163 ActivityTaskManager: Displayed com.citypulse/.MainActivity … +3s581ms   +3.57 s  (first Flutter frame)
+23:40:58.500 [CityPulse] HTTP POST /api/identity/auth/refresh → connectionError      +3.91 s
+23:40:58.503 [CityPulse] WARN session: refresh failed (NETWORK_UNAVAILABLE); session kept
+23:40:58.541 [CityPulse] session: restored offline (role CITIZEN)                  +3.95 s  → "My city" + SOS bar
+  tap "Emergency SOS" → SOS screen opens offline                                   P1-05-offline-cold-start.png, P1-05-offline-sos.png
+```
+- Launch → home: **3.95 s**. The refresh fails 0.34 s after the first frame (connection refused, not the 10 s timeout), so there is **no 10 s splash wait**. Restore logic adds about 0.4 s.
+- About 3.6 s goes to process and **debug** engine start-up before the first frame. The online cold start in step 10 took 5.25 s from START to `restored`, so offline is not slower than online.
+- The ~2 s target is **not met in this debug build**. A profile or release build was not measured (§6 #13).
+- Afterwards: airplane mode off (`airplane_mode_on` = 0), and `adb reverse tcp:8080` / `tcp:9000` restored.
+
+**Step 11 (AC3 revoke).** The app was first relaunched **online**, so it held an access token: `auth/refresh → 200`, `GET /me → 200`, `session: restored (role CITIZEN)`. A sign-out in the offline-restored state would skip `/auth/logout` (§6 #4). Then **Sign out** in the app:
+```text
+23:42:33.500 [CityPulse] session: signed out
+23:42:33.928 [CityPulse] HTTP POST /api/identity/auth/logout → 204
+```
+Server proof: a Python `urllib` script run with `uv run python`. Tokens were kept in variables, and only statuses and codes were printed:
+```text
+login(citizen ...0009)          -> 200
+refresh(rt1)                    -> 200
+logout(rt2, Bearer)             -> 204
+refresh(rt2) after logout       -> 401 TOKEN_REVOKED
+```
+
+**Steps 12–13 (AC4):**
+```text
+23:43:05.738 [CityPulse] HTTP POST /api/identity/auth/login → 401          toast "Phone number or password is wrong."                     P1-05-wrong-password.png
+$ docker compose stop gateway   → Container citypulse-gateway-1 Stopped
+23:45:03.683 [CityPulse] HTTP POST /api/identity/auth/login → connectionError   toast "You're offline. Check your connection and try again."   P1-05-offline.png
+$ adb shell pidof com.citypulse → 6854 (same process before and after; no crash)
+$ docker compose start gateway  → Started; `docker compose ps`: all 8 services (healthy); jwks.json → 200
+```
+
+**Step 14 (AC5)** — grep over `flutter run` output (steps 6–9) + logcat dumps for steps 10, 10b and 11–13 (17,518 lines in all; logcat had been cleared before steps 10 and 10b, so each part was saved before clearing):
+```text
+$ cat flutter_run.log step10_logcat.txt step10b_logcat.txt step11_13_logcat.txt \
+   | grep -E "01000000001|01000000004|01000000009|01000000010|\+2010000000|CityPulse-dev-2026|wrong-password|eyJ[A-Za-z0-9_-]{20,}|refresh_token"
+hits total: 6
+hits from adbd: 6      (e.g. "I adbd : adbd service requested 'shell,v2,…,raw:input text 01000000009'")
+hits NOT from adbd: (none)  exit=1
+```
+The 6 hits are Android's `adbd` daemon logging the **test harness's own** `adb shell input text …` commands that typed the credentials. They are not app output: there are **no hits from the app**. Sample of what the app *does* log (method, path, status, role only):
+```text
+[CityPulse] HTTP POST /api/identity/auth/login → 200
+[CityPulse] session: signed in (role MANAGER)
+[CityPulse] HTTP POST /api/identity/auth/refresh → 200
+[CityPulse] HTTP GET /api/identity/me → 200
+[CityPulse] session: restored (role CITIZEN)
+[CityPulse] HTTP POST /api/identity/auth/logout → 204
+[CityPulse] HTTP POST /api/identity/auth/login → 401
+[CityPulse] WARN session: refresh failed (NETWORK_UNAVAILABLE); session kept
+```
 
 **After rebase on `origin/dev`:**
 ```text
@@ -169,11 +269,13 @@ $ flutter build apk --debug …           ✓ Built (same code: the rebase was a
 | 5 | Postgres "superuser password is not specified", MinIO "Invalid credentials" | `infra/secrets/` had never been generated on this laptop. The first `compose up` made Docker Desktop create **every missing secret file as an empty directory**. `gen-keys.sh` then wrote "created" but `mv -f x.tmp <dir>` moved each file *into* the directory (in Git Bash `[ -s dir ]` is false for an empty NTFS directory) | With the member's approval: `docker compose down`, deleted the Docker-created directories (not `fcm-service-account.json`), ran `gen-keys.sh` again, checked from a container that every entry is a file (sizes only, no values) → stack healthy. Proposal in §9 |
 | 6 | Live run impossible: emulator died once, then "CityPulse isn't responding" (system apps `com.android.phone`, GMS and the keyboard also hit ANRs) | 8 GB host with **579 MB free**: the Docker VM (~3.7 GB) + emulator (2.5 GB) + Play Store updates inside the emulator. App ANR reasons were `flutter_foreground_task` `RebootReceiver` on `MY_PACKAGE_REPLACED`, "failed to complete startup", and "no focused window" (caused by my own key events during start-up). None point at app code | Stopped (member's instruction): emulator gone, `docker compose down`. Live ACs handed over to Shahd (§7) |
 | 7 | `make` not available in Git Bash | Not installed on this laptop | Ran the underlying script `bash infra/scripts/gen-keys.sh` / plain `docker compose` |
+| 8 | Live run (Shahd), step 13, first try: phone field empty, so the client-side validation "Enter an Egyptian mobile number…" was shown and no request was sent | The test harness sent `input tap`/`input text` before the relaunched login form was ready, so the phone text was lost. Not an app bug | Relaunched, waited for the form, retried: offline toast as expected |
+| 9 | Live run, step 10b: airplane mode alone does not make the emulator offline for this app | `adb reverse` forwards `localhost:8080` over the adb link, which airplane mode does not cut | Also removed the `adb reverse` tunnels for the test and restored them afterwards (§4) |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
 |---|---|---|---|
-| 1 | **AC2–AC5 live run not done** | Evidence is test-based (and the server half of AC3 is curl-proven), not an emulator run | Shahd runs §7 and adds the screenshots + logcat grep here |
+| 1 | ~~AC2–AC5 live run not done~~ **Closed:** verified live by Shahd on 2026-12-05 (§3, §4) | — | — |
 | 2 | **Lost refresh response:** if `/auth/refresh` succeeds on the server but the answer never reaches the phone, the app keeps the old (now revoked) refresh token; the next refresh is seen as **reuse** → every session of the user is revoked → login screen | Rare (connection dropped mid-response); user must sign in again | Accept for M3 (the server's rotation design, P1-03). A server-side grace window for the just-rotated token would remove it (ADR) |
 | 3 | Restored offline **without** a cached user JSON (e.g. storage written by an older build) → login screen, refresh token kept | Only users who never completed a login with this build | None needed; the next online start restores normally |
 | 4 | Logout while restored offline (no access token yet) skips `/auth/logout` (it needs a Bearer) | Local session cleared; the server-side refresh token is not revoked and expires after 30 days | Acceptable (amendment 3: local always clears). Could refresh-then-logout later |
@@ -185,27 +287,31 @@ $ flutter build apk --debug …           ✓ Built (same code: the rebase was a
 | 10 | `flutter_foreground_task`'s `RebootReceiver` hit an ANR on `MY_PACKAGE_REPLACED` on the starved emulator | Seen only under extreme memory pressure | Watch in P4-05 (foreground service) on a normal machine |
 | 11 | `/dev/kit` toast buttons are labelled with the raw tone names (`info`, `error`, …) | Debug-only screen | Fine; localise if the dev kit is ever shown to users |
 | 12 | `mobile.yml` has not run for this branch | AC6 unverified | Open the PR; paste CI here |
+| 13 | **Offline cold start: 3.95 s to home in a debug build (target ~2 s)** (live check 10b). The offline path is fast: the refresh fails 0.34 s after the first frame and there is no 10 s timeout wait. About 3.6 s is process + debug-engine start-up before the first frame. The online cold start was 5.25 s | In debug, a citizen in an emergency waits ~4 s for the SOS bar on a cold start | Measure the same scenario on a `--profile` or `--release` build (and on a real phone) to separate debug overhead from app time. If it is still > 2 s, profile what runs between Dart `main` (first app log, `push enabled`, at +2.3 s) and the first frame (+3.6 s) |
 
 ## 7. Manual human steps needed
+**Steps 1 and 4–15 + 10b verified live by Shahd on 2026-12-05 (steps 2–3 skipped: secrets and stack already done). Evidence in §3/§4.**
+
 **Live run (Shahd, or any machine that can run Docker and an emulator together; 16 GB RAM recommended).** Screenshots go to `docs/m3/reports/assets/P1-05-<name>.png`. Seed password: `CityPulse-dev-2026` unless `SEED_USER_PASSWORD` is set in `.env`.
 
-- [ ] 1. Get the branch: `git fetch origin && git switch feat/P1-05-mobile-core` (or the PR head).
-- [ ] 2. Secrets **before the first `compose up`**: `make keys` (or `bash infra/scripts/gen-keys.sh`). If `infra/secrets/` contains **directories** with secret names (made by an earlier `compose up`), delete them first, then run it again.
-- [ ] 3. Stack: `docker compose up -d --build`, then check `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/api/identity/.well-known/jwks.json` → `200` (and `make smoke`).
-- [ ] 4. App deps: `cd frontend/mobile && flutter pub get && dart run build_runner build`.
-- [ ] 5. Emulator + ports: `flutter emulators --launch <id>` → `adb reverse tcp:8080 tcp:8080 && adb reverse tcp:9000 tcp:9000` → `adb logcat -c` → `flutter run -d emulator-5554 --dart-define-from-file=env/local.json`.
-- [ ] 6. **AC2 manager:** sign in `01000000001` → "Please use the web console" → screenshot `P1-05-manager.png` → **Sign out**.
-- [ ] 7. **AC2 worker:** `01000000004` (Omar Roads Worker) → crew screen → `P1-05-worker.png` → sign out (top bar icon).
-- [ ] 8. **AC2 verified citizen:** `01000000009` (Sara, VERIFIED) → home with the red SOS bar → `P1-05-citizen-verified.png` → sign out.
-- [ ] 9. **AC2 unverified citizen:** `01000000010` (Ali, UNVERIFIED) → onboarding → `P1-05-citizen-onboarding.png` → tap **Emergency SOS** → SOS screen opens → `P1-05-sos-unverified.png`. Stay signed in.
-- [ ] 10. **AC3 restore:** kill the app (`adb shell am force-stop com.citypulse`) and reopen it from the launcher → splash, then onboarding again **without** the login screen → `P1-05-restore.png`.
-- [ ] 11. **AC3 revoke:** sign out in the app. Proof that logout revokes the refresh token on the server: re-run the curl sequence in §4 (login → refresh → logout → refresh ⇒ `401 TOKEN_REVOKED`), printing only statuses. Paste the output.
-- [ ] 12. **AC4 wrong password:** `01000000009` + `wrong-password` → toast "Phone number or password is wrong." → `P1-05-wrong-password.png`.
-- [ ] 13. **AC4 offline:** `docker compose stop gateway` → sign in → toast "You're offline. Check your connection and try again.", no crash → `P1-05-offline.png` → `docker compose start gateway`.
-- [ ] 14. **AC5 log grep** (must print nothing):
+- [x] 1. Get the branch: `git fetch origin && git switch feat/P1-05-mobile-core` (or the PR head).
+- [x] 2. (skipped: done before this run) Secrets **before the first `compose up`**: `make keys` (or `bash infra/scripts/gen-keys.sh`). If `infra/secrets/` contains **directories** with secret names (made by an earlier `compose up`), delete them first, then run it again.
+- [x] 3. (skipped: stack already up and healthy) Stack: `docker compose up -d --build`, then check `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/api/identity/.well-known/jwks.json` → `200` (and `make smoke`).
+- [x] 4. App deps: `cd frontend/mobile && flutter pub get && dart run build_runner build`.
+- [x] 5. Emulator + ports: `flutter emulators --launch <id>` → `adb reverse tcp:8080 tcp:8080 && adb reverse tcp:9000 tcp:9000` → `adb logcat -c` → `flutter run -d emulator-5554 --dart-define-from-file=env/local.json`.
+- [x] 6. **AC2 manager:** sign in `01000000001` → "Please use the web console" → screenshot `P1-05-manager.png` → **Sign out**.
+- [x] 7. **AC2 worker:** `01000000004` (Omar Roads Worker) → crew screen → `P1-05-worker.png` → sign out (top bar icon).
+- [x] 8. **AC2 verified citizen:** `01000000009` (Sara, VERIFIED) → home with the red SOS bar → `P1-05-citizen-verified.png` → sign out.
+- [x] 9. **AC2 unverified citizen:** `01000000010` (Ali, UNVERIFIED) → onboarding → `P1-05-citizen-onboarding.png` → tap **Emergency SOS** → SOS screen opens → `P1-05-sos-unverified.png`. Stay signed in.
+- [x] 10. **AC3 restore:** kill the app (`adb shell am force-stop com.citypulse`) and reopen it from the launcher → splash, then onboarding again **without** the login screen → `P1-05-restore.png`.
+- [x] 10b. **Extra (Shahd): offline cold start:** citizen `01000000009` signed in → airplane mode on (and `adb reverse` removed, §5 #9) → force-stop → reopen → home with the SOS bar in 3.95 s (debug; target ~2 s, §6 #13), no 10 s splash wait → tap SOS → SOS screen opens → `P1-05-offline-cold-start.png`, `P1-05-offline-sos.png` → airplane mode off, `adb reverse` restored.
+- [x] 11. **AC3 revoke:** sign out in the app. Proof that logout revokes the refresh token on the server: re-run the curl sequence in §4 (login → refresh → logout → refresh ⇒ `401 TOKEN_REVOKED`), printing only statuses. Paste the output.
+- [x] 12. **AC4 wrong password:** `01000000009` + `wrong-password` → toast "Phone number or password is wrong." → `P1-05-wrong-password.png`.
+- [x] 13. **AC4 offline:** `docker compose stop gateway` → sign in → toast "You're offline. Check your connection and try again.", no crash → `P1-05-offline.png` → `docker compose start gateway`.
+- [x] 14. **AC5 log grep** (must print nothing):
   `adb logcat -d | grep -E "01000000001|01000000004|01000000009|01000000010|\+2010000000|CityPulse-dev-2026|wrong-password|eyJ[A-Za-z0-9_-]{20,}|refresh_token"`
   Also paste `adb logcat -d | grep "\[CityPulse\]" | head -20` to show what *is* logged (method, path, status, role only).
-- [ ] 15. Add the screenshots and outputs to §3/§4, then commit `docs(mobile): add P1-05 live-run evidence [P1-05]`.
+- [x] 15. Add the screenshots and outputs to §3/§4, then commit `docs(mobile): add P1-05 live-run evidence [P1-05]`.
 
 **Member:**
 - [ ] Open the PR `feat/P1-05-mobile-core` → `dev`; paste the CI checks into §3 AC6 / §4.
@@ -218,7 +324,7 @@ $ flutter build apk --debug …           ✓ Built (same code: the rebase was a
 - [x] OpenAPI: n/a (no routes changed)
 - [x] Design System tokens only (`no_raw_colors_test` passes; `CpSpace`/`CpRadius`/`CpType`/`CpSize`; `EdgeInsetsDirectional`; Phosphor icons; touch targets ≥ 48 dp via `CpButton`)
 - [x] No AI attribution: `git log --format='%(trailers)' origin/dev..HEAD` → empty; no "Generated with" / session link
-- [x] Commits authored by `david-atef26 <david.atif.10@gmail.com>`
+- [x] Commits authored by `david-atef26 <david.atif.10@gmail.com>`; the live-run evidence commit by `shahd-soud`
 
 ## 9. Proposed design changes (for the architect → ADR / doc updates)
 | Proposal | Reason | Affected docs |
