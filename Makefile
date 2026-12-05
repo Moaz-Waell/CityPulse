@@ -5,7 +5,7 @@ SHELL := bash
 .DEFAULT_GOAL := help
 S := infra/scripts
 
-.PHONY: help keys up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs seed openapi
+.PHONY: help keys up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -48,6 +48,9 @@ android-ports: ## adb reverse 8080 + 9000 for emulator / USB phone
 
 sync-agent-docs: ## Copy CLAUDE.md -> AGENTS.md
 	bash $(S)/sync-agent-docs.sh
+
+migrate: ## Re-run all migration jobs
+	docker compose run --rm migrate-identity && docker compose run --rm migrate-emergency && (docker compose run --rm migrate-civic || true)
 
 seed: ## (placeholder) seed data
 	@echo "seed: added in P1-02"

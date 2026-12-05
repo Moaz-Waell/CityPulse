@@ -44,6 +44,17 @@ jobs:
       - name: Install workspace (locked)
         run: uv sync --all-packages --frozen
 
+      - name: Alembic single head
+        run: |
+          for ini in packages/*/alembic.ini; do
+            heads="$(uv run alembic -c "$ini" heads)"
+            echo "$ini: $heads"
+            if [ "$(grep -c '(head)' <<<"$heads")" -ne 1 ]; then
+              echo "::error::$ini must have exactly one Alembic head"
+              exit 1
+            fi
+          done
+
       - name: Ruff lint
         run: uv run ruff check .
 
