@@ -6,9 +6,9 @@
 | Member | Shahd Osama |
 | Agent / model | Claude Code — Opus 5.5 |
 | Branch | `feat/P1-01-migrations-identity-emergency` @ `7d8f6af` (code; this report is the next commit) |
-| PR | not opened yet |
+| PR | [#15](https://github.com/Moaz-Waell/CityPulse/pull/15) |
 | Rebased on `origin/dev` at | `8faf759` |
-| Overall status | ⚠️ Complete locally; AC6 (CI on the PR) is open until the PR exists |
+| Overall status | ✅ Complete |
 
 ## 1. Summary
 - One Alembic environment and one initial revision for `identity_db` (6 tables, 5 enums) and for schema `emergency` (5 tables, 5 enums).
@@ -52,7 +52,7 @@ Also requested: PostGIS is never created by the migration. If it is missing, `00
 | AC3 | ✅ | Re-run printed no "Running upgrade"; `pg_dump -s` of both databases identical before/after. `make` is not installed on this laptop, so the three `docker compose run` lines of the target were run directly; the Makefile target itself was not executed |
 | AC4 | ✅ | `test_upgrade_downgrade_upgrade` in both packages; 39 passed |
 | AC5 | ✅ | `\d+` output in §4; differences between the docs are in §8 |
-| AC6 | ⏳ | Needs the PR. All commands of the `backend` workflow except the CI image build step pass locally (the images were built by compose) |
+| AC6 | ✅ | PR #15 @ `437a3aa`: `backend` (incl. "Alembic single head"), `agent-docs`, `protected-docs`, `no-ai-attribution` all pass (§4) |
 | AC7 | ✅ | §4 |
 
 ## 4. Verification commands — real results
@@ -254,7 +254,15 @@ Not-null constraints:
 Access method: heap
 ```
 
-**PR CI (mandatory, D-M3-17):** PR not opened yet. Add the check results here after the PR is open.
+**PR CI (mandatory, D-M3-17):** PR #15 @ `437a3aa`: backend ✅ · agent-docs ✅ · protected-docs ✅ · no-ai-attribution ✅
+
+```text
+$ gh pr checks 15
+agent-docs          pass  6s
+backend             pass  1m23s
+no-ai-attribution   pass  6s
+protected-docs      pass  4s
+```
 
 ## 5. Problems faced & how they were fixed
 | # | Problem | Root cause | Fix |
