@@ -11,26 +11,21 @@ class FakeReply {
   new json(int status, Object? body, {Duration delay = Duration.zero}) : this(status, jsonEncode(body), delay: delay);
 
   /// problem+json body (RFC 9457 + `code`, `trace_id`, `retryable`).
-  new problem(
-    int status,
-    String code, {
-    bool retryable = false,
-    Map<String, Object?> extra = const {},
-    Duration delay = Duration.zero,
-  }) : this(
-         status,
-         jsonEncode({
-           'type': 'https://citypulse.local/problems/${code.toLowerCase().replaceAll('_', '-')}',
-           'title': code,
-           'status': status,
-           'code': code,
-           'trace_id': 'trace-$status',
-           'retryable': retryable,
-           ...extra,
-         }),
-         contentType: 'application/problem+json',
-         delay: delay,
-       );
+  new problem(int status, String code, {bool retryable = false, Map<String, Object?> extra = const {}, Duration delay = Duration.zero})
+    : this(
+        status,
+        jsonEncode({
+          'type': 'https://citypulse.local/problems/${code.toLowerCase().replaceAll('_', '-')}',
+          'title': code,
+          'status': status,
+          'code': code,
+          'trace_id': 'trace-$status',
+          'retryable': retryable,
+          ...extra,
+        }),
+        contentType: 'application/problem+json',
+        delay: delay,
+      );
 
   const new noContent() : this(204, '');
 
