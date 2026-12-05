@@ -50,7 +50,8 @@ class InvalidPhoneNumberError(ValueError):
 
 
 # Egyptian mobile: 1 + operator digit (0 Vodafone, 1 Etisalat, 2 Orange, 5 WE) + 8 digits.
-_NATIONAL = re.compile(r"1[0125]\d{8}")
+# ASCII digits only: `\d` also matches Arabic-Indic digits (١٢٣), which the mobile client rejects.
+_NATIONAL = re.compile(r"1[0125][0-9]{8}")
 _SEPARATORS = re.compile(r"[\s\-().]")
 
 

@@ -5,7 +5,7 @@ SHELL := bash
 .DEFAULT_GOAL := help
 S := infra/scripts
 
-.PHONY: help keys up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration
+.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -13,7 +13,19 @@ help: ## List targets
 keys: ## Generate secrets into infra/secrets/ (keeps existing; FORCE=1 regenerates)
 	bash $(S)/gen-keys.sh $(if $(FORCE),--force,)
 
-up: ## Build + start the local stack
+# Every `file: ./infra/secrets/...` in compose.yaml must be a regular, non-empty file. Docker turns a
+# missing one into an empty directory, and the stack then fails much later (P1-06, R5).
+preflight: ## Check that every secret named in compose.yaml exists (run before up)
+	@bad=0; \
+	for f in $$(grep -oE 'file: *\./infra/secrets/[^ ]+' compose.yaml | sed 's|^file: *\./||'); do \
+	  if [ -d "$$f" ]; then echo "preflight: $$f is a directory (created by Docker), not a secret file" >&2; bad=1; \
+	  elif [ ! -f "$$f" ]; then echo "preflight: $$f is missing" >&2; bad=1; \
+	  elif [ ! -s "$$f" ]; then echo "preflight: $$f is empty" >&2; bad=1; fi; \
+	done; \
+	if [ "$$bad" -ne 0 ]; then echo "preflight: run 'make keys' first (it also removes empty directories Docker created)" >&2; exit 1; fi; \
+	echo "preflight: all secrets present"
+
+up: preflight ## Build + start the local stack
 	bash $(S)/up.sh
 
 down: ## Stop the stack (keeps data)

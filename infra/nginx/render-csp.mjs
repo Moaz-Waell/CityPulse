@@ -1,5 +1,5 @@
-// Replaces __INLINE_SCRIPT_HASHES__ in security-headers.conf with the CSP hashes of the inline
-// scripts in the built index.html. Usage: node render-csp.mjs <index.html> <security-headers.conf>
+// Replaces __INLINE_SCRIPT_HASHES__ in csp.conf with the CSP hashes of the inline
+// scripts in the built index.html. Usage: node render-csp.mjs <index.html> <csp.conf>
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 
