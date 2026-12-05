@@ -7,7 +7,7 @@
 | Agent / model | Claude Code — Claude Opus 5.5 (`claude-opus-5-5`) |
 | Branch | `feat/P1-05-mobile-core` — code `69974d4`, format fix `d82e500`, this report (latest commit) |
 | PR | not opened (member's instruction: no push, no PR) |
-| Rebased on `origin/dev` at | `5417a3c` (P1-03 session auth, #20) — see §4 "after rebase" |
+| Rebased on `origin/dev` at | `5417a3c` (P1-03 session auth, #20); already up to date, re-verified (§4) |
 | Overall status | ⚠️ Complete with open issues — all code, tests and non-live checks are green; the **live-run ACs (AC2–AC5) are pending** because this laptop (8 GB RAM) cannot run the Docker stack and the Android emulator at the same time (§5 #6). Live steps for Shahd are in §7 |
 
 ## 1. Summary
@@ -142,7 +142,19 @@ Live commands **not run** (pending, §7): `adb reverse tcp:8080 tcp:8080` and `f
 
 **After rebase on `origin/dev`:**
 ```text
-AFTER_REBASE_PLACEHOLDER
+$ git fetch origin && git rebase origin/dev
+Current branch feat/P1-05-mobile-core is up to date.      (origin/dev = 5417a3c, nothing new)
+$ git diff --name-only origin/dev...HEAD | grep -v '^frontend/mobile/'
+docs/m3/reports/P1-05_REPORT.md
+$ (clean worktree @ HEAD, CI order: pub get → format before codegen) dart format --set-exit-if-changed .
+Formatted 82 files (0 changed)          fmt_exit=0
+$ flutter pub get                       Got dependencies!
+$ dart run build_runner build           Built with build_runner/aot in 19s
+$ flutter analyze                       No issues found!
+$ flutter test --exclude-tags golden    00:22 +273: All tests passed!
+$ flutter test --tags golden            00:07 +4: All tests passed!
+$ bash tool/check_layers.sh             check_layers: OK (3 domain files checked)
+$ flutter build apk --debug …           ✓ Built (same code: the rebase was a no-op; build above at d82e500)
 ```
 
 **PR CI:** not run (PR not opened).
