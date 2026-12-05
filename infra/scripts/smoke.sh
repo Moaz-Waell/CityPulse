@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Stack smoke test (R11): container health, gateway /healthz, and one request per API prefix
-# through the gateway (200 = service up, 503 problem+json = service not running).
-# Exit 1 if the gateway itself is down. SMOKE_STRICT=1 also fails when an API is not 200.
+# Stack smoke test: container health, gateway /healthz, one request per API prefix through the
+# gateway (200 = service up, 503 problem+json = service not running), the web console with its
+# security headers, JWKS, and the worker.
+# Exit 1 if the gateway, the console, a security header or the worker is broken.
+# SMOKE_STRICT=1 also fails when an API is not 200.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:8080}"
 fail=0
+broken=0
+bad() { echo "  FAIL: $*" >&2; broken=1; }
 
 echo "== containers"
 printf '%-12s %-9s %-10s %s\n' SERVICE STATE HEALTH STATUS
@@ -28,6 +32,54 @@ for svc in identity civic emergency; do
   case "$out" in 200*) ;; *) fail=1 ;; esac
 done
 
+jwks="$(curl -s -o /dev/null -w '%{http_code}' "$GATEWAY_URL/api/identity/.well-known/jwks.json")"
+echo "GET /api/identity/.well-known/jwks.json -> $jwks"
+case "$jwks" in
+  200) ;;
+  404) echo "  warning: no JWKS yet (added by P1-03)" ;;
+  *) fail=1 ;;
+esac
+
+echo
+echo "== web console"
+html="$(curl -s "$GATEWAY_URL/")"
+case "$html" in
+  *'<div id="root">'*) echo "GET / -> console" ;;
+  *) bad "GET / is not the web console" ;;
+esac
+asset="$(printf '%s' "$html" | grep -oE '/assets/[^"]+\.js' | head -n 1)"
+[ -n "$asset" ] || bad "no hashed /assets/*.js in the console page"
+
+# path, expected status
+check_headers() {
+  local head code h
+  head="$(curl -s -D - -o /dev/null "$GATEWAY_URL$1" | tr -d '\r')"
+  code="$(printf '%s\n' "$head" | awk 'NR == 1 { print $2 }')"
+  echo "GET $1 -> $code"
+  [ "$code" = "$2" ] || bad "$1: expected $2"
+  for h in "content-security-policy: default-src 'self'" 'x-content-type-options: nosniff' \
+           'x-frame-options: DENY' 'referrer-policy: no-referrer'; do
+    printf '%s\n' "$head" | grep -iF "$h" >/dev/null || bad "$1: header missing: $h"
+  done
+  if printf '%s\n' "$head" | grep -iE '^access-control-allow-origin: *\*' >/dev/null; then
+    bad "$1: sends Access-Control-Allow-Origin: *"
+  fi
+}
+check_headers / 200
+[ -z "$asset" ] || check_headers "$asset" 200
+check_headers /civic 200                      # deep link -> SPA fallback
+check_headers /api/nope 404                   # nginx's own problem+json
+check_headers /api/emergency/nope 404         # proxied
+
+echo
+echo "== worker"
+started="$(docker compose logs --no-log-prefix worker 2>/dev/null | grep 'worker started' | tail -n 1)"
+if [ -n "$started" ]; then echo "$started"; else bad "worker logs contain no 'worker started'"; fi
+
+if [ "$broken" -ne 0 ]; then
+  echo "smoke: FAILED" >&2
+  exit 1
+fi
 if [ "$fail" -ne 0 ] && [ "${SMOKE_STRICT:-0}" = "1" ]; then
   echo "smoke: FAILED (SMOKE_STRICT=1)" >&2
   exit 1
