@@ -1,13 +1,39 @@
-* text=auto
+* text=auto eol=lf
+
+# Text files: always LF in the working tree, also on Windows (P1-06, R1)
 *.sh   text eol=lf
 *.bash text eol=lf
-Dockerfile text eol=lf
-*.conf text eol=lf
+*.py   text eol=lf
+*.ts   text eol=lf
+*.tsx  text eol=lf
+*.js   text eol=lf
+*.json text eol=lf
+*.dart text eol=lf
+*.md   text eol=lf
+*.yaml text eol=lf
+*.yml  text eol=lf
+*.toml text eol=lf
 *.sql  text eol=lf
-*.ps1  text eol=crlf
-*.png  binary
-*.jpg  binary
-*.pdf  binary
-*.ttf  binary
-*.otf  binary
+*.conf text eol=lf
+*.arb  text eol=lf
+*.mmd  text eol=lf
+*.puml text eol=lf
+Dockerfile   text eol=lf
 Dockerfile.* text eol=lf
+
+# Windows-only scripts
+*.ps1  text eol=crlf
+
+# Binary files: never converted or diffed
+*.png      binary
+*.jpg      binary
+*.jpeg     binary
+*.webp     binary
+*.ico      binary
+*.pdf      binary
+*.ttf      binary
+*.otf      binary
+*.woff     binary
+*.woff2    binary
+*.jar      binary
+*.keystore binary

@@ -50,26 +50,32 @@ esac
 asset="$(printf '%s' "$html" | grep -oE '/assets/[^"]+\.js' | head -n 1)"
 [ -n "$asset" ] || bad "no hashed /assets/*.js in the console page"
 
-# path, expected status
+# path, expected status, csp|nocsp. The CSP is console-only (P1-06 R4); the other three headers
+# are on every response, /api/* included.
 check_headers() {
   local head code h
   head="$(curl -s -D - -o /dev/null "$GATEWAY_URL$1" | tr -d '\r')"
   code="$(printf '%s\n' "$head" | awk 'NR == 1 { print $2 }')"
   echo "GET $1 -> $code"
   [ "$code" = "$2" ] || bad "$1: expected $2"
-  for h in "content-security-policy: default-src 'self'" 'x-content-type-options: nosniff' \
-           'x-frame-options: DENY' 'referrer-policy: no-referrer'; do
+  for h in 'x-content-type-options: nosniff' 'x-frame-options: DENY' 'referrer-policy: no-referrer'; do
     printf '%s\n' "$head" | grep -iF "$h" >/dev/null || bad "$1: header missing: $h"
   done
+  if [ "$3" = csp ]; then
+    printf '%s\n' "$head" | grep -iF "content-security-policy: default-src 'self'" >/dev/null \
+      || bad "$1: header missing: content-security-policy"
+  elif printf '%s\n' "$head" | grep -i '^content-security-policy:' >/dev/null; then
+    bad "$1: API response carries the console CSP"
+  fi
   if printf '%s\n' "$head" | grep -iE '^access-control-allow-origin: *\*' >/dev/null; then
     bad "$1: sends Access-Control-Allow-Origin: *"
   fi
 }
-check_headers / 200
-[ -z "$asset" ] || check_headers "$asset" 200
-check_headers /civic 200                      # deep link -> SPA fallback
-check_headers /api/nope 404                   # nginx's own problem+json
-check_headers /api/emergency/nope 404         # proxied
+check_headers / 200 csp
+[ -z "$asset" ] || check_headers "$asset" 200 csp
+check_headers /civic 200 csp                  # deep link -> SPA fallback
+check_headers /api/nope 404 nocsp             # nginx's own problem+json
+check_headers /api/emergency/nope 404 nocsp   # proxied
 
 echo
 echo "== worker"
