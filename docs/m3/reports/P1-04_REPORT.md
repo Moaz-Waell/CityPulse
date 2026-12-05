@@ -6,9 +6,9 @@
 | Member | Moaz Wael |
 | Agent / model | Claude Code — Opus 5.5 |
 | Branch | `feat/P1-04-gateway-worker-runtime` @ `de22d9f` (last code commit; report commit follows) |
-| PR | [#16](https://github.com/Moaz-Waell/CityPulse/pull/16) |
+| PR | [#16](https://github.com/Moaz-Waell/CityPulse/pull/16), squash-merged into `dev` as `8ab6c8e` |
 | Merged with `origin/dev` at | `6cf9f59` (P1-02), via merge commit `9ae099d` with `origin/dev` = `5406da5`. Merged, not rebased: the branch was already pushed |
-| Overall status | ✅ Complete (PR CI to be added after the push) |
+| Overall status | ✅ Complete |
 
 ## 1. Summary
 - `citypulse_common.streams`: `Envelope`, `publish`, stream/group names. No `redis` import, so `common` got no new dependency.
@@ -57,11 +57,11 @@
 | AC | Status | Evidence |
 |---|---|---|
 | AC1 worker healthy, after the migrate jobs | ✅ | Default profile, clean volumes: `migrate-identity`, `migrate-civic`, `migrate-emergency` and `seed` exit 0, last at 14:37:15.98 (`seed`); worker started 14:37:16.67, healthy; logs `worker started` with `modules [civic, identity, emergency]`, `consumers: 0` |
-| AC2 `make test-integration` | ✅ locally | `19 passed in 20.43s`: (a) identity, civic and emergency reach head and their logins find their tables; (b)–(e) and the extra runtime cases. CI: after the push |
+| AC2 `make test-integration` | ✅ locally | `19 passed in 20.43s`: (a) identity, civic and emergency reach head and their logins find their tables; (b)–(e) and the extra runtime cases. CI (PR #16, `backend` → step `Integration tests`): `19 passed in 15.56s` |
 | AC3 `stop worker` | ✅ | `worker stopped`, `ExitCode=0` |
 | AC4 console, deep link, 404s | ✅ | `/` and `/civic` 200; `/api/nope`, `/ws/nope`, `/api/emergency/twilio/call-status` 404 `application/problem+json`. Checked in a browser: map renders, no CSP errors |
 | AC5 security headers, no CORS `*` | ✅ | §4; asserted by smoke on `/`, a hashed asset, `/civic`, `/api/nope`, `/api/emergency/nope` |
-| AC6 lint-imports, strict mypy, PR CI | ⚠️ | 9 kept; strict mypy passes; PR CI not run yet |
+| AC6 lint-imports, strict mypy, PR CI | ✅ | 9 kept; strict mypy passes; PR #16 checks all green (§4) |
 | AC7 all commands pass, report written | ✅ | §4 |
 
 ## 4. Verification commands — real results
@@ -123,7 +123,20 @@ Extra checks:
 - **`X-Request-ID`:** a valid id is kept and reaches the service (`X-Trace-ID` is equal); an id with a space or 65 characters is replaced.
 - **Pools:** inside the worker container each module logs in as `identity_svc`, `civic_svc`, `emergency_archive`. **Health check:** exits 1 with Redis stopped.
 
-**PR CI (mandatory, D-M3-17):** not run; no PR exists. To be added after the PR is open.
+**PR CI (mandatory, D-M3-17):** PR #16, last head `0e00ad7` (`gh pr view 16 --json statusCheckRollup`; `gh pr checks 16`
+did not return on this laptop):
+
+```text
+backend            SUCCESS  2026-12-05T14:41:33Z  actions/runs/47531737545
+agent-docs         SUCCESS  2026-12-05T14:39:22Z  actions/runs/47531737518
+protected-docs     SUCCESS  2026-12-05T14:39:22Z  actions/runs/47531737518
+no-ai-attribution  SUCCESS  2026-12-05T14:39:24Z  actions/runs/47531737518
+
+backend steps: Alembic single head ✅ · Tests (unit + api) ✅ 212 passed, 19 deselected · Integration tests ✅ 19 passed
+               · OpenAPI files are up to date ✅ · Build service images ✅
+```
+
+`backend ✅ · agent-docs ✅ · protected-docs ✅ · no-ai-attribution ✅`
 
 ## 5. Problems faced & how they were fixed
 | # | Problem | Root cause | Fix |
@@ -146,6 +159,7 @@ Extra checks:
 | 5 | CSP has no MinIO origin (R6 does not list it) | Presigned photos/audio and uploads will be blocked in the console | See §9, before the first console photo |
 | 6 | Swagger UI at `/api/<service>/docs` loads scripts from a CDN, which the CSP on `/api/*` should block (not tested) | Docs page blank through the gateway | Use the dev ports 8001–8003 |
 | 7 | A stopped service answered 504 here, not 503 | Still problem+json and `retryable: true` | P0-01 behaviour, unchanged |
+| 8 | Redis restart (row 1) | Must not reach the gate demo | **Hotfix before Gate G2** |
 
 ## 7. Manual human steps needed
 - [x] Merge P1-02, then update this branch and rerun the verification (merged, not rebased; see the header).
