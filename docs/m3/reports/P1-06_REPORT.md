@@ -8,7 +8,7 @@
 | Branch | `chore/P1-06-phase1-wrapup` (R1–R7, report) · `docs/P1-06-notes` (R8, R9, task file) — split as decided by the member (protected-docs is a required check) |
 | PR | not opened yet (member pushes both branches and opens the PRs) |
 | Rebased on `origin/dev` at | `8c42d70` (see §4, "rebase") |
-| Overall status | ⚠️ Complete with open issues: one AC6 check (redis password not in `docker inspect`/logs) has to be run by the member, see §7 |
+| Overall status | ✅ Complete: all ACs met (AC6 password check run by Moaz). PR CI results follow after the member pushes (§4); §6 lists minor known limitations, none blocking |
 
 ## 1. Summary
 - **R1/R2:** `.gitattributes` now forces LF for every listed text type, CRLF for `*.ps1`, `binary` for images, fonts and keystores. `git add --renormalize .` changed **no file** (the index already had 0 CRLF files), so the R1 commit contains only `.gitattributes`. `.playwright-mcp/` is gitignored.
@@ -62,10 +62,10 @@ Branch `docs/P1-06-notes` (one commit `c33ac45`, `docs(docs): Phase 1 notes and 
 | AC3 | ✅ | Existing lines unchanged (below). A valid login gave `200`; then 20 wrong-password logins gave `401 ×5` and `429 ×15`, with the standard `RATE_LIMITED` problem+json body. Browser logins a minute later were `200` again |
 | AC4 | ✅ | `curl -sI /` shows CSP + `nosniff` + `Referrer-Policy` + `X-Frame-Options`; jwks, `/api/nope`, `/ws/nope` have 0 CSP lines and keep the other headers. Playwright on the built gateway: `/login` 0 messages, `/civic` 0 errors (3 MapLibre style warnings, not CSP), `/triage` 0 messages, `/dispatcher` 0 errors (same 3 style warnings). Map screenshot: `docs/m3/reports/assets/P1-06_civic_map_csp.png` (tiles, Arabic/Latin labels and attribution visible) |
 | AC5 | ✅ | bash and pwsh: an empty planted dir is removed and a real file written; a non-empty dir exits `1` before any secret is written; no value printed. `make up` with a missing / empty / directory secret fails in `preflight` and `up.sh` does not run (GNU make in an `alpine:3.22` container; no `make` on this Windows machine) |
-| AC6 | ⚠️ | Restart ×2 → `healthy` both times, 0 "Permission denied" / "cannot create" lines; `down` + `up -d --build` → every service healthy, jobs `Exited (0)`; `SMOKE_STRICT=1` smoke exit 0. Redis command line holds only `$(tr … < /run/secrets/redis_password)`. **Not run by the agent:** grep of the password value in `docker inspect` / logs. The command reads the secret file and was blocked by the agent's permission guard, so the member runs it (§7) |
+| AC6 | ✅ | Restart ×2 → `healthy` both times, 0 "Permission denied" / "cannot create" lines; `down` + `up -d --build` → every service healthy, jobs `Exited (0)`; `SMOKE_STRICT=1` smoke exit 0. Redis command line holds only `$(tr … < /run/secrets/redis_password)`. Password check run by Moaz: 0 / 0 (`docker inspect` / `docker compose logs redis`, §4) |
 | AC7 | ✅ | `uv run pytest -q packages/identity` → `118 passed`. With the old regex, `test_non_ascii_digits_are_invalid` fails on the `010…` Arabic-Indic and Persian cases (2 failed), so the test catches the bug |
 | AC8 | ✅ (on `docs/P1-06-notes`) | `diff CLAUDE.md AGENTS.md` empty → `IDENTICAL`; CLAUDE.md §11 holds the R8 notes; architecture.md §13 holds R9 verbatim |
-| AC9 | ⚠️ | All commands below pass except the one in AC6 that the member must run. 0 AI-attribution matches in the commit messages; author `Moaz Wael` on every commit |
+| AC9 | ✅ | All commands below pass (the AC6 password check was run by Moaz). 0 AI-attribution matches in the commit messages; author `Moaz Wael` on every commit |
 
 **R3, existing lines (unchanged):**
 ```nginx
@@ -152,8 +152,11 @@ $ docker inspect -f '{{json .HostConfig.Tmpfs}}' citypulse-redis-1   {"/tmp":""}
 $ SMOKE_STRICT=1 bash infra/scripts/smoke.sh     (= make smoke; no make on this machine)
   GET / 200, asset 200, /civic 200 (CSP present); /api/nope 404, /api/emergency/nope 404 (no CSP)
   smoke: done   exit=0
-$ docker inspect citypulse-redis-1 | grep -ci "$(cat infra/secrets/redis_password)"
-  NOT RUN by the agent (blocked: reads the secret) -> member, §7
+# run by Moaz (the agent's permission guard blocks reading the secret); counts only
+$ docker inspect citypulse-redis-1 | grep -Fci -- "$(cat infra/secrets/redis_password)"
+  0
+$ docker compose logs redis | grep -Fci -- "$(cat infra/secrets/redis_password)"
+  0
 
 # gateway
 $ curl -sI localhost:8080/ | grep -iE "content-security-policy|x-content-type-options|referrer-policy"
@@ -209,9 +212,7 @@ extra greps:  no other file (incl. .github/, tests/) expects the CSP on /api/*; 
 | 4 | `make` is not installed on this Windows machine | `make` targets were run as their scripts, or with GNU make in a container | None |
 
 ## 7. Manual human steps needed
-- [ ] Run the redis password check from AC6 yourself (the agent was not allowed to read the secret). Each must print `0`:
-  `docker inspect citypulse-redis-1 | grep -ci "$(cat infra/secrets/redis_password)"` and
-  `docker compose logs redis | grep -ci "$(cat infra/secrets/redis_password)"`. Paste the two numbers into AC6 and §4.
+- [x] Redis password check from AC6, run by Moaz: `docker inspect` → 0, `docker compose logs redis` → 0 (§4).
 - [ ] Push both branches and open two PRs into `dev`: `chore/P1-06-phase1-wrapup` (code + report) and `docs/P1-06-notes` (CLAUDE.md, AGENTS.md, architecture.md, task file). Paste the CI checks into §4.
 - [ ] `docs/P1-06-notes` is checked out in a second worktree at `C:\Users\moazw\CityPulse-docs`. `git push origin docs/P1-06-notes` works from either folder. To switch to that branch in the main folder, first run `git worktree remove ../CityPulse-docs`.
 - [ ] The untracked `docs/m3/tasks/P1-06.md` in the main folder was removed after checking that it is byte-identical to the copy committed on `docs/P1-06-notes`, so pulling `dev` after that merge will not complain.
