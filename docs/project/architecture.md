@@ -406,3 +406,13 @@ Phase 0 merged to `dev` in order P0-02 (#5) → P0-01 (#6) → P0-03 (#7) → P0
 | Design tokens | v1.1 (4 Dec): receipt dark pairs + icons; light values also on `[data-theme="light"]` | architect PR |
 
 **Open follow-ups carried into later phases (not blockers for G1):** per-service MinIO users with prefix-scoped policies (P0-01 §9, proposed for P6-04 hardening); MinIO SSE/KMS for `kyc-private` (SAD Table 3.19 says SSE — not yet on, P6-04); `X-Forwarded-Proto` trust (P1-04); SPA fallback in the gateway (P1-04/P7); path-filtered required checks (`backend`, `web`, `mobile`, `tokens` never report on PRs that don't touch their paths — keep only `agent-docs` + `protected-docs` as required, or add an always-run summary job); dark basemap style; web bundle code-splitting for MapLibre (P3-04).
+
+---
+
+## 13. Phase 1 session and login rules (P1-03, P1-05; recorded by P1-06)
+
+**Web console tokens (P1-03).** The access token lives only in memory. The refresh token is kept in `sessionStorage` (one session per browser tab; a reload keeps it, a closed tab needs a new sign-in). An httpOnly cookie was not used because SAD Table 4.3 returns the refresh token in the JSON body for both clients; a cookie would change the contract and need CSRF protection. Risk: a script running in the console's origin could read the token. Mitigations: rotation with reuse detection (D6-2), no third-party scripts, React escaping, and the gateway CSP. Clients must make refresh single-flight, because two parallel refreshes with the same token count as reuse and end every session.
+
+**Login order (P1-03).** The password is checked before the account state, so a disabled account with a wrong password returns `401 INVALID_CREDENTIALS`, and `403 ACCOUNT_DISABLED` is returned only after a correct password. Unknown phone numbers run a dummy Argon2 verify so response time does not reveal which numbers are registered.
+
+**Mobile offline rule (P1-05).** Network errors, timeouts and 5xx during refresh or start-up restore never sign the user out; only `401 TOKEN_*` and `403 ACCOUNT_DISABLED` do. An offline start opens the role home from the cached user, so a citizen can always reach SOS.
