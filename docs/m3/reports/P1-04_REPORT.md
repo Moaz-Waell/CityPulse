@@ -5,15 +5,15 @@
 | Task | P1-04 — Worker runtime, stream envelope, integration harness, gateway finish + console build |
 | Member | Moaz Wael |
 | Agent / model | Claude Code — Opus 5.5 |
-| Branch | `feat/P1-04-gateway-worker-runtime` @ `06ea8d3` (last code commit; report commits follow) |
+| Branch | `feat/P1-04-gateway-worker-runtime` @ `cdd195d` (last code commit; report commits follow) |
 | PR | not opened yet |
-| Rebased on `origin/dev` at | `8faf759` (P1-01 and P1-02 are **not** merged there yet) |
-| Overall status | ❌ **Blocked on P1-01 + P1-02.** All code is written; 7 migration tests and the default-profile `docker compose up` cannot pass until both are merged. **Do not merge this branch before them.** |
+| Rebased on `origin/dev` at | `e657bf9` (P1-01 merged; **P1-02 is not**) |
+| Overall status | ❌ **Blocked on P1-02.** All code is written; the 2 civic migration tests and the default-profile `docker compose up` cannot pass until it is merged. **Do not merge this branch before it.** |
 
 ## 1. Summary
 - `citypulse_common.streams`: `Envelope`, `publish`, stream/group names. No `redis` import, so `common` got no new dependency.
 - `worker.runtime`: consumer groups, ACK after the handler, retries through `XAUTOCLAIM`, dead letters after 5 deliveries, heartbeat for slow handlers, timers, one pool per module, bounded shutdown. `worker.dlq_cli` lists and replays dead letters.
-- Integration harness on real PostgreSQL (real init scripts, real logins) and Redis; 9 runtime tests.
+- Shared PostgreSQL harness (`pg_harness`: real init scripts, real logins, Alembic) for the whole workspace, plus Redis for `tests/integration`; 9 runtime tests.
 - Gateway image builds and serves the React console: SPA fallback, caching, CSP and other security headers, safe `X-Request-ID`.
 - Smoke, Makefile and CI extended. Modules register **no** consumers or business timers yet.
 
@@ -28,7 +28,7 @@
 | `backend/packages/worker/src/worker/{main,healthcheck}.py`, `{runtime,civic,identity,emergency}/__init__.py` | edited | Wiring; Redis `PING`; empty `register()` per module |
 | `backend/packages/worker/tests/{test_consumer,test_registry,test_timers,test_pools,test_dlq_cli,test_shutdown,test_healthcheck}.py` | created | Unit tests |
 | `backend/packages/worker/tests/test_worker_lifecycle.py` | edited | Supplies secret files and an unreachable Redis; its always-healthy check moved to `test_healthcheck.py` and now expects exit 1 without Redis |
-| `backend/tests/integration/conftest.py` | edited | Harness |
+| `backend/tests/integration/conftest.py` | edited | Redis, worker settings, `migrations`, `engines` on top of `pg_harness` |
 | `backend/tests/integration/{test_worker_runtime,test_migrations_all}.py` | created | R5 |
 | `infra/nginx/{Dockerfile,render-csp.mjs}`, `infra/nginx/snippets/security-headers.conf`, `.dockerignore` | created | R6, R7 |
 | `infra/nginx/nginx.conf`, `conf.d/citypulse.conf`, `snippets/proxy-headers.conf` | edited | R6 |
@@ -40,7 +40,9 @@
 ### Out-of-scope edits (files not listed in the Task Prompt)
 | Path | Why it was necessary |
 |---|---|
-| none | — |
+| `backend/tests/support/pg_harness.py` | The shared harness. Package tests cannot import from `tests/integration` (pytest runs with `--import-mode=importlib`) |
+| `backend/conftest.py` | Loads the harness fixtures for `packages/` and `tests/` |
+| `backend/pyproject.toml` | `tests/support` added to pytest `pythonpath`, `mypy_path` and ruff `src`, so `import pg_harness` works. No dependency change |
 
 ### Scope deviations approved by Moaz before coding
 | Deviation | Reason |
@@ -51,8 +53,8 @@
 ## 3. Acceptance Criteria check
 | AC | Status | Evidence |
 |---|---|---|
-| AC1 worker healthy, after the migrate jobs | ❌ blocked | Works with `COMPOSE_PROFILES=migrations` (placeholder jobs): healthy, `modules [civic, identity, emergency]`, `consumers: 0`. With the default profile compose refuses the file: `service "worker" depends on undefined service "migrate-identity"` |
-| AC2 `make test-integration` | ❌ blocked | (b)–(e) and extra cases pass: 9 runtime tests + 1 marker test. (a): 7 errors, no Alembic config exists yet. CI not run (no PR) |
+| AC1 worker healthy, after the migrate jobs | ❌ blocked on P1-02 | With `COMPOSE_PROFILES=migrations` (real identity + emergency jobs, placeholder civic): jobs finished 01:40:09–01:40:10, worker started 01:40:11, healthy, `consumers: 0`. With the default profile: `service "worker" depends on undefined service "migrate-civic"` |
+| AC2 `make test-integration` | ❌ blocked on P1-02 | 17 pass, 2 fail: (a) identity and emergency reach head, civic has no migrations yet; (b)–(e) and extra cases pass. CI not run (no PR) |
 | AC3 `stop worker` | ✅ | `worker stopped`, `ExitCode=0` |
 | AC4 console, deep link, 404s | ✅ | `/` and `/civic` 200; `/api/nope`, `/ws/nope`, `/api/emergency/twilio/call-status` 404 `application/problem+json`. Checked in a browser: map renders, no CSP errors |
 | AC5 security headers, no CORS `*` | ✅ | §4; asserted by smoke on `/`, a hashed asset, `/civic`, `/api/nope`, `/api/emergency/nope` |
@@ -60,27 +62,26 @@
 | AC7 all commands pass, report written | ❌ blocked | See AC1, AC2 |
 
 ## 4. Verification commands — real results
-Run on Windows 11 / Git Bash, Docker 29.10.1. `make` is not installed on this laptop, so the commands behind the targets were run directly. The stack ran with `COMPOSE_PROFILES=migrations COMPOSE_PROJECT_NAME=citypulse-p104` on new volumes (see §5 rows 1–2).
+Run on Windows 11 / Git Bash, Docker 29.10.1. `make` is not installed on this laptop, so the commands behind the targets were run directly. The stack ran with `COMPOSE_PROFILES=migrations COMPOSE_PROJECT_NAME=citypulse-p104` on new volumes (see §5 rows 1–2). The first block was rerun after the rebase on P1-01; the `curl` outputs are from before it, and strict smoke covers the same checks after it.
 
 ```text
 $ uv sync --all-packages                         Resolved 127 packages / Checked 116 packages
 $ uv run ruff check .                            All checks passed!
-$ uv run ruff format --check .                   76 files already formatted
-$ uv run mypy packages scripts                   Success: no issues found in 67 source files
+$ uv run ruff format --check .                   86 files already formatted
+$ uv run mypy packages scripts                   Success: no issues found in 75 source files
 $ uv run mypy --strict -p citypulse_common       Success: no issues found in 12 source files
 $ uv run lint-imports                            Contracts: 9 kept, 0 broken.
-$ uv run pytest -q packages/common packages/worker          134 passed in 8.65s
-$ uv run pytest -q packages                                 152 passed in 10.24s
-$ uv run python scripts/export_openapi.py --check           OpenAPI files up to date
+$ uv run pytest -q packages/common packages/worker          134 passed in 8.65s (before the rebase)
+$ uv run pytest -q                               (everything) 196 passed, 2 failed in 39.64s
 $ uv run pytest -q -m integration tests/integration
-ERROR test_migrations_all.py::test_migrations_reach_head[identity|civic|emergency]
-ERROR test_migrations_all.py::test_tables_are_in_the_owner_schema[... 3 cases]
-ERROR test_migrations_all.py::test_runtime_logins_can_use_their_tables
-10 passed, 7 errors in 22.00s
-      cause: "FAILED: No 'script_location' key found in configuration." (P1-01/P1-02 not merged)
+FAILED test_migrations_all.py::test_migrations_reach_head[civic]
+FAILED test_migrations_all.py::test_runtime_logins_find_their_tables[civic]
+2 failed, 17 passed in 25.18s                    cause: P1-02 not merged, civic has no alembic.ini
+$ uv run alembic -c packages/{emergency,identity}/alembic.ini heads
+0001_emergency_initial (head) / 0001_identity_initial (head)
 
 $ docker compose config --quiet                  (default profile)
-service "worker" depends on undefined service "migrate-identity": invalid compose project
+service "worker" depends on undefined service "migrate-civic": invalid compose project
 
 $ docker compose build                           (migrations profile) exit 0; built: gateway, identity,
                                                  civic, emergency, worker, migrate-identity,
@@ -107,6 +108,7 @@ $ docker compose stop worker                     ExitCode=0
 
 Extra checks:
 - **Heartbeat test catches regressions:** it fails with the heartbeat removed, and fails with `JUSTID` removed (delivery count 2 instead of 1); passes as written. The runtime tests passed 3 times in a row (17–19 s each).
+- **The harness fits P1-01's tests:** temporary copies of both `packages/{identity,emergency}/tests/test_migrations.py` with their container helper replaced by `pg_harness` passed, 27 of 27. The originals are unchanged.
 - **Smoke catches regressions:** with `X-Frame-Options` removed from the running gateway, it reports 5 failures.
 - **`X-Request-ID`:** a valid id is kept and reaches the service (`X-Trace-ID` is equal); an id with a space or 65 characters is replaced.
 - **Pools:** inside the worker container each module logs in as `identity_svc`, `civic_svc`, `emergency_archive`. **Health check:** exits 1 with Redis stopped.
@@ -116,17 +118,18 @@ Extra checks:
 ## 5. Problems faced & how they were fixed
 | # | Problem | Root cause | Fix |
 |---|---|---|---|
-| 1 | Compose rejects `worker` → `migrate-*` | The jobs are behind the `migrations` profile until P1-01/P1-02 | Tested with the profile on; needs their merge |
+| 1 | Compose rejects `worker` → `migrate-civic` | The job is behind the `migrations` profile until P1-02 | Tested with the profile on; needs the merge |
 | 2 | `minio-init`: unknown access key | Existing `citypulse` containers/volumes came from another checkout (`CityPulse-g1`) with other secrets | Tested in a separate compose project; the old volumes were not touched |
 | 3 | Idle reads would time out | redis-py 8 default `socket_timeout` is 5 s, equal to `BLOCK 5000` | Client timeout 15 s |
 | 4 | One entry with invalid UTF-8 would make every later read or reclaim of it fail | Strict decoding in the client | `surrogateescape`; such entries are dead-lettered byte for byte |
 | 5 | CSP blocked the inline theme script and small fonts | `index.html` has an inline script; Vite inlines small fonts as `data:` | Script hash computed from the built `dist/index.html`; `font-src data:` |
 | 6 | `X-Request-ID` from clients was always overwritten | nginx `$request_id` ignores the incoming header | `map` that accepts `^[A-Za-z0-9._-]{1,64}$` |
+| 7 | Alembic fails inside a running event loop | `migrations/env.py` calls `asyncio.run` | The harness runs it in a worker thread; tested from an async test |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
 |---|---|---|---|
-| 1 | P1-01/P1-02 not merged | AC1, AC2, AC7 open; this branch alone breaks `docker compose up`, and a PR opened now would be red in two CI steps (`Tests (unit + api)` and `Integration tests`) | Merge them, rebase this branch, rerun §5 of the task |
+| 1 | P1-02 not merged | AC1, AC2, AC7 open; this branch alone breaks `docker compose up`, and a PR opened now would be red in `Tests (unit + api)` and `Integration tests` | Merge it, rebase this branch, rerun §5 of the task |
 | 2 | **Redis cannot restart (P0-01 bug, not fixed here: outside the fence).** After `docker compose stop/start redis` or any automatic restart: `sh: cannot create /tmp/redis.conf: Permission denied`, crash loop. Likely cause: the first start leaves the file owned by `redis` in sticky `/tmp`, and with `fs.protected_regular=2` (seen in the container) root may not reopen it for writing | After a Redis crash, `restart: unless-stopped` does not recover it; SOS and all queues stay down until `docker compose up -d --force-recreate redis` | See §9 |
 | 3 | A handler that crashes the whole process (e.g. dlib) costs one delivery for every entry read with it | After 5 such crashes, healthy neighbours are dead-lettered unhandled | P2-02: `Consumer(…, batch=1)` |
 | 4 | Dead letters keep the original `data` for 7 days; for `notify.outbound` that can be a phone number and OTP | Personal data at rest in Redis | P2-03 should decide how OTP messages are dead-lettered (D6-8 deletes them after sending) |
@@ -137,7 +140,7 @@ Extra checks:
 | 9 | A stopped service answered 504 here, not 503 | Still problem+json and `retryable: true` | P0-01 behaviour, unchanged |
 
 ## 7. Manual human steps needed
-- [ ] Merge P1-01 and P1-02, then rebase this branch and rerun the verification.
+- [ ] Merge P1-02, then rebase this branch and rerun the verification.
 - [ ] On laptops whose `citypulse` volumes were created with other secrets: use the matching `infra/secrets`, or `make reset` (deletes local data).
 
 ## 8. Contract & architecture checks
@@ -177,5 +180,14 @@ def register(registry: Registry, settings: BaseServiceSettings) -> None:
 ```
 - Raise to retry; return to ACK. CPU-heavy work goes through `asyncio.to_thread` or a process pool: a blocked event loop also blocks the heartbeat, and the entry may then run twice.
 - `test_registry.py::test_modules_register_nothing_yet`, `consumers == 0` in `test_worker_lifecycle.py` change with the first real consumer.
-- Tests that need the real tables use the `migrations` fixture; `engines["civic_svc"]` etc. give one engine per login.
+- Tests in `tests/integration` that need the real tables use the `migrations` fixture; `engines["civic_svc"]` etc. give one engine per login.
+- **Reusing the harness in `packages/*/tests/test_migrations.py`** (P1-01 §6 row 1): delete everything from `REPO = …` down to the `db` fixture and add
+  ```python
+  from pg_harness import ADMIN, PackageDb, Postgres, Statement, no_docker as _no_docker
+
+  @pytest.fixture(scope="module")
+  def server(fresh_postgres: Postgres) -> PackageDb:
+      return fresh_postgres.package("identity")   # or "emergency", "civic"
+  ```
+  Use `fresh_postgres`, not `postgres`: those tests downgrade to base and expect no other package in the database.
 - After editing `infra/nginx/**`, rebuild: `docker compose up -d --build gateway` (the config is no longer bind-mounted).
