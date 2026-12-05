@@ -5,7 +5,7 @@
 | Task | P1-04 — Worker runtime, stream envelope, integration harness, gateway finish + console build |
 | Member | Moaz Wael |
 | Agent / model | Claude Code — Opus 5.5 |
-| Branch | `feat/P1-04-gateway-worker-runtime` (the commit that adds this report is the tip) |
+| Branch | `feat/P1-04-gateway-worker-runtime` @ `06ea8d3` (last code commit; report commits follow) |
 | PR | not opened yet |
 | Rebased on `origin/dev` at | `8faf759` (P1-01 and P1-02 are **not** merged there yet) |
 | Overall status | ❌ **Blocked on P1-01 + P1-02.** All code is written; 7 migration tests and the default-profile `docker compose up` cannot pass until both are merged. **Do not merge this branch before them.** |
@@ -126,8 +126,8 @@ Extra checks:
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
 |---|---|---|---|
-| 1 | P1-01/P1-02 not merged | AC1, AC2, AC7 open; this branch alone breaks `docker compose up` | Merge them, rebase this branch, rerun §5 of the task |
-| 2 | **Redis cannot restart (P0-01 bug, not fixed here: outside the fence).** After `docker compose stop/start redis` or any automatic restart: `sh: cannot create /tmp/redis.conf: Permission denied`, crash loop | After a Redis crash, `restart: unless-stopped` does not recover it; SOS and all queues stay down until `docker compose up -d --force-recreate redis` | See §9 |
+| 1 | P1-01/P1-02 not merged | AC1, AC2, AC7 open; this branch alone breaks `docker compose up`, and a PR opened now would be red in two CI steps (`Tests (unit + api)` and `Integration tests`) | Merge them, rebase this branch, rerun §5 of the task |
+| 2 | **Redis cannot restart (P0-01 bug, not fixed here: outside the fence).** After `docker compose stop/start redis` or any automatic restart: `sh: cannot create /tmp/redis.conf: Permission denied`, crash loop. Likely cause: the first start leaves the file owned by `redis` in sticky `/tmp`, and with `fs.protected_regular=2` (seen in the container) root may not reopen it for writing | After a Redis crash, `restart: unless-stopped` does not recover it; SOS and all queues stay down until `docker compose up -d --force-recreate redis` | See §9 |
 | 3 | A handler that crashes the whole process (e.g. dlib) costs one delivery for every entry read with it | After 5 such crashes, healthy neighbours are dead-lettered unhandled | P2-02: `Consumer(…, batch=1)` |
 | 4 | Dead letters keep the original `data` for 7 days; for `notify.outbound` that can be a phone number and OTP | Personal data at rest in Redis | P2-03 should decide how OTP messages are dead-lettered (D6-8 deletes them after sending) |
 | 5 | If the worker dies between dead-lettering and `on_dead`, the hook does not run | A receipt could stay QUEUED | Entry is in the DLQ; replay it |
@@ -144,6 +144,7 @@ Extra checks:
 - [x] Stream fields and names match SAD §4.6 / Table 3.18. Differences from the task text: group start id `0` and `stop_grace_period` (both approved, §2)
 - [x] `VITE_API_BASE_URL` in R7 does not exist; the code reads `VITE_API_BASE` with default `/api`. It stays unset, because an empty value would break every API call
 - [x] `style-src 'unsafe-inline'` and `font-src data:` were added to the CSP of R6 (Radix scroll lock injects a `<style>`; Vite inlines fonts). Scripts stay `'self'` + hash
+- [x] The harness skips without Docker, as R5 asks, except when `CI` is set: there it fails, so CI cannot go green by skipping
 - [x] `X-Forwarded-Proto` accepts only `http`/`https` (follow-up from P0-01 §6)
 - [x] `uv run lint-imports` passes (9 kept)
 - [x] No secrets or PII in code, logs, fixtures, or commits (phone-like strings in tests are invented and check redaction)
