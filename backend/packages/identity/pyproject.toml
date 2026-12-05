@@ -15,6 +15,7 @@ dependencies = [
     "boto3",
     "pyjwt[crypto]",
     "cryptography",
+    "argon2-cffi",
 ]
 
 [tool.uv.sources]

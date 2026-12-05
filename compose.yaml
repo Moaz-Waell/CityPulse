@@ -93,6 +93,7 @@ services:
       DB_NAME: citypulse_db
       DB_USER: civic_svc
       DB_PASSWORD_SECRET: civic_svc_password
+      JWKS_URL: http://identity:8000/api/identity/.well-known/jwks.json   # ADR-008, cached at startup
     secrets: [civic_svc_password, redis_password, jwt_public, minio_root_user, minio_root_password]
     depends_on:
       <<: *depends-infra
@@ -114,6 +115,7 @@ services:
       DB_NAME: citypulse_db
       DB_USER: emergency_svc            # SELECT only (D4-6): the service never writes PostgreSQL
       DB_PASSWORD_SECRET: emergency_svc_password
+      JWKS_URL: http://identity:8000/api/identity/.well-known/jwks.json   # ADR-008, cached at startup
     secrets: [emergency_svc_password, redis_password, jwt_public, minio_root_user, minio_root_password]
     depends_on:
       <<: *depends-infra
@@ -329,6 +331,28 @@ services:
       - ./infra/seed:/seed:ro
     depends_on:
       migrate-civic:
+        condition: service_completed_successfully
+    networks: [backend]
+
+  seed-identity:                        # staff + demo users from infra/seed (upsert by fixed id, every `up`)
+    build:
+      context: ./backend
+      dockerfile: packages/identity/Dockerfile
+    restart: "no"
+    command: ["python", "-m", "identity.cli", "seed-users", "--manifest", "/seed/seed_manifest.json"]
+    environment:
+      <<: *service-env
+      SERVICE_NAME: seed-identity
+      DB_NAME: identity_db
+      DB_USER: identity_svc             # runtime login: DML only, no DDL
+      DB_PASSWORD_SECRET: identity_svc_password
+      # Refused (exit 1) when APP_ENV != local and this is still the default (P1-03 R4).
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-CityPulse-dev-2026}
+    secrets: [identity_svc_password]
+    volumes:
+      - ./infra/seed:/seed:ro
+    depends_on:
+      migrate-identity:
         condition: service_completed_successfully
     networks: [backend]
 
