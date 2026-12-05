@@ -40,6 +40,45 @@ def test_invalid_phone(raw: str) -> None:
         assert raw not in str(info.value)
 
 
+# Arabic-Indic (U+0660..U+0669) and Extended Arabic-Indic / Persian (U+06F0..U+06F9) digits, built
+# with chr() so the source stays ASCII (ruff RUF001).
+_ARABIC_INDIC = str.maketrans("0123456789", "".join(chr(0x0660 + i) for i in range(10)))
+_PERSIAN = str.maketrans("0123456789", "".join(chr(0x06F0 + i) for i in range(10)))
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "010" + "12345678".translate(_ARABIC_INDIC),  # the task example (P1-06 R7)
+        "01000000001".translate(_ARABIC_INDIC),  # all Arabic-Indic
+        "+20" + "1000000001".translate(_ARABIC_INDIC),
+        "010" + "12345678".translate(_PERSIAN),
+    ],
+)
+def test_non_ascii_digits_are_invalid(raw: str) -> None:
+    with pytest.raises(InvalidPhoneNumberError):
+        normalize_phone(raw)
+
+
+@pytest.mark.parametrize("raw", ["01000000001", "+201000000001"])
+def test_ascii_forms_still_valid(raw: str) -> None:
+    assert normalize_phone(raw) == "+201000000001"
+
+
+def test_ascii_only_change_keeps_the_accepted_prefixes() -> None:
+    # The old pattern restricted to ASCII must accept exactly the same national numbers.
+    import re
+
+    from identity.domain.users import _NATIONAL
+
+    old = re.compile(r"1[0125]\d{8}", re.ASCII)
+    for first in "0123456789":
+        for second in "0123456789":
+            for tail in ("00000000", "12345678", "99999999"):
+                national = first + second + tail
+                assert bool(old.fullmatch(national)) == bool(_NATIONAL.fullmatch(national))
+
+
 def test_mask_phone_keeps_country_code_and_last_two_digits() -> None:
     assert mask_phone("+201000000001") == "+20********01"
     assert mask_phone("+20") == "***"
