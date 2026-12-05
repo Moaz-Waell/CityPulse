@@ -14,8 +14,8 @@ ARG VITE_MAP_STYLE_URL=https://tiles.openfreemap.org/styles/liberty
 ENV VITE_MAP_STYLE_URL=${VITE_MAP_STYLE_URL}
 RUN npm run build
 # The CSP must allow the inline theme script by hash, taken from the file that is really served.
-COPY infra/nginx/render-csp.mjs infra/nginx/snippets/security-headers.conf /csp/
-RUN node /csp/render-csp.mjs dist/index.html /csp/security-headers.conf
+COPY infra/nginx/render-csp.mjs infra/nginx/snippets/csp.conf /csp/
+RUN node /csp/render-csp.mjs dist/index.html /csp/csp.conf
 
 # ---------------------------------------------------------------- gateway
 FROM nginx:1.30
@@ -24,6 +24,6 @@ COPY infra/nginx/nginx.conf /etc/nginx/nginx.conf
 COPY infra/nginx/conf.d/ /etc/nginx/conf.d/
 COPY infra/nginx/snippets/ /etc/nginx/snippets/
 COPY infra/nginx/errors/ /etc/nginx/errors/
-COPY --from=console /csp/security-headers.conf /etc/nginx/snippets/security-headers.conf
+COPY --from=console /csp/csp.conf /etc/nginx/snippets/csp.conf
 COPY --from=console /web/dist/ /usr/share/nginx/html/
 RUN nginx -t
