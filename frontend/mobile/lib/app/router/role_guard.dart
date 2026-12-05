@@ -7,14 +7,18 @@ import 'package:citypulse_mobile/core/auth/session_state.dart';
 ///
 /// 1. `/dev/kit` is open in debug builds ([devKitEnabled]); otherwise it is
 ///    treated like any unknown path.
-/// 2. No session → `/login`.
-/// 3. `WORKER` → `/crew`.
-/// 4. `DISPATCHER` / `MANAGER` → `/staff-use-web`.
-/// 5. `CITIZEN`: `/sos` is **always** allowed (D6-3, SAD: "SOS works for any
+/// 2. Session being restored at start-up → `/splash` (and `/splash` is left
+///    as soon as the session is known).
+/// 3. No session → `/login`.
+/// 4. `WORKER` → `/crew`.
+/// 5. `DISPATCHER` / `MANAGER` → `/staff-use-web`.
+/// 6. `CITIZEN`: `/sos` is **always** allowed (D6-3, SAD: "SOS works for any
 ///    signed-in citizen"). Not `VERIFIED` → `/onboarding`. `VERIFIED` →
 ///    `/home` (and `/onboarding` is no longer reachable).
 String? roleRedirect(SessionState session, String location, {required bool devKitEnabled}) {
   if (devKitEnabled && _isUnder(location, Routes.devKit)) return null;
+
+  if (session.restoring) return location == Routes.splash ? null : Routes.splash;
 
   if (!session.loggedIn || session.role == null) {
     return location == Routes.login ? null : Routes.login;

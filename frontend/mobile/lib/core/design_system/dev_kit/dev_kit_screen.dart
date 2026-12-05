@@ -2,12 +2,14 @@ import 'package:citypulse_mobile/app/app_settings.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_branch_tag.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_button.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_empty_state.dart';
+import 'package:citypulse_mobile/core/design_system/components/cp_error_state.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_map.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_map_pin.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_panic_button.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_priority_chip.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_sos_bar.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_status_badge.dart';
+import 'package:citypulse_mobile/core/design_system/components/cp_toast.dart';
 import 'package:citypulse_mobile/core/design_system/cp_status_colors.dart';
 import 'package:citypulse_mobile/core/design_system/cp_theme.dart';
 import 'package:citypulse_mobile/core/design_system/tokens.g.dart';
@@ -103,6 +105,21 @@ class DevKitScreen extends ConsumerWidget {
                   help: l10n.emptyTicketsHelp,
                   actionLabel: l10n.emptyTicketsAction,
                   onAction: () {},
+                ),
+                _Section(l10n.devKitError),
+                CpErrorState(title: l10n.errorOffline, help: l10n.errorServiceUnavailable, retryable: true, onRetry: () {}),
+                _Section(l10n.devKitToast),
+                Wrap(
+                  spacing: CpSpace.s2,
+                  runSpacing: CpSpace.s2,
+                  children: [
+                    for (final tone in CpToastTone.values)
+                      CpButton(
+                        label: tone.name,
+                        variant: CpButtonVariant.secondary,
+                        onPressed: () => CpToast.show(context, l10n.errorInvalidCredentials, tone: tone),
+                      ),
+                  ],
                 ),
               ],
             ),

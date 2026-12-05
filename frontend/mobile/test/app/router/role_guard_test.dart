@@ -5,7 +5,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 String? guard(SessionState s, String location, {bool devKit = false}) => roleRedirect(s, location, devKitEnabled: devKit);
 
-const List<String> _allRoutes = [Routes.login, Routes.onboarding, Routes.home, Routes.sos, Routes.crew, Routes.staffUseWeb, Routes.devKit];
+const List<String> _allRoutes = [
+  Routes.splash,
+  Routes.login,
+  Routes.onboarding,
+  Routes.home,
+  Routes.sos,
+  Routes.crew,
+  Routes.staffUseWeb,
+  Routes.devKit,
+];
 
 void main() {
   const signedOut = SessionState.signedOut();
@@ -73,6 +82,27 @@ void main() {
     }
     test('closed in release: signed out → /login', () => expect(guard(signedOut, Routes.devKit), Routes.login));
     test('closed in release: worker → /crew', () => expect(guard(worker, Routes.devKit), Routes.crew));
+  });
+
+  group('restoring (start-up) → /splash, then the normal rules', () {
+    const restoring = SessionState.restoring();
+    for (final route in _allRoutes.where((r) => r != Routes.splash && r != Routes.devKit)) {
+      test('$route waits on /splash', () => expect(guard(restoring, route), Routes.splash));
+    }
+    test('/sos also waits on /splash (role not known yet)', () => expect(guard(restoring, '${Routes.sos}/abc'), Routes.splash));
+    test('/splash stays', () => expect(guard(restoring, Routes.splash), isNull));
+    test('/dev/kit stays open in debug', () => expect(guard(restoring, Routes.devKit, devKit: true), isNull));
+    test('restore done, signed out: /splash → /login', () => expect(guard(signedOut, Routes.splash), Routes.login));
+    test('restore done, worker: /splash → /crew', () => expect(guard(worker, Routes.splash), Routes.crew));
+    test('restore done, unverified citizen: /splash → /onboarding', () {
+      expect(guard(citizenUnverified, Routes.splash), Routes.onboarding);
+    });
+  });
+
+  test('real SessionState fields (userId, fullName) do not change the rules', () {
+    const s = SessionState.signedIn(role: UserRole.citizen, kycStatus: KycStatus.verified, userId: 'u-1', fullName: 'Nour');
+    expect(guard(s, Routes.login), Routes.home);
+    expect(SessionState.fromUser(const SessionUser(id: 'u-1', fullName: 'Nour', role: UserRole.citizen, kycStatus: KycStatus.verified)), s);
   });
 
   test('path prefix match is segment-aware (/homework is not /home)', () {

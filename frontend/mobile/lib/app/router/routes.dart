@@ -1,5 +1,7 @@
 /// Route paths. Keep in sync with `app_router.dart` and `role_guard.dart`.
 abstract final class Routes {
+  /// Start-up while the stored session is checked (no flash of `/login`).
+  static const splash = '/splash';
   static const login = '/login';
   static const onboarding = '/onboarding';
   static const home = '/home';

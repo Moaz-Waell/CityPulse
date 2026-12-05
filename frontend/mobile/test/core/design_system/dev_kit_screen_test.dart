@@ -1,6 +1,7 @@
 import 'package:citypulse_mobile/core/design_system/components/cp_branch_tag.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_button.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_empty_state.dart';
+import 'package:citypulse_mobile/core/design_system/components/cp_error_state.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_map_pin.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_panic_button.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_priority_chip.dart';
@@ -28,6 +29,8 @@ void main() {
       expect(find.byType(CpSosBar), findsOneWidget);
       expect(find.byType(CpPanicButton), findsOneWidget);
       expect(find.byType(CpEmptyState), findsOneWidget);
+      expect(find.byType(CpErrorState), findsOneWidget);
+      expect(find.text('emergency'), findsOneWidget); // one CpToast trigger per tone
     });
   }
 }
