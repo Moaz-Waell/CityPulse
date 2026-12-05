@@ -205,6 +205,11 @@ services:
         chown redis:redis /tmp/redis.conf &&
         exec docker-entrypoint.sh redis-server /tmp/redis.conf
     secrets: [redis_password]
+    # Fresh, empty /tmp on every start: the umask-077 copy of the config from the previous run
+    # can no longer block the next one ("cannot create /tmp/redis.conf", P1-06 R6). RAM only, so
+    # the file holding the password never reaches a disk layer.
+    tmpfs:
+      - /tmp
     volumes:
       - redisdata:/data
       - ./infra/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
