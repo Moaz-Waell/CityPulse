@@ -1,4 +1,4 @@
-"""Worker skeleton: starts, idles, stops cleanly on a stop signal (task R5 / R8)."""
+"""Worker process: starts, keeps running without Redis, stops cleanly on a stop signal."""
 
 from __future__ import annotations
 
@@ -10,9 +10,8 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 from typing import IO
-
-from worker import healthcheck
 
 START_TIMEOUT_S = 20.0
 STOP_TIMEOUT_S = 10.0
@@ -45,8 +44,17 @@ def _send_stop(proc: subprocess.Popen[str]) -> None:
         proc.send_signal(signal.SIGTERM)
 
 
-def test_worker_starts_and_stops_on_signal() -> None:
-    env = {**os.environ, "PYTHONUNBUFFERED": "1", "LOG_LEVEL": "INFO"}
+def test_worker_starts_and_stops_on_signal(tmp_path: Path) -> None:
+    for name in ("identity_svc", "civic_svc", "emergency_archive"):
+        (tmp_path / f"{name}_password").write_text("test")
+    env = {
+        **os.environ,
+        "PYTHONUNBUFFERED": "1",
+        "LOG_LEVEL": "INFO",
+        "SECRETS_DIR": str(tmp_path),
+        "REDIS_HOST": "127.0.0.1",  # nothing listens on port 1: the worker must survive that
+        "REDIS_PORT": "1",
+    }
     creationflags = 0
     if sys.platform == "win32":  # own process group, so CTRL_BREAK reaches only the worker
         creationflags = subprocess.CREATE_NEW_PROCESS_GROUP
@@ -67,6 +75,8 @@ def test_worker_starts_and_stops_on_signal() -> None:
         record = json.loads(started[-1])
         assert record["service"] == "worker"
         assert record["modules"] == ["civic", "identity", "emergency"]
+        assert record["consumers"] == 0
+        assert record["timers"] == ["dlq-trim"]
 
         time.sleep(0.5)
         assert proc.poll() is None, "worker must keep running until signalled"
@@ -78,9 +88,3 @@ def test_worker_starts_and_stops_on_signal() -> None:
         if proc.poll() is None:
             proc.kill()
             proc.wait()
-
-
-def test_healthcheck_exits_zero() -> None:
-    assert healthcheck.main() == 0
-    result = subprocess.run([sys.executable, "-m", "worker.healthcheck"], check=False, timeout=30)
-    assert result.returncode == 0

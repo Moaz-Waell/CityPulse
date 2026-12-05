@@ -1,72 +1,75 @@
 """Worker entry point: ``python -m worker.main``.
 
-Starts, logs ``worker started`` with the enabled module list, idles until SIGTERM/SIGINT
-(SIGBREAK on Windows), then logs ``worker stopped`` and exits 0. Consumers come in Phase 1.
+Builds one pool per module, lets each module register its consumers and timers, runs them until
+SIGTERM/SIGINT (SIGBREAK on Windows), drains in-flight work, logs ``worker stopped`` and exits 0.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import signal
 import sys
-from collections.abc import Callable
-from types import FrameType
+from collections.abc import Callable, Mapping
+from types import MappingProxyType
 
 from citypulse_common.logging import configure_logging
 from citypulse_common.settings import BaseServiceSettings
-from worker import __version__
+from citypulse_common.streams import GROUPS
+from worker import __version__, civic, emergency, identity
+from worker.runtime.dlq import trim_expired
+from worker.runtime.pools import create_module_engine, create_redis
+from worker.runtime.registry import Registry, WorkerRuntime
+from worker.runtime.shutdown import stop_on_signals
+from worker.runtime.timers import Timer
 
 logger = logging.getLogger("worker")
 
-ENABLED_MODULES: tuple[str, ...] = ("civic", "identity", "emergency")
-_POLL_SECONDS = 0.5
+MODULES: Mapping[str, Callable[[Registry, BaseServiceSettings], None]] = MappingProxyType(
+    {"civic": civic.register, "identity": identity.register, "emergency": emergency.register}
+)
+_DAY_S = 24 * 3600
 
 
-def _stop_signals() -> list[signal.Signals]:
-    names = ("SIGTERM", "SIGINT", "SIGBREAK")  # SIGBREAK exists only on Windows
-    return [getattr(signal, n) for n in names if hasattr(signal, n)]
-
-
-async def run(stop: asyncio.Event) -> None:
-    """Idle until ``stop`` is set. Phase 1 starts the stream consumers and timers here."""
-    while not stop.is_set():
-        try:
-            await asyncio.wait_for(stop.wait(), timeout=_POLL_SECONDS)
-        except TimeoutError:
-            continue
-
-
-async def _main_async() -> None:
-    loop = asyncio.get_running_loop()
-    stop = asyncio.Event()
-
-    received: list[str] = []
-
-    def request_stop(signum: int, _frame: FrameType | None) -> None:
-        # No logging here: a signal can interrupt a log call and deadlock on its lock.
-        received.append(signal.Signals(signum).name)
-        loop.call_soon_threadsafe(stop.set)
-
-    previous: dict[signal.Signals, Callable[[int, FrameType | None], object] | int | None] = {}
-    for sig in _stop_signals():
-        previous[sig] = signal.signal(sig, request_stop)
+async def run(settings: BaseServiceSettings) -> None:
+    redis = create_redis(settings)
+    registries: list[Registry] = []
     try:
-        await run(stop)
+        for name, register in MODULES.items():
+            registry = Registry(name, create_module_engine(name, settings), redis)
+            registries.append(registry)
+            register(registry, settings)
+
+        async def trim_dead_letters() -> None:
+            removed = await trim_expired(redis, GROUPS)
+            logger.info("dead letters trimmed", extra={"removed": removed})
+
+        # run_on_start: a worker restarted more than once a day would otherwise never trim.
+        trim = Timer("dlq-trim", _DAY_S, trim_dead_letters, run_on_start=True)
+        runtime = WorkerRuntime(redis, registries, timers=[trim])
+        with stop_on_signals() as stop:
+            runtime.start()
+            logger.info(
+                "worker started",
+                extra={
+                    "modules": list(MODULES),
+                    "consumers": runtime.consumer_count,
+                    "timers": runtime.timer_names,
+                    "version": __version__,
+                },
+            )
+            await stop.wait()
+            logger.info("stop signal received", extra={"signal": stop.name})
+            await runtime.stop()
     finally:
-        for sig, handler in previous.items():
-            signal.signal(sig, handler)
-    logger.info("stop signal received", extra={"signal": received[0] if received else None})
+        for registry in registries:
+            await registry.engine.dispose()
+        await redis.aclose()
 
 
 def main() -> int:
     settings = BaseServiceSettings(service_name="worker")
     configure_logging(settings.service_name, settings.log_level)
-    logger.info(
-        "worker started",
-        extra={"modules": list(ENABLED_MODULES), "version": __version__},
-    )
-    asyncio.run(_main_async())
+    asyncio.run(run(settings))
     logger.info("worker stopped")
     logging.shutdown()
     return 0
