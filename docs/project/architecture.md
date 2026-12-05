@@ -1,6 +1,6 @@
 # CityPulse — Living Software Architecture
 
-> Last synced: 2026-12-04 — **Phase 0 complete (P0-01..P0-05 merged to `dev`, PRs #5–#9); Gate G1 pending.** ADR-014 (National ID digit recognizer) added. Earlier M3 changes: ADR-011 (FR-13 in-app WebRTC, supersedes ADR-010), ADR-012 (SMS Gateway for Android, OpenFreeMap + MapLibre, Nominatim), ADR-013 (laptop-hosted local + demo, MinIO everywhere). As-built Phase 0 facts: §12. Implementation rules: repo `CLAUDE.md`; M3 tracker: `docs/m3/progress_implementation.md`; UI: `docs/design/DESIGN_SYSTEM.md`. C4 **and Deployment** diagrams in Mermaid `.mmd`; State/Sequence/ERD in PlantUML.
+> Last synced: 2026-12-05 — **Gate G1 passed; Phase 1 prompts issued** (D-M3-17..20: no AI attribution, auth guard codes, migrate/seed jobs on every `up`, release-PR checks). 2026-12-04 — Phase 0 complete (P0-01..P0-05 merged to `dev`, PRs #5–#9). ADR-014 (National ID digit recognizer) added. Earlier M3 changes: ADR-011 (FR-13 in-app WebRTC, supersedes ADR-010), ADR-012 (SMS Gateway for Android, OpenFreeMap + MapLibre, Nominatim), ADR-013 (laptop-hosted local + demo, MinIO everywhere). As-built Phase 0 facts: §12. Implementation rules: repo `CLAUDE.md`; M3 tracker: `docs/m3/progress_implementation.md`; UI: `docs/design/DESIGN_SYSTEM.md`. C4 **and Deployment** diagrams in Mermaid `.mmd`; State/Sequence/ERD in PlantUML.
 
 ## 0. Architectural Style (ADR-001)
 
@@ -380,6 +380,10 @@ ERD sources: `docs/diagrams/data-erd-identity.puml`, `data-erd-civic.puml`, `dat
 | D-M3-14 | Shared problem codes: `VALIDATION_FAILED` + `INTERNAL_ERROR` (SAD), plus `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `HTTP_ERROR` for framework errors; problem `type` URI = `https://citypulse.local/problems/<kebab-code>` |
 | D-M3-15 | Client packages: mobile icons `phosphoricons_flutter` (`phosphor_flutter` does not compile on Flutter 3.50); mobile map `maplibre_gl`; Material via `material_ui`; web fonts bundled via `@fontsource` |
 | D-M3-16 | Docs single-writer rule: `architecture.md`, `progress_implementation.md`, `CLAUDE.md`/`AGENTS.md`, `DESIGN_SYSTEM.md`, tokens and ADRs change only in one architect `docs/*` PR per gate; enforced by the `protected-docs` CI job |
+| D-M3-17 | No AI attribution in commits or PR text; `.claude/settings.json` `attribution` off; CI job `no-ai-attribution` |
+| D-M3-18 | Auth guard codes: 401 `AUTH_REQUIRED`/`TOKEN_INVALID`/`TOKEN_EXPIRED`/`TOKEN_REVOKED`, 403 `AUTH_ROLE_FORBIDDEN`/`KYC_REQUIRED`; JWT `iss=citypulse-identity`, `aud=citypulse` |
+| D-M3-19 | `migrate-*`, `seed`, `seed-identity` are default-profile one-shot jobs run on every `up`; services wait for them; seed manifest `infra/seed/seed_manifest.json` (fixed ids) |
+| D-M3-20 | Release PRs into `main` pass `protected-docs`; path-filtered checks must still be green before any merge |
 | HW     | Android is the primary dev/demo target; optional iOS simulator build check on a Mac (P7-06); no iOS push (needs paid Apple account)                                                                                                                                    |
 
 **Implementation conventions (details in repo `CLAUDE.md`):** uv workspace `backend/packages/{common,identity,civic,emergency,worker}`; Alembic per owner (`identity_db`, schema `civic`, schema `emergency`) run by one-shot `migrate-*` jobs; provider switches `SMS_PROVIDER`, `VOICE_PROVIDER`, `PUSH_PROVIDER`, `GEOCODER_PROVIDER`; presigned URLs signed with `STORAGE_PUBLIC_ENDPOINT`; one Flutter app (`frontend/mobile`, role-based `go_router` guard, `/sos` always reachable); Design System v1.1 tokens in `frontend/design-tokens/design-tokens.json` generating `tokens.css` + `tokens.g.dart`.
