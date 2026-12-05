@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only (src/debug). Release builds use the platform default: HTTPS only. -->
+<network-security-config>
+    <!-- Android domain-config cannot match IP ranges, so debug builds allow cleartext
+         to any host (needed for http://<laptop-LAN-IP>:8080 in env/lan.json).
+         The hosts below document the intended targets. -->
+    <base-config cleartextTrafficPermitted="true" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

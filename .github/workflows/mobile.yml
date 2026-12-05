@@ -1,0 +1,78 @@
+# Mobile CI (task P0-05 R10). Job id/name `mobile`.
+# Builds WITHOUT google-services.json (it is never committed; the Gradle plugin is
+# applied only when the file exists), so push is off in the CI APK.
+name: mobile
+
+on:
+  pull_request:
+    paths:
+      - "frontend/mobile/**"
+      - ".github/workflows/mobile.yml"
+  push:
+    branches: [dev, main]
+    paths:
+      - "frontend/mobile/**"
+      - ".github/workflows/mobile.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mobile:
+    name: mobile
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: frontend/mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Java 21 (Android Gradle Plugin 9)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Flutter 3.50.x stable
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.x
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Install packages
+        run: flutter pub get
+
+      # Format check runs BEFORE build_runner, so gitignored generated files
+      # (*.g.dart, *.freezed.dart) are never format-checked. (gen-l10n output from
+      # pub get is already formatted.)
+      - name: Format
+        run: dart format --set-exit-if-changed .
+
+      - name: Generate code (riverpod_generator / freezed / json_serializable, gen-l10n)
+        run: |
+          dart run build_runner build --delete-conflicting-outputs
+          flutter gen-l10n
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Layer check (domain/ is pure Dart)
+        run: bash tool/check_layers.sh
+
+      - name: Test (goldens are platform-specific and run locally only)
+        run: flutter test --exclude-tags golden
+
+      - name: Build debug APK (no google-services.json)
+        run: |
+          test ! -f android/app/google-services.json
+          flutter build apk --debug --dart-define-from-file=env/local.json

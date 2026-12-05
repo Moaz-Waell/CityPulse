@@ -1,0 +1,5 @@
+# Golden tests render fonts differently on Windows/macOS vs Linux CI,
+# so they are tagged and CI runs `flutter test --exclude-tags golden`.
+# Regenerate locally: flutter test --update-goldens --tags golden
+tags:
+  golden:

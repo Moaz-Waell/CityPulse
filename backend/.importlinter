@@ -1,0 +1,136 @@
+; CityPulse architecture conformance (CLAUDE.md §4.2, SAD §3.3). CI fails on any broken contract.
+; Run: cd backend && uv run lint-imports
+[importlinter]
+root_packages =
+    citypulse_common
+    identity
+    civic
+    emergency
+    worker
+; Needed so third-party packages (sqlalchemy, redis, fastapi, ...) can be forbidden.
+include_external_packages = True
+
+; ---------------------------------------------------------------------------------------------
+[importlinter:contract:1-service-independence]
+name = 1. Services are independent (identity, civic, emergency never import each other)
+type = independence
+modules =
+    identity
+    civic
+    emergency
+
+; ---------------------------------------------------------------------------------------------
+[importlinter:contract:2-service-layers]
+name = 2. Layers per service: main -> (api | adapters) -> domain
+type = layers
+containers =
+    identity
+    civic
+    emergency
+layers =
+    main
+    api | adapters
+    domain
+
+; ---------------------------------------------------------------------------------------------
+[importlinter:contract:3-api-no-persistence]
+name = 3. Controllers (*.api) never import sqlalchemy, asyncpg or redis
+type = forbidden
+source_modules =
+    identity.api
+    civic.api
+    emergency.api
+forbidden_modules =
+    sqlalchemy
+    asyncpg
+    redis
+
+; ---------------------------------------------------------------------------------------------
+[importlinter:contract:4-domain-is-pure]
+name = 4. Domain packages import no web, persistence, storage or HTTP-client library
+type = forbidden
+source_modules =
+    identity.domain
+    civic.domain
+    emergency.domain
+forbidden_modules =
+    fastapi
+    starlette
+    sqlalchemy
+    asyncpg
+    redis
+    boto3
+    httpx
+    firebase_admin
+
+; ---------------------------------------------------------------------------------------------
+; 5. Each worker module imports only its owner's domain + adapters, citypulse_common and
+;    worker.runtime. import-linter applies one forbidden list to all sources, so the rule is
+;    written as one contract per worker module (5a, 5b, 5c) plus 5d for the shared runtime.
+[importlinter:contract:5a-worker-civic]
+name = 5a. worker.civic imports only civic.domain, civic.adapters, citypulse_common, worker.runtime
+type = forbidden
+source_modules =
+    worker.civic
+forbidden_modules =
+    civic.api
+    civic.main
+    identity
+    emergency
+    worker.identity
+    worker.emergency
+    worker.main
+
+[importlinter:contract:5b-worker-identity]
+name = 5b. worker.identity imports only identity.domain, identity.adapters, citypulse_common, worker.runtime
+type = forbidden
+source_modules =
+    worker.identity
+forbidden_modules =
+    identity.api
+    identity.main
+    civic
+    emergency
+    worker.civic
+    worker.emergency
+    worker.main
+
+[importlinter:contract:5c-worker-emergency]
+name = 5c. worker.emergency imports only emergency.domain, emergency.adapters, citypulse_common, worker.runtime
+type = forbidden
+source_modules =
+    worker.emergency
+forbidden_modules =
+    emergency.api
+    emergency.main
+    identity
+    civic
+    worker.civic
+    worker.identity
+    worker.main
+
+[importlinter:contract:5d-worker-runtime]
+name = 5d. worker.runtime is service-neutral (imports no service package or worker module)
+type = forbidden
+source_modules =
+    worker.runtime
+forbidden_modules =
+    identity
+    civic
+    emergency
+    worker.civic
+    worker.identity
+    worker.emergency
+    worker.main
+
+; ---------------------------------------------------------------------------------------------
+[importlinter:contract:6-common-is-shared-kernel]
+name = 6. citypulse_common imports no service package (shared kernel, no business rules)
+type = forbidden
+source_modules =
+    citypulse_common
+forbidden_modules =
+    identity
+    civic
+    emergency
+    worker

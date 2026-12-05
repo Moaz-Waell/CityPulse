@@ -1,0 +1,85 @@
+%%{init: {"flowchart": {"curve": "basis", "nodeSpacing": 45, "rankSpacing": 70, "htmlLabels": true, "padding": 12}, "themeVariables": {"fontFamily": "Arial", "fontSize": "13px"}}}%%
+flowchart TB
+  %% [Component] CityPulse - Civic Workflow Service (C4 Level 3)
+  T["<b>[Component] CityPulse - Civic Workflow Service (C4 Level 3)</b>"]:::note
+  GW{{"<b>API Gateway</b><br/><i>[Container: Nginx 1.30]</i><br/><span style='font-size:11px'>TLS, routing, rate limits</span>"}}:::container
+  DB[("<b>Operations Database</b><br/><i>[Container: PostgreSQL 18, PostGIS 3.6]</i><br/><span style='font-size:11px'>Schema civic</span>")]:::db
+  RS[("<b>Realtime Store</b><br/><i>[Container: Redis 8.10]</i><br/><span style='font-size:11px'>Receipts, keys, cache, streams</span>")]:::mem
+  WK[["<b>Background Worker</b><br/><i>[Container: Python 3.15]</i><br/><span style='font-size:11px'>civic.intake consumer, 72 h and analytics timers</span>"]]:::container
+  subgraph B["Civic Workflow Service [Container: Python 3.15, FastAPI 0.163]"]
+    C2["<b>Workflow Controller</b><br/><i>[Component: FastAPI router]</i><br/><span style='font-size:11px'>Triage, assignment, crew status updates, completion proof</span>"]:::component
+    GEO["<b>Geo Rules</b><br/><i>[Component: GeoAlchemy2, PostGIS]</i><br/><span style='font-size:11px'>30 m duplicate search, 50 m proof check, zone lookup</span>"]:::component
+    RT["<b>API Router & Auth Guard</b><br/><i>[Component: FastAPI router, PyJWT]</i><br/><span style='font-size:11px'>Verifies the RS256 JWT locally, checks the role, routes to a controller</span>"]:::component
+    C1["<b>Intake Controller</b><br/><i>[Component: FastAPI router]</i><br/><span style='font-size:11px'>Nearby check, report submit, receipts, upload URLs</span>"]:::component
+    SM["<b>Ticket State Machine</b><br/><i>[Component: Python module]</i><br/><span style='font-size:11px'>Allows only legal transitions, writes history, raises 409</span>"]:::component
+    C4["<b>Admin & Analytics Controller</b><br/><i>[Component: FastAPI router]</i><br/><span style='font-size:11px'>Departments, categories, zones, crews; heatmap and response times</span>"]:::component
+    C3["<b>Feedback Controller</b><br/><i>[Component: FastAPI router]</i><br/><span style='font-size:11px'>Confirm and rate, dispute, manager decision</span>"]:::component
+    REPO["<b>Civic Repository</b><br/><i>[Component: SQLAlchemy 2, asyncpg]</i><br/><span style='font-size:11px'>All reads and writes to the civic schema</span>"]:::component
+    EP["<b>Event Publisher</b><br/><i>[Component: redis-py]</i><br/><span style='font-size:11px'>Stream messages, receipts, idempotency keys, 60 s category cache</span>"]:::component
+    MS["<b>Media Controller</b><br/><i>[Component: FastAPI router, boto3]</i><br/><span style='font-size:11px'>Signs presigned PUT and GET URLs locally for report, completion and dispute photos</span>"]:::component
+  end
+  subgraph L["Legend"]
+    direction TB
+    LG1["Component"]:::component
+    LG2["Container"]:::container
+    LG3[("Database")]:::db
+    LG4[("In-memory store")]:::mem
+    LA1["Caller"]:::legendbox
+    LA2["Callee"]:::legendbox
+    LA3["Producer"]:::legendbox
+    LA4["Consumer"]:::legendbox
+  end
+  T ~~~ GW
+  GW -->|"Forwards /api/civic/* [HTTP/JSON]"| RT
+  EP -->|"Writes keys and receipts [RESP]"| RS
+  C3 -->|"Closes, disputes or reopens"| SM
+  SM -->|"Queues notifications"| EP
+  SM -->|"Saves ticket and history row"| REPO
+  GEO -->|"Runs spatial queries"| REPO
+  C4 -->|"Reads and writes config, reads views"| REPO
+  EP -.->|"Sends civic.intake and notify.outbound jobs [Redis Streams]"| WK
+  REPO -->|"Reads and writes [SQL/TCP]"| DB
+  C1 -->|"Queues report, saves receipt"| EP
+  RT -->|"Dispatches request"| C1
+  C2 -->|"Checks 50 m proof"| GEO
+  RT -->|"Dispatches request"| C2
+  RT -->|"Dispatches request"| C3
+  RT -->|"Dispatches request"| MS
+  C2 -->|"Applies status change"| SM
+  RT -->|"Dispatches request"| C4
+  C1 -->|"Finds open ticket within 30 m"| GEO
+  LA1 -->|"Synchronous call [protocol]"| LA2
+  LA3 -.->|"Message on a Redis Stream"| LA4
+
+  classDef person fill:#08427B,stroke:#052E56,color:#fff
+  classDef container fill:#438DD5,stroke:#2E6295,color:#fff
+  classDef component fill:#85BBF0,stroke:#5D82A8,color:#000
+  classDef db fill:#438DD5,stroke:#2E6295,color:#fff
+  classDef mem fill:#C0392B,stroke:#7B241C,color:#fff
+  classDef ext fill:#999999,stroke:#6B6B6B,color:#fff
+  classDef pii fill:#438DD5,stroke:#C62828,stroke-width:4px,color:#fff
+  classDef piicomp fill:#85BBF0,stroke:#C62828,stroke-width:4px,color:#000
+  classDef legendbox fill:#FFFFFF,stroke:#BBBBBB,color:#000
+  classDef note fill:#FFFFFF,stroke:#FFFFFF,color:#333
+  linkStyle 1 stroke:#555555,stroke-width:1.5px
+  linkStyle 2 stroke:#555555,stroke-width:1.5px
+  linkStyle 3 stroke:#555555,stroke-width:1.5px
+  linkStyle 4 stroke:#555555,stroke-width:1.5px
+  linkStyle 5 stroke:#555555,stroke-width:1.5px
+  linkStyle 6 stroke:#555555,stroke-width:1.5px
+  linkStyle 7 stroke:#555555,stroke-width:1.5px
+  linkStyle 8 stroke:#E67E22,stroke-width:2px,stroke-dasharray:6 4
+  linkStyle 9 stroke:#555555,stroke-width:1.5px
+  linkStyle 10 stroke:#555555,stroke-width:1.5px
+  linkStyle 11 stroke:#555555,stroke-width:1.5px
+  linkStyle 12 stroke:#555555,stroke-width:1.5px
+  linkStyle 13 stroke:#555555,stroke-width:1.5px
+  linkStyle 14 stroke:#555555,stroke-width:1.5px
+  linkStyle 15 stroke:#555555,stroke-width:1.5px
+  linkStyle 16 stroke:#555555,stroke-width:1.5px
+  linkStyle 17 stroke:#555555,stroke-width:1.5px
+  linkStyle 18 stroke:#555555,stroke-width:1.5px
+  linkStyle 19 stroke:#555555,stroke-width:1.5px
+  linkStyle 20 stroke:#E67E22,stroke-width:2px,stroke-dasharray:6 4
+  style B fill:#FFFFFF,stroke:#438DD5,stroke-width:2px,stroke-dasharray:8 4,color:#2E6295
+  style L fill:#FAFAFA,stroke:#BBBBBB,color:#333

@@ -1,0 +1,135 @@
+@startuml data-erd-identity
+' CityPulse - Data View (SAD Section 3.6) - Identity Database
+' Owner: Identity & e-KYC Service only (separate DB user). PostgreSQL 18.
+' Notation: Information Engineering (crow's foot). Render: plantuml data-erd-identity.puml
+
+title [Data View] Identity Database (identity_db) - owned by the Identity & e-KYC Service
+
+hide circle
+hide empty methods
+skinparam linetype ortho
+skinparam nodesep 70
+skinparam ranksep 80
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor #444444
+skinparam ArrowThickness 1.2
+skinparam class {
+  BackgroundColor #F4F8FC
+  BorderColor #1F4E79
+  BorderThickness 1.2
+}
+skinparam legend {
+  BackgroundColor #FFFFFF
+  BorderColor #888888
+  FontSize 11
+}
+
+entity "otp_attempts" as otp {
+  * id : UUID <<PK>>
+  --
+  * phone_number : VARCHAR(20)
+  * purpose : otp_purpose
+  * code_hash : TEXT
+  * attempt_count : SMALLINT
+  * expires_at : TIMESTAMPTZ
+  consumed_at : TIMESTAMPTZ
+  * created_at : TIMESTAMPTZ
+}
+
+entity "users" as users {
+  * id : UUID <<PK>>
+  --
+  * phone_number : VARCHAR(20) <<UK>>
+  * full_name : VARCHAR(120)
+  * password_hash : TEXT
+  * role : user_role
+  * kyc_status : kyc_status
+  phone_verified_at : TIMESTAMPTZ
+  home_lat : NUMERIC(9,6)
+  home_lng : NUMERIC(9,6)
+  address_details : JSONB
+  * is_active : BOOLEAN
+  * created_at : TIMESTAMPTZ
+  * updated_at : TIMESTAMPTZ
+}
+
+entity "audit_log" as audit {
+  * id : BIGINT <<PK>>
+  --
+  actor_id : UUID <<FK>>
+  * action : VARCHAR(60)
+  * target_type : VARCHAR(40)
+  target_id : TEXT
+  ip_address : INET
+  details : JSONB
+  * created_at : TIMESTAMPTZ
+}
+
+entity "kyc_records" as kyc #FFF5F5;line:C62828;line.bold {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * status : kyc_record_status
+  national_id_encrypted : BYTEA <<ENC>>
+  national_id_hmac : BYTEA <<UK>>
+  ocr_fields_encrypted : BYTEA <<ENC>>
+  * id_front_key : TEXT
+  * id_back_key : TEXT
+  * selfie_key : TEXT
+  face_match_score : NUMERIC(4,3)
+  liveness_passed : BOOLEAN
+  rejection_reason : TEXT
+  * submitted_at : TIMESTAMPTZ
+  verified_at : TIMESTAMPTZ
+}
+
+entity "device_tokens" as dev {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * fcm_token : TEXT <<UK>>
+  * platform : device_platform
+  * updated_at : TIMESTAMPTZ
+}
+
+entity "refresh_tokens" as rt {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * token_hash : TEXT <<UK>>
+  * expires_at : TIMESTAMPTZ
+  revoked_at : TIMESTAMPTZ
+  * created_at : TIMESTAMPTZ
+}
+
+' ---- layout: row 1 = otp_attempts | users | audit_log ; row 2 = children of users
+otp -[hidden]right- users
+users |o-right-o{ audit
+users ||-down-o{ kyc
+users ||-down-o{ dev
+users ||-down-o{ rt
+kyc -[hidden]right- dev
+dev -[hidden]right- rt
+
+legend right
+  <b>Notation key</b>
+  <b>PK</b> primary key   <b>FK</b> foreign key (enforced)
+  <b>UK</b> unique constraint
+  <b>ENC</b> AES-256-GCM, encrypted by the service before insert
+  <b>*</b> NOT NULL   (no mark = nullable)
+  ----
+  <b>Cardinality</b> (crow's foot, read at each line end)
+  two bars = exactly one
+  bar + circle = zero or one
+  crow's foot + circle = zero or many
+  crow's foot + bar = one or many
+  ----
+  <color:#C62828><b>Thick red border</b></color> = e-KYC personal data
+  (Constraint 1, ADR-004)
+  otp_attempts has no FK: codes are sent
+  before the user row exists.
+endlegend
+
+@enduml

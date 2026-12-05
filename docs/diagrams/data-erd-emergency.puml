@@ -1,0 +1,117 @@
+@startuml data-erd-emergency
+' CityPulse - Data View (SAD Section 3.6) - Operations Database, schema "emergency"
+' Owner: Emergency Realtime Service (and its emergency.archive consumer in the worker).
+' PostgreSQL 18 + PostGIS 3.6. While an alert is active, Redis is the live copy;
+' these tables are the durable record. Notation: Information Engineering (crow's foot).
+
+title [Data View] Operations Database (citypulse_db), schema emergency - owned by the Emergency Realtime Service
+
+hide circle
+hide empty methods
+skinparam linetype ortho
+skinparam nodesep 70
+skinparam ranksep 80
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor #444444
+skinparam ArrowThickness 1.2
+skinparam class {
+  BackgroundColor #F4F8FC
+  BorderColor #1F4E79
+  BorderThickness 1.2
+}
+skinparam legend {
+  BackgroundColor #FFFFFF
+  BorderColor #888888
+  FontSize 11
+}
+
+entity "emergencies" as em {
+  * id : UUID <<PK>>
+  --
+  * reporter_id : UUID <<LR>>
+  * reporter_phone : VARCHAR(20) <<HIDDEN>>
+  * branch : emergency_branch
+  sub_type : VARCHAR(40)
+  * priority : SMALLINT
+  * status : emergency_status
+  * initial_location : GEOGRAPHY(Point)
+  audio_key : TEXT
+  handled_by : UUID <<LR>>
+  * created_at : TIMESTAMPTZ
+  acknowledged_at : TIMESTAMPTZ
+  dispatched_at : TIMESTAMPTZ
+  on_scene_at : TIMESTAMPTZ
+  closed_at : TIMESTAMPTZ
+}
+
+entity "audit_log" as audit {
+  * id : BIGINT <<PK>>
+  --
+  actor_id : UUID <<LR>>
+  * action : VARCHAR(60)
+  * target_type : VARCHAR(40)
+  target_id : TEXT
+  details : JSONB
+  * created_at : TIMESTAMPTZ
+}
+
+entity "emergency_status_history" as hist {
+  * id : BIGINT <<PK>>
+  --
+  * emergency_id : UUID <<FK>>
+  from_status : emergency_status
+  * to_status : emergency_status
+  actor_id : UUID <<LR>>
+  * changed_at : TIMESTAMPTZ
+}
+
+entity "emergency_tracks" as trk {
+  * emergency_id : UUID <<PK, FK>>
+  --
+  * trail : GEOGRAPHY(LineString) <<GiST>>
+  * point_count : INT
+  * started_at : TIMESTAMPTZ
+  * ended_at : TIMESTAMPTZ
+}
+
+entity "emergency_calls" as call {
+  * id : UUID <<PK>>
+  --
+  * emergency_id : UUID <<FK>>
+  * dispatcher_id : UUID <<LR>>
+  twilio_call_sid : VARCHAR(40) <<UK>>
+  * status : call_status
+  * requested_at : TIMESTAMPTZ
+  answered_at : TIMESTAMPTZ
+  ended_at : TIMESTAMPTZ
+  duration_sec : INT
+}
+
+' ---------- layout: row 1 = emergencies | audit_log ; row 2 = children
+em -[hidden]right- audit
+em ||-down-|{ hist
+em ||-down-o| trk
+em ||-down-o{ call
+hist -[hidden]right- trk
+trk -[hidden]right- call
+
+legend right
+  <b>Notation key</b>
+  <b>PK</b> primary key   <b>FK</b> foreign key (enforced)
+  <b>UK</b> unique constraint
+  <b>LR</b> logical reference to identity_db.users.id
+  (UUID from the JWT sub claim; no FK across databases)
+  <b>HIDDEN</b> stored for the FR-13 call, never returned by any API
+  <b>GiST</b> PostGIS spatial index
+  <b>*</b> NOT NULL   (no mark = nullable)
+  ----
+  <b>Cardinality</b> (crow's foot, read at each line end)
+  two bars = exactly one
+  bar + circle = zero or one
+  crow's foot + circle = zero or many
+  crow's foot + bar = one or many
+endlegend
+
+@enduml

@@ -1,0 +1,73 @@
+# Web console CI (task P0-04 R7). Job id/name `web`.
+name: web
+
+on:
+  pull_request:
+    paths:
+      - "frontend/web/**"
+      - "docs/api/openapi-*.json"
+      - ".github/workflows/web.yml"
+  push:
+    branches: [dev, main]
+    paths:
+      - "frontend/web/**"
+      - "docs/api/openapi-*.json"
+      - ".github/workflows/web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend/web
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node (version from .nvmrc)
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/web/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/web/package-lock.json
+
+      - name: Install (locked)
+        run: npm ci
+
+      - name: Generated API types are up to date
+        run: |
+          npm run gen:api
+          if ! git diff --exit-code -- src/shared/api/generated; then
+            echo "::error::src/shared/api/generated is stale. Run 'npm run gen:api' in frontend/web and commit the result."
+            exit 1
+          fi
+          if [ -n "$(git status --porcelain -- src/shared/api/generated)" ]; then
+            echo "::error::gen:api produced untracked files:"; git status --porcelain -- src/shared/api/generated; exit 1
+          fi
+
+      - name: Lint (eslint + import boundaries)
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests (incl. design-token guard)
+        run: npm test -- --run
+
+      - name: Build
+        run: npm run build
+
+      - name: /_kit is excluded from the production build
+        run: |
+          if grep -rq "CpDataTable · 32 px" dist; then
+            echo "::error::The dev-only /_kit page leaked into the production bundle."; exit 1
+          fi

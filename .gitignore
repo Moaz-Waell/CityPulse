@@ -48,3 +48,12 @@ Thumbs.db
 
 # load-test output
 tests/load/results/
+citypulse-secrets.txt
+
+# database dumps (make db-dump) - never commit
+infra/backups/*
+!infra/backups/.gitkeep
+*.dump
+
+# P0-03 CV spike: local-only face photos (never commit)
+backend/packages/worker/spike/faces/

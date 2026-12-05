@@ -1,0 +1,116 @@
+---
+title: "[Container] CityPulse (C4 Level 2)"
+---
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 45, "rankSpacing": 80, "htmlLabels": true, "wrappingWidth": 300}, "themeVariables": {"fontFamily": "Arial", "fontSize": "14px"}}}%%
+flowchart TB
+
+  classDef person fill:#08427B,stroke:#052E56,color:#ffffff,stroke-width:2px
+  classDef staff fill:#1168BD,stroke:#0B4884,color:#ffffff,stroke-width:2px
+  classDef system fill:#1168BD,stroke:#0B4884,color:#ffffff,stroke-width:2px
+  classDef external fill:#8C8C8C,stroke:#6B6B6B,color:#ffffff,stroke-width:2px
+  classDef container fill:#438DD5,stroke:#2E6295,color:#ffffff,stroke-width:2px
+  classDef store fill:#438DD5,stroke:#2E6295,color:#ffffff,stroke-width:2px
+  classDef inmem fill:#D9534F,stroke:#A94442,color:#ffffff,stroke-width:2px
+  classDef pii stroke:#C62828,stroke-width:5px
+  classDef legendBox fill:#FAFAFA,stroke:#999999,color:#222222
+
+  citizen(["<b>Verified Citizen</b><br/><i>[Person]</i><br/><span style='font-size:12px'>Reports issues, sends SOS, rates repairs</span>"])
+  crew(["<b>Field Crew Worker</b><br/><i>[Person]</i><br/><span style='font-size:12px'>Handles work orders on site</span>"])
+  dispatcher(["<b>Emergency Dispatcher</b><br/><i>[Person]</i><br/><span style='font-size:12px'>Tracks SOS, assigns work orders</span>"])
+  manager(["<b>Municipal Manager</b><br/><i>[Person]</i><br/><span style='font-size:12px'>Reviews disputes and analytics</span>"])
+  subgraph CP["CityPulse [Software System]"]
+    subgraph BUCKETS["Object storage (private buckets)"]
+      direction LR
+      kycBucket[/"<b>KYC Document Bucket</b><br/><i>[Container: S3-compatible storage]</i><br/><span style='font-size:12px'>ID scans and selfies, encrypted</span>"/]
+      mediaBucket[/"<b>Media Bucket</b><br/><i>[Container: S3-compatible storage]</i><br/><span style='font-size:12px'>Report, proof, dispute photos; SOS audio</span>"/]
+    end
+    subgraph CLIENTS["Client applications"]
+      direction LR
+      mobile("<b>Mobile App</b><br/><i>[Container: Flutter 3.50]</i><br/><span style='font-size:12px'>e-KYC capture, civic reports with local<br/>compression, SOS + live GPS, crew<br/>work orders, completion camera</span>")
+      web("<b>Web Console</b><br/><i>[Container: React 19.3, Mapbox GL JS]</i><br/><span style='font-size:12px'>Live SOS map, triage and assignment,<br/>call trigger, disputes, heatmaps</span>")
+    end
+    gateway{{"<b>API Gateway</b><br/><i>[Container: Nginx 1.30]</i><br/><span style='font-size:12px'>TLS, path routing, WebSocket<br/>upgrade, rate limiting</span>"}}
+    civic["<b>Civic Workflow Service</b><br/><i>[Container: Python 3.15, FastAPI 0.163]</i><br/><span style='font-size:12px'>Nearby check, intake, ticket state<br/>machine, work orders, ratings, disputes</span>"]
+    emergency["<b>Emergency Realtime Service</b><br/><i>[Container: Python 3.15, FastAPI 0.163, WebSockets]</i><br/><span style='font-size:12px'>SOS intake, 3 s GPS ingest,<br/>dispatcher feed, call trigger</span>"]
+    identity["<b>Identity &amp; e-KYC Service</b><br/><i>[Container: Python 3.15, FastAPI 0.163]</i><br/><span style='font-size:12px'>Sign-up, OTP, address pin, KYC,<br/>JWT issuing (RS256); only PII owner</span>"]
+    worker[["<b>Background Worker</b><br/><i>[Container: Python 3.15]</i><br/><span style='font-size:12px'>Stream consumers: intake recheck,<br/>KYC OCR + face match, archiving,<br/>SMS and push</span>"]]
+    realtime[("<b>Realtime Store</b><br/><i>[Container: Redis 8.10]</i><br/><span style='font-size:12px'>Live GPS (GEO), Pub/Sub, receipts,<br/>cache, Redis Streams</span>")]
+    opsDb[("<b>Operations Database</b><br/><i>[Container: PostgreSQL 18, PostGIS 3.6]</i><br/><span style='font-size:12px'>Schemas civic and emergency</span>")]
+    identityDb[("<b>Identity Database</b><br/><i>[Container: PostgreSQL 18]</i><br/><span style='font-size:12px'>Users, device tokens,<br/>encrypted KYC records</span>")]
+  end
+  maps["<b>Maps &amp; Geocoding</b><br/><i>[External System]</i><br/><span style='font-size:12px'>Mapbox / Google Maps</span>"]
+  twilio["<b>Twilio</b><br/><i>[External System]</i><br/><span style='font-size:12px'>SMS and programmable voice</span>"]
+  fcm["<b>Firebase Cloud Messaging</b><br/><i>[External System]</i><br/><span style='font-size:12px'>Push to Android and iOS</span>"]
+  citizen -->|"Reports issues and<br/>sends SOS using"| mobile
+  crew -->|"Handles work<br/>orders using"| mobile
+  dispatcher -->|"Tracks SOS and<br/>assigns work using"| web
+  manager -->|"Reviews disputes<br/>and analytics using"| web
+  CLIENTS -->|"Upload and load media<br/>[HTTPS, presigned URL]"| BUCKETS
+  mobile -->|"Calls APIs, streams GPS<br/>[HTTPS/JSON, WSS]"| gateway
+  web -->|"Calls APIs, gets live alerts<br/>[HTTPS/JSON, WSS]"| gateway
+  CLIENTS -->|"Load map tiles<br/>[HTTPS]"| maps
+  gateway -->|"Routes /api/emergency, /ws<br/>[HTTP/JSON, WebSocket]"| emergency
+  gateway -->|"Routes /api/civic<br/>[HTTP/JSON]"| civic
+  gateway -->|"Routes /api/identity<br/>[HTTP/JSON]"| identity
+  maps <-->|"Reverse-geocodes pin<br/>[HTTPS/JSON]"| identity
+  emergency -->|"Queues archive, notify<br/>[Streams: emergency.archive,<br/>notify.outbound]"| worker
+  civic -->|"Queues reports, notify<br/>[Streams: civic.intake,<br/>notify.outbound]"| worker
+  identity -->|"Queues KYC jobs, OTP<br/>[Streams: kyc.verify,<br/>notify.outbound]"| worker
+  emergency -->|"Stores GPS, publishes<br/>[RESP: GEO, Pub/Sub]"| realtime
+  civic -->|"Stores receipts, cache<br/>[RESP]"| realtime
+  civic -->|"Reads and writes tickets<br/>[SQL/TCP, PostGIS]"| opsDb
+  identity -->|"Reads and writes<br/>[SQL/TCP]"| identityDb
+  emergency -->|"Starts dispatcher-citizen call<br/>[HTTPS/JSON]"| twilio
+  realtime <-->|"Updates receipts<br/>[RESP]"| worker
+  opsDb <-->|"Inserts tickets, archives<br/>[SQL/TCP, PostGIS]"| worker
+  identityDb <-->|"Writes KYC results<br/>[SQL/TCP]"| worker
+  BUCKETS <-->|"Reads ID scans from KYC bucket<br/>[S3 API]"| worker
+  worker -->|"Sends OTP SMS<br/>[HTTPS/JSON]"| twilio
+  worker -->|"Sends push to Mobile App<br/>[HTTPS/JSON]"| fcm
+  subgraph LEGEND["Legend"]
+    direction LR
+    lgP(["Person"])
+    lgC["Container"]
+    lgW[["Background worker"]]
+    lgG{{"API gateway"}}
+    lgX["External system"]
+    lgD[("Database")]
+    lgR[("In-memory store")]
+    lgB[/"Object storage bucket"/]
+    lgPII["Holds PII<br/>(thick red border)"]
+    la1["Initiator"]
+    lb1["Receiver"]
+    la2["Producer"]
+    lb2["Consumer"]
+    la3["Client"]
+    lb3["Bucket"]
+  end
+  lgP ~~~ lgC
+  lgC ~~~ lgW
+  lgW ~~~ lgG
+  lgG ~~~ lgX
+  lgD ~~~ lgR
+  lgR ~~~ lgB
+  lgB ~~~ lgPII
+  la1 -->|"Synchronous request:<br/>verb + [protocol]"| lb1
+  la2 -->|"Async message:<br/>[Redis Streams: name]"| lb2
+  la3 -->|"Direct transfer:<br/>[HTTPS, presigned URL]"| lb3
+  fcm ~~~ LEGEND
+  class citizen,lgP person
+  class crew,dispatcher,manager staff
+  class mobile,web,gateway,identity,civic,emergency,worker,lgC,lgW,lgG container
+  class identityDb,opsDb,kycBucket,mediaBucket,lgD,lgB store
+  class realtime,lgR inmem
+  class lgPII container
+  class identityDb,kycBucket,lgPII pii
+  class maps,twilio,fcm,lgX external
+  class la1,lb1,la2,lb2,la3,lb3 legendBox
+  style CP fill:#F4F8FC,stroke:#1168BD,stroke-width:2px,stroke-dasharray:6 4
+  style CLIENTS fill:#FFFFFF,stroke:#9FB7D0
+  style BUCKETS fill:#FFFFFF,stroke:#9FB7D0
+  style LEGEND fill:#FFFFFF,stroke:#999999,stroke-dasharray:4 3
+  linkStyle 0,1,2,3,5,6,7,8,9,10,15,16,17,18,19,24,25,33 stroke:#555555,stroke-width:2px
+  linkStyle 12,13,14,34 stroke:#E67E22,stroke-width:2.5px,stroke-dasharray:8 5
+  linkStyle 4,35 stroke:#2E7D32,stroke-width:2.5px,stroke-dasharray:2 4
+  linkStyle 26,27,28,29,30,31,32,36 stroke-width:0px,fill:none
+  linkStyle 11,20,21,22,23 stroke:#555555,stroke-width:2px,marker-end:none

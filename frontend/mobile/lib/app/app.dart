@@ -1,0 +1,33 @@
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:citypulse_mobile/app/app_settings.dart';
+import 'package:citypulse_mobile/app/router/app_router.dart';
+import 'package:citypulse_mobile/core/design_system/cp_theme.dart';
+import 'package:citypulse_mobile/core/l10n/gen/app_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Root widget: `MaterialApp.router` + CpTheme light/dark + l10n (en, ar).
+class CityPulseApp extends ConsumerWidget {
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(appRouterProvider);
+    final locale = ref.watch(appLocaleProvider);
+    final arabic = (locale ?? PlatformDispatcher.instance.locale).languageCode == 'ar';
+
+    return MaterialApp.router(
+      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+      debugShowCheckedModeBanner: false,
+      theme: CpTheme.light(arabic: arabic),
+      darkTheme: CpTheme.dark(arabic: arabic),
+      themeMode: ref.watch(appThemeModeProvider),
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      // material_ui ships its own Material/Cupertino/Widgets delegates (Flutter 3.50 migration guide, step 2).
+      localizationsDelegates: const [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates],
+      routerConfig: router,
+    );
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CityPulse Civic API",
+    "version": "0.1.0"
+  },
+  "paths": {},
+  "tags": [
+    {
+      "name": "Intake",
+      "description": "Intake Controller (SAD Table 3.4): nearby check, queued report/upvote (202 + receipt), receipts (FR-03, FR-05)."
+    },
+    {
+      "name": "Workflow",
+      "description": "Workflow Controller (SAD Table 3.4): triage, crew assignment, crew status, completion-photo check (FR-09, FR-10)."
+    },
+    {
+      "name": "Feedback",
+      "description": "Feedback Controller (SAD Table 3.4): confirm + rate, dispute with photo, manager decision (FR-11, FR-12)."
+    },
+    {
+      "name": "Admin & Analytics",
+      "description": "Admin & Analytics Controller (SAD Table 3.4): departments, categories, zones, crews; heatmap and response-time analytics (FR-14)."
+    },
+    {
+      "name": "Media",
+      "description": "Media Controller (SAD Table 3.4): presigned upload/download URLs, signed locally (FR-04, ADR-005)."
+    }
+  ]
+}
