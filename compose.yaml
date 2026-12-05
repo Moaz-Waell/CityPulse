@@ -151,6 +151,8 @@ services:
         condition: service_completed_successfully
       migrate-emergency:
         condition: service_completed_successfully
+      seed:                     # civic consumers need the seeded config rows
+        condition: service_completed_successfully
     stop_grace_period: 30s   # in-flight handlers get up to 20 s to finish (Docker default: 10 s)
     healthcheck:
       test: ["CMD", "python", "-m", "worker.healthcheck"]
