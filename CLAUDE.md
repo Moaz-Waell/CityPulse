@@ -4,7 +4,7 @@
 > `AGENTS.md` is an exact copy of this file (`make sync-agent-docs`; CI fails if they differ). Cursor also loads `.cursor/rules/00-citypulse.mdc`, which only says "Follow CLAUDE.md".
 > **Source of truth order** (higher wins): your **Task Prompt** → this file → `docs/adr/ADR-0xx` (M3 design changes) → `docs/project/architecture.md` → `docs/project/SAD.md` (M2 final text) → `docs/project/project_overview.md` → `docs/design/DESIGN_SYSTEM.md`.
 > If two sources disagree, **stop and report it** in your `<TASK_ID>_REPORT.md` instead of guessing.
-> Last revised: 2026-12-05 — Phase 1 kickoff: §10 git/commit/PR rules incl. **no AI attribution** (D-M3-17), shared auth codes (D-M3-18), migrations/seed as default-profile compose jobs. 2026-12-04 — Phase 0 wrap-up: as-built pins (MinIO `pgsty`, Python 3.15 everywhere, client packages), shared problem codes, ADR-014 (National ID digit recognizer), protected-docs CI check. Earlier: zero-cost provider stack (ADR-011, ADR-012, ADR-013); ADR-010 is superseded.
+> Last revised: 2026-12-06 — Phase 1 wrap-up (P1-06): §11 local setup notes. 2026-12-05 — Phase 1 kickoff: §10 git/commit/PR rules incl. **no AI attribution** (D-M3-17), shared auth codes (D-M3-18), migrations/seed as default-profile compose jobs. 2026-12-04 — Phase 0 wrap-up: as-built pins (MinIO `pgsty`, Python 3.15 everywhere, client packages), shared problem codes, ADR-014 (National ID digit recognizer), protected-docs CI check. Earlier: zero-cost provider stack (ADR-011, ADR-012, ADR-013); ADR-010 is superseded.
 
 ---
 
@@ -265,3 +265,13 @@ Never call a live external service from automated tests. Use fakes, `respx`/`htt
 - **No AI attribution (D-M3-17, hard rule):** do **not** add `Co-Authored-By:` / `Co-authored-by:` trailers that name an AI tool or bot (Claude, Anthropic, Cursor Agent, Copilot, Gemini, Antigravity, Codex, …), "Generated with …" / "🤖" footers, or `Claude-Session:` / session URLs — not in commits, not in PR titles or bodies. Claude Code is configured for this in `.claude/settings.json` (`attribution`); Cursor and Antigravity must follow this rule by hand. CI job **`no-ai-attribution`** fails the PR if any commit or the PR text contains one; fix it with `git rebase -i` (member) or by re-committing, never by force-pushing `dev`.
 - **CI must be green before merge.** Paste the PR's check results (`backend`, `web`, `mobile`, `tokens`, `agent-docs`, `protected-docs`, `no-ai-attribution` — whichever ran) in report §4. A red check is never "unrelated"; report it instead.
 - **One migration revision per migration-owning PR**, generated after rebasing; lockfiles: take `dev`'s version on conflict and re-lock.
+
+---
+
+## 11. Local setup notes (Phase 1, P1-06)
+
+- **Secrets first.** Run `make keys` **before the first** `docker compose up`. If `compose up` ran first, Docker created **directories** at the missing secret paths in `infra/secrets/`; re-run `make keys` (it now removes empty ones, and stops on a non-empty one). `make up` refuses to start while a secret named in `compose.yaml` is missing, empty or a directory.
+- **Mobile generated code.** `lib/core/l10n/gen/` and `*.g.dart` are gitignored: run `flutter pub get && dart run build_runner build` in `frontend/mobile` after every pull.
+- **WebSocket frames and close codes** are in SAD **Table 4.6** (tracking channel `/ws/emergency/{id}/track`, with the close codes) and **Table 4.7** (dispatcher feed `/ws/emergency/console`). Table 4.10 holds only the REST problem-code families.
+- **Hardware.** The Docker stack plus an Android emulator needs about **16 GB RAM**. On 8 GB laptops use a USB phone with `adb reverse tcp:8080 tcp:8080` and `adb reverse tcp:9000 tcp:9000`, or run the stack and the emulator on two machines.
+- **Redis unhealthy with "cannot create /tmp/redis.conf"** (checkouts before P1-06): run `docker compose down && docker compose up -d`. P1-06 gives the redis service a fresh `tmpfs` `/tmp` on every start, so restarts no longer hit this.
