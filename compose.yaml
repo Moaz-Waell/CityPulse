@@ -76,7 +76,10 @@ services:
       DB_PASSWORD_SECRET: identity_svc_password
       NOMINATIM_CONTACT_EMAIL: ${NOMINATIM_CONTACT_EMAIL:-}
     secrets: [identity_svc_password, redis_password, jwt_private, jwt_public, minio_root_user, minio_root_password]
-    depends_on: *depends-infra
+    depends_on:
+      <<: *depends-infra
+      migrate-identity:
+        condition: service_completed_successfully
     healthcheck: *service-healthcheck
     networks: [backend]
 
@@ -108,7 +111,10 @@ services:
       DB_USER: emergency_svc            # SELECT only (D4-6): the service never writes PostgreSQL
       DB_PASSWORD_SECRET: emergency_svc_password
     secrets: [emergency_svc_password, redis_password, jwt_public, minio_root_user, minio_root_password]
-    depends_on: *depends-infra
+    depends_on:
+      <<: *depends-infra
+      migrate-emergency:
+        condition: service_completed_successfully
     healthcheck: *service-healthcheck
     networks: [backend]
 
@@ -236,15 +242,14 @@ services:
         condition: service_healthy
     networks: [backend]
 
-  # Placeholders: P1-01 (migrations) and P1-02 (seed) replace the command and move them to the
-  # default profile. Run as the admin login (services never run DDL).
+  # Migrations run on every `up`, as the admin login (services never run DDL); a service starts only
+  # after its job exited 0. migrate-civic and seed are placeholders until P1-02.
   migrate-identity:
-    profiles: [migrations]
     build:
       context: ./backend
       dockerfile: packages/identity/Dockerfile
     restart: "no"
-    command: ["python", "-c", "print('migrate-identity: added in P1-01')"]
+    command: ["alembic", "-c", "/app/alembic.ini", "upgrade", "head"]
     environment:
       <<: *service-env
       SERVICE_NAME: migrate-identity
@@ -277,12 +282,11 @@ services:
     networks: [backend]
 
   migrate-emergency:
-    profiles: [migrations]
     build:
       context: ./backend
       dockerfile: packages/emergency/Dockerfile
     restart: "no"
-    command: ["python", "-c", "print('migrate-emergency: added in P1-01')"]
+    command: ["alembic", "-c", "/app/alembic.ini", "upgrade", "head"]
     environment:
       <<: *service-env
       SERVICE_NAME: migrate-emergency
