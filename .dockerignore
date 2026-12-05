@@ -1,0 +1,13 @@
+# Only the gateway image (infra/nginx/Dockerfile) is built from the repo root; the service and
+# worker images use ./backend and its own .dockerignore. Allow-list: infra/secrets/, .env files,
+# frontend/mobile, backend/.venv and .git never reach the Docker daemon.
+*
+!frontend/web
+!infra/nginx
+frontend/web/node_modules
+frontend/web/dist
+frontend/web/coverage
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+**/*.local

@@ -42,16 +42,15 @@ x-depends-infra: &depends-infra
 services:
   # ================================================================ edge
   gateway:
-    image: nginx:1.30
+    # nginx:1.30 + config + the built web console (D8-2)
+    build:
+      context: .
+      dockerfile: infra/nginx/Dockerfile
+      args:
+        VITE_MAP_STYLE_URL: ${VITE_MAP_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
     restart: unless-stopped
     ports:
       - "8080:80"
-    volumes:
-      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./infra/nginx/conf.d:/etc/nginx/conf.d:ro
-      - ./infra/nginx/snippets:/etc/nginx/snippets:ro
-      - ./infra/nginx/errors:/etc/nginx/errors:ro
-      - ./infra/nginx/html:/usr/share/nginx/html:ro
     # No depends_on on the services: variable proxy_pass + Docker DNS lets nginx start (and
     # answer 503 problem+json) even when a service is not running.
     healthcheck:
@@ -139,7 +138,15 @@ services:
       - fcm_service_account
       - minio_root_user
       - minio_root_password
-    depends_on: *depends-infra
+    depends_on:
+      <<: *depends-infra
+      migrate-identity:
+        condition: service_completed_successfully
+      migrate-civic:
+        condition: service_completed_successfully
+      migrate-emergency:
+        condition: service_completed_successfully
+    stop_grace_period: 30s   # in-flight handlers get up to 20 s to finish (Docker default: 10 s)
     healthcheck:
       test: ["CMD", "python", "-m", "worker.healthcheck"]
       interval: 15s
