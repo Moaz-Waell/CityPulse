@@ -52,8 +52,8 @@ sync-agent-docs: ## Copy CLAUDE.md -> AGENTS.md
 migrate: ## Re-run all migration jobs
 	docker compose run --rm migrate-identity && docker compose run --rm migrate-emergency && (docker compose run --rm migrate-civic || true)
 
-seed: ## (placeholder) seed data
-	@echo "seed: added in P1-02"
+seed: ## Insert missing seed rows (civic config; never changes existing rows - see infra/seed)
+	docker compose run --rm seed
 
 openapi: ## Export docs/api/openapi-*.json from the services
 	cd backend && uv run python scripts/export_openapi.py

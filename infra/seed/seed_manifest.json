@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "description": "CityPulse deterministic seed (P1-02). Fixed ids so every laptop, test and demo match. No passwords; phone numbers are +2010000000NN placeholders.",
+  "departments": [
+    { "id": 1, "code": "ROADS", "name": "Roads" },
+    { "id": 2, "code": "LIGHTING", "name": "Lighting" },
+    { "id": 3, "code": "WATER", "name": "Water" },
+    { "id": 4, "code": "WASTE", "name": "Waste" },
+    { "id": 5, "code": "PARKS", "name": "Parks" }
+  ],
+  "categories": [
+    { "id": 1, "department_id": 1, "code": "ROADS_PAVEMENT", "name": "Roads & Pavement", "sla_hours": 72, "sort_order": 1 },
+    { "id": 2, "department_id": 2, "code": "STREET_LIGHTING", "name": "Street Lighting", "sla_hours": 48, "sort_order": 2 },
+    { "id": 3, "department_id": 3, "code": "WATER_SEWAGE", "name": "Water & Sewage", "sla_hours": 24, "sort_order": 3 },
+    { "id": 4, "department_id": 4, "code": "WASTE_MANAGEMENT", "name": "Waste Management", "sla_hours": 24, "sort_order": 4 },
+    { "id": 5, "department_id": 5, "code": "PARKS_PUBLIC", "name": "Parks & Public Property", "sla_hours": 96, "sort_order": 5 }
+  ],
+  "zones": [
+    { "id": 1, "name": "Downtown", "bbox": { "min_lng": 31.235, "min_lat": 30.040, "max_lng": 31.255, "max_lat": 30.060 } },
+    { "id": 2, "name": "Zamalek", "bbox": { "min_lng": 31.212, "min_lat": 30.050, "max_lng": 31.230, "max_lat": 30.075 } },
+    { "id": 3, "name": "Garden City", "bbox": { "min_lng": 31.225, "min_lat": 30.025, "max_lng": 31.240, "max_lat": 30.040 } },
+    { "id": 4, "name": "Dokki", "bbox": { "min_lng": 31.195, "min_lat": 30.030, "max_lng": 31.212, "max_lat": 30.050 } }
+  ],
+  "users": [
+    { "id": "7c1a0000-0000-4000-8000-000000000001", "full_name": "Mona Manager", "phone_number": "+201000000001", "role": "MANAGER", "kyc_status": "VERIFIED" },
+    { "id": "7c1a0000-0000-4000-8000-000000000002", "full_name": "Dina Dispatcher", "phone_number": "+201000000002", "role": "DISPATCHER", "kyc_status": "VERIFIED" },
+    { "id": "7c1a0000-0000-4000-8000-000000000003", "full_name": "Karim Dispatcher", "phone_number": "+201000000003", "role": "DISPATCHER", "kyc_status": "VERIFIED" },
+    { "id": "7c1a0000-0000-4000-8000-000000000004", "full_name": "Omar Roads Worker", "phone_number": "+201000000004", "role": "WORKER", "kyc_status": "VERIFIED" },
+    { "id": "7c1a0000-0000-4000-8000-000000000005", "full_name": "Hassan Lighting Worker", "phone_number": "+201000000005", "role": "WORKER", "kyc_status": "VERIFIED" },
+    { "id": "7c1a0000-0000-4000-8000-000000000006", "full_name": "Youssef Water Worker", "phone_number": "+201000000006", "role": "WORKER", "kyc_status": "VERIFIED" },
+    { "id": "7c1a0000-0000-4000-8000-000000000007", "full_name": "Mahmoud Waste Worker", "phone_number": "+201000000007", "role": "WORKER", "kyc_status": "VERIFIED" },
+    { "id": "7c1a0000-0000-4000-8000-000000000008", "full_name": "Tarek Parks Worker", "phone_number": "+201000000008", "role": "WORKER", "kyc_status": "VERIFIED" },
+    { "id": "7c1a0000-0000-4000-8000-000000000009", "full_name": "Sara Citizen", "phone_number": "+201000000009", "role": "CITIZEN", "kyc_status": "VERIFIED" },
+    { "id": "7c1a0000-0000-4000-8000-000000000010", "full_name": "Ali Citizen", "phone_number": "+201000000010", "role": "CITIZEN", "kyc_status": "UNVERIFIED" }
+  ],
+  "crews": [
+    { "id": 1, "name": "Downtown Roads Crew", "zone_id": 1, "department_id": 1 },
+    { "id": 2, "name": "Zamalek Lighting Crew", "zone_id": 2, "department_id": 2 },
+    { "id": 3, "name": "Garden City Water Crew", "zone_id": 3, "department_id": 3 },
+    { "id": 4, "name": "Dokki Waste Crew", "zone_id": 4, "department_id": 4 },
+    { "id": 5, "name": "Downtown Parks Crew", "zone_id": 1, "department_id": 5 }
+  ],
+  "crew_members": [
+    { "crew_id": 1, "user_id": "7c1a0000-0000-4000-8000-000000000004", "is_lead": true },
+    { "crew_id": 2, "user_id": "7c1a0000-0000-4000-8000-000000000005", "is_lead": true },
+    { "crew_id": 3, "user_id": "7c1a0000-0000-4000-8000-000000000006", "is_lead": true },
+    { "crew_id": 4, "user_id": "7c1a0000-0000-4000-8000-000000000007", "is_lead": true },
+    { "crew_id": 5, "user_id": "7c1a0000-0000-4000-8000-000000000008", "is_lead": true }
+  ]
+}
