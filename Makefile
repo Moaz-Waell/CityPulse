@@ -52,7 +52,7 @@ sync-agent-docs: ## Copy CLAUDE.md -> AGENTS.md
 migrate: ## Re-run all migration jobs
 	docker compose run --rm migrate-identity && docker compose run --rm migrate-emergency && (docker compose run --rm migrate-civic || true)
 
-seed: ## Re-run the idempotent seed (civic config from infra/seed/seed_manifest.json)
+seed: ## Insert missing seed rows (civic config; never changes existing rows - see infra/seed)
 	docker compose run --rm seed
 
 openapi: ## (placeholder) export docs/api/openapi-*.json

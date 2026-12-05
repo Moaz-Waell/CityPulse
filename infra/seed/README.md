@@ -19,14 +19,16 @@ screenshot, test and demo sees the same ids. It holds **no passwords**, and the 
   it writes explicit ids into `GENERATED ALWAYS` identity columns (`OVERRIDING SYSTEM VALUE`) and
   then moves each identity sequence to `max(id)`.
 - `make seed` re-runs it (`docker compose run --rm seed`).
-- **Idempotent:** rows are upserted by their fixed id (`crew_members` by `(crew_id, user_id)`); a row
-  is rewritten only when a manifest field differs, so a second run prints
-  `0 inserted, 0 updated` for every table. Columns the manifest does not carry (`is_active`) are
-  never reset, so a manager's deactivation survives a restart; a manager's rename of a seeded row
-  does not (the manifest wins).
+- **Insert-missing-only** (`ON CONFLICT DO NOTHING`; `crew_members` on its PK `(crew_id, user_id)`):
+  the job runs on every `up`, and a manager's runtime edits (QA 5.5, ADR-009) must survive
+  restarts, so an existing row is **never rewritten**. A second run prints `(0 inserted)` for every
+  table; a deleted seeded row comes back.
 - It never touches tickets and never prints phone numbers.
 
 ## Changing the seed
 Edit the JSON, keep ids stable (other tasks and tests use them), keep zones non-overlapping
-(`backend/packages/civic/tests/test_seed.py` checks validity and overlap), then run `make seed`.
+(`backend/packages/civic/tests/test_seed.py` checks validity and overlap).
+**A manifest change reaches an existing database only after `make reset`** (the volume is
+recreated, then `up` migrates and seeds from scratch). `make seed` on an existing database only
+adds rows that are missing; it never changes a row that already exists.
 `sample-images/` holds synthetic ID-card images for the e-KYC tests (P0-03); the seed does not use them.

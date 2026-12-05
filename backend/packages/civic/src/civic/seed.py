@@ -1,15 +1,18 @@
 """Deterministic civic seed: ``python -m civic.seed --manifest /seed/seed_manifest.json``.
 
-Upserts the configuration rows of schema ``civic`` (departments, categories, zones, crews,
-crew_members) with the fixed ids of ``infra/seed/seed_manifest.json``, in one transaction. Never
-touches tickets. The manifest's ``users`` belong to identity (P1-03 ``identity.cli seed-users``);
-here they only give each crew member a WORKER user id and a display name.
+Inserts the configuration rows of schema ``civic`` (departments, categories, zones, crews,
+crew_members) with the fixed ids of ``infra/seed/seed_manifest.json`` that are **missing**, in one
+transaction. Never touches tickets. The manifest's ``users`` belong to identity (P1-03
+``identity.cli seed-users``); here they only give each crew member a WORKER user id and a name.
+
+Insert-missing-only (``ON CONFLICT DO NOTHING``, architect change to R5): the job runs on every
+``docker compose up`` (D-M3-19), and a manager's runtime config edits (QA 5.5, ADR-009) must
+survive restarts, so an existing row is never rewritten. A manifest change therefore reaches an
+existing database only after a volume reset (``make reset``).
 
 Runs as the admin login (compose job ``seed``): it inserts explicit ids into ``GENERATED ALWAYS``
 identity columns (``OVERRIDING SYSTEM VALUE``), then moves every identity sequence to ``max(id)``
-so a manager's next ``INSERT`` does not collide. Idempotent: a row is rewritten only when a
-manifest field differs (``IS DISTINCT FROM``), so a second run changes nothing. Columns the
-manifest does not carry (``is_active``) are never reset. Prints counts only, never phone numbers.
+so a manager's next ``INSERT`` does not collide. Prints counts only, never phone numbers.
 """
 
 from __future__ import annotations
@@ -153,57 +156,43 @@ def load_manifest(path: Path) -> Manifest:
     return Manifest.model_validate_json(path.read_text(encoding="utf-8"))
 
 
-# Each statement returns one row per inserted or changed row; ``inserted`` is true for a new row.
-# A conflicting row whose manifest fields are unchanged returns nothing (no new tuple version).
-UPSERT_DEPARTMENT = """
+# Each statement returns one row when it inserted, nothing when the row already exists.
+# Config tables: no conflict target, so a manager's row that took a seeded ``code`` (unique) is
+# also left alone instead of failing the job and blocking ``civic`` from starting.
+INSERT_DEPARTMENT = """
 INSERT INTO civic.departments (id, code, name) OVERRIDING SYSTEM VALUE
 VALUES (:id, :code, :name)
-ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name = EXCLUDED.name
-WHERE (departments.code, departments.name) IS DISTINCT FROM (EXCLUDED.code, EXCLUDED.name)
-RETURNING (xmax = 0) AS inserted
+ON CONFLICT DO NOTHING
+RETURNING id
 """
 
-UPSERT_CATEGORY = """
+INSERT_CATEGORY = """
 INSERT INTO civic.categories (id, department_id, code, name, sla_hours, sort_order)
 OVERRIDING SYSTEM VALUE
 VALUES (:id, :department_id, :code, :name, :sla_hours, :sort_order)
-ON CONFLICT (id) DO UPDATE SET department_id = EXCLUDED.department_id, code = EXCLUDED.code,
-    name = EXCLUDED.name, sla_hours = EXCLUDED.sla_hours, sort_order = EXCLUDED.sort_order
-WHERE (categories.department_id, categories.code, categories.name, categories.sla_hours,
-       categories.sort_order)
-      IS DISTINCT FROM (EXCLUDED.department_id, EXCLUDED.code, EXCLUDED.name,
-                        EXCLUDED.sla_hours, EXCLUDED.sort_order)
-RETURNING (xmax = 0) AS inserted
+ON CONFLICT DO NOTHING
+RETURNING id
 """
 
-# Geography has no exact equality operator; compare the binary form instead.
-UPSERT_ZONE = """
+INSERT_ZONE = """
 INSERT INTO civic.zones (id, name, boundary) OVERRIDING SYSTEM VALUE
 VALUES (:id, :name, CAST(:boundary AS geography(Polygon, 4326)))
-ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, boundary = EXCLUDED.boundary
-WHERE (zones.name, ST_AsEWKB(zones.boundary::geometry))
-      IS DISTINCT FROM (EXCLUDED.name, ST_AsEWKB(EXCLUDED.boundary::geometry))
-RETURNING (xmax = 0) AS inserted
+ON CONFLICT DO NOTHING
+RETURNING id
 """
 
-UPSERT_CREW = """
+INSERT_CREW = """
 INSERT INTO civic.crews (id, zone_id, department_id, name) OVERRIDING SYSTEM VALUE
 VALUES (:id, :zone_id, :department_id, :name)
-ON CONFLICT (id) DO UPDATE SET zone_id = EXCLUDED.zone_id,
-    department_id = EXCLUDED.department_id, name = EXCLUDED.name
-WHERE (crews.zone_id, crews.department_id, crews.name)
-      IS DISTINCT FROM (EXCLUDED.zone_id, EXCLUDED.department_id, EXCLUDED.name)
-RETURNING (xmax = 0) AS inserted
+ON CONFLICT DO NOTHING
+RETURNING id
 """
 
-UPSERT_CREW_MEMBER = """
+INSERT_CREW_MEMBER = """
 INSERT INTO civic.crew_members (crew_id, user_id, display_name, is_lead)
 VALUES (:crew_id, :user_id, :display_name, :is_lead)
-ON CONFLICT (crew_id, user_id) DO UPDATE SET display_name = EXCLUDED.display_name,
-    is_lead = EXCLUDED.is_lead
-WHERE (crew_members.display_name, crew_members.is_lead)
-      IS DISTINCT FROM (EXCLUDED.display_name, EXCLUDED.is_lead)
-RETURNING (xmax = 0) AS inserted
+ON CONFLICT (crew_id, user_id) DO NOTHING
+RETURNING crew_id
 """
 
 # Tables with an identity id; after explicit ids the sequence must move past them.
@@ -217,37 +206,32 @@ SELECT setval(pg_get_serial_sequence(:table, 'id'),
 COUNT_TABLES = ("departments", "categories", "zones", "crews", "crew_members")
 
 
-async def _upsert(conn: AsyncConnection, sql: str, rows: list[dict[str, Any]]) -> tuple[int, int]:
-    inserted = updated = 0
+async def _insert_missing(conn: AsyncConnection, sql: str, rows: list[dict[str, Any]]) -> int:
+    inserted = 0
     for row in rows:
-        result = (await conn.execute(text(sql), row)).first()
-        if result is None:
-            continue
-        if result.inserted:
+        if (await conn.execute(text(sql), row)).first() is not None:
             inserted += 1
-        else:
-            updated += 1
-    return inserted, updated
+    return inserted
 
 
-async def apply(conn: AsyncConnection, manifest: Manifest) -> dict[str, tuple[int, int]]:
-    """Upsert every config row in FK order; return ``{table: (inserted, updated)}``."""
-    changes = {
-        "departments": await _upsert(
-            conn, UPSERT_DEPARTMENT, [d.model_dump() for d in manifest.departments]
+async def apply(conn: AsyncConnection, manifest: Manifest) -> dict[str, int]:
+    """Insert missing config rows in FK order; return ``{table: inserted}``."""
+    inserted = {
+        "departments": await _insert_missing(
+            conn, INSERT_DEPARTMENT, [d.model_dump() for d in manifest.departments]
         ),
-        "categories": await _upsert(
-            conn, UPSERT_CATEGORY, [c.model_dump() for c in manifest.categories]
+        "categories": await _insert_missing(
+            conn, INSERT_CATEGORY, [c.model_dump() for c in manifest.categories]
         ),
-        "zones": await _upsert(
+        "zones": await _insert_missing(
             conn,
-            UPSERT_ZONE,
+            INSERT_ZONE,
             [{"id": z.id, "name": z.name, "boundary": z.bbox.ewkt()} for z in manifest.zones],
         ),
-        "crews": await _upsert(conn, UPSERT_CREW, [c.model_dump() for c in manifest.crews]),
-        "crew_members": await _upsert(
+        "crews": await _insert_missing(conn, INSERT_CREW, [c.model_dump() for c in manifest.crews]),
+        "crew_members": await _insert_missing(
             conn,
-            UPSERT_CREW_MEMBER,
+            INSERT_CREW_MEMBER,
             [
                 {
                     "crew_id": m.crew_id,
@@ -262,7 +246,7 @@ async def apply(conn: AsyncConnection, manifest: Manifest) -> dict[str, tuple[in
     for table in IDENTITY_TABLES:
         qualified = f"civic.{table}"  # fixed names from IDENTITY_TABLES, never user input
         await conn.execute(text(RESET_SEQUENCE.format(table=qualified)), {"table": qualified})
-    return changes
+    return inserted
 
 
 async def count_rows(conn: AsyncConnection) -> dict[str, int]:
@@ -273,23 +257,22 @@ async def count_rows(conn: AsyncConnection) -> dict[str, int]:
     return counts
 
 
-async def run(manifest: Manifest, database_url: str) -> dict[str, tuple[int, int]]:
+async def run(manifest: Manifest, database_url: str) -> dict[str, int]:
     engine = create_async_engine(database_url, poolclass=NullPool)
     try:
         async with engine.begin() as conn:
-            changes = await apply(conn, manifest)
+            inserted = await apply(conn, manifest)
             counts = await count_rows(conn)
     finally:
         await engine.dispose()
     for table in COUNT_TABLES:
-        inserted, updated = changes[table]
-        print(f"seed: civic.{table}: {counts[table]} rows ({inserted} inserted, {updated} updated)")
-    return changes
+        print(f"seed: civic.{table}: {counts[table]} rows ({inserted[table]} inserted)")
+    return inserted
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="python -m civic.seed", description="Upsert the civic seed manifest."
+        prog="python -m civic.seed", description="Insert the missing civic seed rows."
     )
     parser.add_argument("--manifest", type=Path, required=True, help="path to seed_manifest.json")
     args = parser.parse_args(argv)

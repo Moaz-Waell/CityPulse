@@ -94,25 +94,48 @@ def test_seed_twice_gives_the_same_rows(
     second_out = _seed(db, manifest_path, monkeypatch, capsys)
     assert db.run(COUNTS) == first == [tuple(EXPECTED.values())]
     for table, count in EXPECTED.items():
-        assert f"civic.{table}: {count} rows (0 inserted, 0 updated)" in second_out
+        assert f"civic.{table}: {count} rows (0 inserted)" in second_out
     assert "+20" not in second_out  # never prints phone numbers
 
 
-def test_seed_restores_a_changed_name_but_keeps_is_active(
+def test_reseed_keeps_a_managers_edits(
+    db: Any, manifest_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: Any
+) -> None:
+    """QA 5.5: runtime config edits survive the seed that runs on every `compose up`."""
+    _seed(db, manifest_path, monkeypatch, capsys)
+    edits = (
+        "UPDATE civic.categories SET name = 'Parks', sla_hours = 12, is_active = false "
+        "WHERE id = 5",
+        "UPDATE civic.departments SET name = 'Roads & Bridges' WHERE id = 1",
+        "UPDATE civic.crew_members SET is_lead = false WHERE crew_id = 2",
+    )
+    revert = (
+        "UPDATE civic.categories SET name = 'Parks & Public Property', sla_hours = 96, "
+        "is_active = true WHERE id = 5",
+        "UPDATE civic.departments SET name = 'Roads' WHERE id = 1",
+        "UPDATE civic.crew_members SET is_lead = true WHERE crew_id = 2",
+    )
+    db.run(*edits, commit=True)
+    try:
+        out = _seed(db, manifest_path, monkeypatch, capsys)
+        assert "civic.categories: 5 rows (0 inserted)" in out
+        assert db.run("SELECT name, sla_hours, is_active FROM civic.categories WHERE id = 5") == [
+            ("Parks", 12, False)
+        ]
+        assert db.run("SELECT name FROM civic.departments WHERE id = 1") == [("Roads & Bridges",)]
+        assert db.run("SELECT is_lead FROM civic.crew_members WHERE crew_id = 2") == [(False,)]
+    finally:
+        db.run(*revert, commit=True)
+
+
+def test_reseed_inserts_only_missing_rows(
     db: Any, manifest_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: Any
 ) -> None:
     _seed(db, manifest_path, monkeypatch, capsys)
-    db.run(
-        "UPDATE civic.categories SET name = 'Renamed', is_active = false WHERE id = 5", commit=True
-    )
-    try:
-        out = _seed(db, manifest_path, monkeypatch, capsys)
-        assert "civic.categories: 5 rows (0 inserted, 1 updated)" in out
-        assert db.run("SELECT name, is_active FROM civic.categories WHERE id = 5") == [
-            ("Parks & Public Property", False)
-        ]
-    finally:
-        db.run("UPDATE civic.categories SET is_active = true WHERE id = 5", commit=True)
+    db.run("DELETE FROM civic.crew_members WHERE crew_id = 3", commit=True)
+    out = _seed(db, manifest_path, monkeypatch, capsys)
+    assert "civic.crew_members: 5 rows (1 inserted)" in out
+    assert "civic.crews: 5 rows (0 inserted)" in out
 
 
 def test_identity_sequences_continue_after_the_seed(seeded: Any) -> None:
