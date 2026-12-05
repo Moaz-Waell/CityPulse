@@ -194,14 +194,13 @@ protected-docs     pass  10s    https://github.com/Moaz-Waell/CityPulse/actions/
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
 |---|---|---|---|
-| 1 | PR CI not run yet. | AC5 only verified locally. | Open the PR, paste the checks into §4. |
-| 2 | SAD Table 4.4 `GET /analytics/heatmap?category_id&from&to&bbox` has a time filter, but R4's `mv_defect_heatmap(category_id, cell, open_count)` has no time column. | P6-01 cannot apply `from`/`to` to the heatmap. | Architect decision (§9): either the heatmap shows the current open state (ignore `from/to`), or a later revision adds e.g. `created_day` to the MV key. |
-| 3 | `Makefile` `migrate` (P1-01's line) still ends with `(docker compose run --rm migrate-civic \|\| true)`. | Now that the civic migration is real, a civic failure would be hidden by `make migrate`. | Outside my fence (only `seed` target allowed). Drop `\|\| true` in the next Makefile-owning PR (§9). |
-| 4 | Manifest changes reach an existing database only after a volume reset. | Intentional (insert-missing-only, §9). | Documented in `infra/seed/README.md`. |
+| 1 | SAD Table 4.4 `GET /analytics/heatmap?category_id&from&to&bbox` has a time filter, but R4's `mv_defect_heatmap(category_id, cell, open_count)` has no time column. | P6-01 cannot apply `from`/`to` to the MV. | **Decided** (§9): the MV stays the current open state; with `from`/`to`, P6-01 aggregates live on `civic.tickets` by `created_at` (max 90 days). |
+| 2 | `Makefile` `migrate` (P1-01's line) still ends with `(docker compose run --rm migrate-civic \|\| true)`. | Now that the civic migration is real, a civic failure would be hidden by `make migrate`. | Outside my fence (only `seed` target allowed). Drop `\|\| true` in the next Makefile-owning PR (§9). |
+| 3 | Manifest changes reach an existing database only after a volume reset. | Intentional (insert-missing-only, §9). | Documented in `infra/seed/README.md`. |
 
 ## 7. Manual human steps needed
 - [ ] Run `make keys` (or `bash infra/scripts/gen-keys.sh`) **before** the first `docker compose up`. If `infra/secrets/*` already exist as folders (Docker Desktop creates them when the files are missing), delete them, then regenerate.
-- [ ] Open the PR and paste its CI checks into §4.
+- [x] Open the PR and paste its CI checks into §4 (done in #17).
 
 ## 8. Contract & architecture checks
 - [x] Tables, columns, enums and constraints match architecture.md §4.2 / SAD Table 3.16 / `data-erd-civic.puml`. Difference: `tickets.severity` has `DEFAULT 'MEDIUM'` (architect-approved, §10). Additions within R3 ("index every FK"): `ix_categories_department_id`, `ix_crews_zone_id`, `ix_crews_department_id`, `ix_tickets_zone_id`, `ix_work_orders_ticket_id`, `ix_ticket_media_ticket_id`, `ix_ticket_media_work_order_id`, `ix_disputes_photo_media_id` (test `test_every_foreign_key_is_indexed`). No endpoints or error codes in this task.
@@ -217,8 +216,8 @@ protected-docs     pass  10s    https://github.com/Moaz-Waell/CityPulse/actions/
 |---|---|---|
 | **Architect-approved change to R5:** the seed is **insert-missing-only** (`ON CONFLICT DO NOTHING`; `crew_members` on its PK `(crew_id, user_id)`; config tables without a conflict target, so a seeded `code` that a manager reused cannot fail the job and block `civic`), then sequences are reset to `max(id)` as before. | The seed runs on every `docker compose up` (D-M3-19), and a manager's runtime config edits (QA 5.5, ADR-009) must survive restarts. Tests: `test_reseed_keeps_a_managers_edits` (name, `sla_hours`, `is_active`, `is_lead` stay changed), `test_reseed_inserts_only_missing_rows`. | `docs/m3/tasks/P1-02.md` R5 wording; `docs/m3/progress_implementation.md` |
 | Document `tickets.severity DEFAULT 'MEDIUM'`. | Intake (`POST /tickets`) carries no severity; only triage sets it (SAD Table 4.4), but the column is NOT NULL. | architecture.md §4.2, `data-erd-civic.puml` (`severity : ticket_severity = MEDIUM`) |
-| **Decided (architect):** heatmap time filter (§6 #2). `mv_defect_heatmap` stays as built: the **current open state**, with no time column. When `from`/`to` are given, P6-01 aggregates live on `civic.tickets` by `created_at` (range max 90 days). | SAD Table 4.4 `from&to` vs the R4 MV shape. | SAD Table 4.4 / architecture.md §7, P6-01 prompt |
-| Remove `\|\| true` from `make migrate` (§6 #3): **done in P1-04**. | Hides a failing civic migration. | `Makefile` (P1-04) |
+| **Decided (architect):** heatmap time filter (§6 #1). `mv_defect_heatmap` stays as built: the **current open state**, with no time column. When `from`/`to` are given, P6-01 aggregates live on `civic.tickets` by `created_at` (range max 90 days). | SAD Table 4.4 `from&to` vs the R4 MV shape. | SAD Table 4.4 / architecture.md §7, P6-01 prompt |
+| Remove `\|\| true` from `make migrate` (§6 #2): **done in P1-04**. | Hides a failing civic migration. | `Makefile` (P1-04) |
 | Move the duplicated PostGIS test harness (identity, emergency, civic `test_migrations`/`conftest`) into P1-04's shared harness. | Three copies of the same fixture. | P1-04 |
 
 ## 10. Notes for the next task / reviewer
