@@ -6,9 +6,9 @@
 | Member | Youstina Mamdouh (`YoustinaM`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | `feat/P1-02-migrations-civic-seed` @ `2383c1c` (code) + this report commit |
-| PR | not opened yet (per instructions) |
+| PR | [#17](https://github.com/Moaz-Waell/CityPulse/pull/17) |
 | Rebased on `origin/dev` at | `e657bf9` (P1-01 merged; the branch was created from it, so the rebase is a no-op) |
-| Overall status | ⚠️ Complete with open issues (PR CI not run yet; see §6) |
+| Overall status | ✅ Complete |
 
 ## 1. Summary
 - Alembic for schema `civic` (`packages/civic/{alembic.ini,migrations/}`): version table `civic.alembic_version`, `include_schemas` + an `include_name` filter for `civic` only, `search_path civic, public` on the migration connection. Revision `0001_civic_initial` creates the 13 tables, 6 enums, the GiST indexes, the unique constraints, the partial unique index (one ACTIVE work order per ticket), the CHECK constraints (ratings 1–5), every R3 index and an index on every FK.
@@ -50,7 +50,7 @@
 | AC2 | ✅ | `\dt civic.*` = 13 tables + `alembic_version` (14 rows); `\dm+ civic.*` = `mv_defect_heatmap`, `mv_response_times`, both owner `civic_svc` (§4) |
 | AC3 | ✅ | Counts `5 5 4 5 5`. The second seed (`docker compose run --rm seed`) printed `(0 inserted)` for all 5 tables (§4). `make` is not installed on this laptop, so the target's recipe was run directly (§5 #3) |
 | AC4 | ✅ | `39 passed`. 30 m: `distances [('464610e8', '29.00'), ('25c47538', '31.00')] -> match [(UUID('464610e8-…'), 'SUBMITTED', 0)]`: the ticket 29.00 m away matches, the one 31.00 m away does not. Both MVs refresh CONCURRENTLY as `civic_svc` (tests and live stack, §4) |
-| AC5 | ⚠️ | Local equivalents green: ruff, format, mypy, lint-imports `9 kept`, full `pytest -q` `152 passed`, the "Alembic single head" loop (3 packages, 1 head each), OpenAPI check. **PR CI not run yet**: the PR is not opened (per instructions). Add the check results here after opening it |
+| AC5 | ✅ | PR #17 CI on `ac41af4`: `backend` ✅ (includes "Alembic single head", 3 packages) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅ (§4). Local equivalents also green: ruff, format, mypy, lint-imports `9 kept`, full `pytest -q` `152 passed`, OpenAPI check |
 | AC6 | ✅ | Every §5 command run; output in §4 |
 
 ## 4. Verification commands — real results
@@ -171,7 +171,14 @@ $ psql … "SET ROLE civic_svc; SET search_path = civic, public;
 ```
 The commands above were re-run after the rebase on `origin/dev`. `origin/dev` did not move (`e657bf9`), so the code is identical and the results are unchanged.
 
-**PR CI (mandatory, D-M3-17):** not available yet (PR not opened). To be filled in: `backend · agent-docs · protected-docs · no-ai-attribution`.
+**PR CI (mandatory, D-M3-17):** PR #17, head `ac41af4`: `backend ✅ · agent-docs ✅ · protected-docs ✅ · no-ai-attribution ✅`
+```text
+$ gh pr checks 17
+agent-docs         pass  6s     https://github.com/Moaz-Waell/CityPulse/actions/runs/47530058221/job/145704999522
+backend            pass  1m46s  https://github.com/Moaz-Waell/CityPulse/actions/runs/47530058093/job/145704999722
+no-ai-attribution  pass  6s     https://github.com/Moaz-Waell/CityPulse/actions/runs/47530058221/job/145704999774
+protected-docs     pass  10s    https://github.com/Moaz-Waell/CityPulse/actions/runs/47530058221/job/145704999799
+```
 
 ## 5. Problems faced & how they were fixed
 | # | Problem | Root cause | Fix |
@@ -210,8 +217,8 @@ The commands above were re-run after the rebase on `origin/dev`. `origin/dev` di
 |---|---|---|
 | **Architect-approved change to R5:** the seed is **insert-missing-only** (`ON CONFLICT DO NOTHING`; `crew_members` on its PK `(crew_id, user_id)`; config tables without a conflict target, so a seeded `code` that a manager reused cannot fail the job and block `civic`), then sequences are reset to `max(id)` as before. | The seed runs on every `docker compose up` (D-M3-19), and a manager's runtime config edits (QA 5.5, ADR-009) must survive restarts. Tests: `test_reseed_keeps_a_managers_edits` (name, `sla_hours`, `is_active`, `is_lead` stay changed), `test_reseed_inserts_only_missing_rows`. | `docs/m3/tasks/P1-02.md` R5 wording; `docs/m3/progress_implementation.md` |
 | Document `tickets.severity DEFAULT 'MEDIUM'`. | Intake (`POST /tickets`) carries no severity; only triage sets it (SAD Table 4.4), but the column is NOT NULL. | architecture.md §4.2, `data-erd-civic.puml` (`severity : ticket_severity = MEDIUM`) |
-| Decide the heatmap time filter (§6 #2). | SAD Table 4.4 `from&to` vs the R4 MV shape. | SAD Table 4.4 / architecture.md §7, P6-01 prompt |
-| Remove `\|\| true` from `make migrate` (§6 #3). | Hides a failing civic migration. | `Makefile` (P1-01 owner) |
+| **Decided (architect):** heatmap time filter (§6 #2). `mv_defect_heatmap` stays as built: the **current open state**, with no time column. When `from`/`to` are given, P6-01 aggregates live on `civic.tickets` by `created_at` (range max 90 days). | SAD Table 4.4 `from&to` vs the R4 MV shape. | SAD Table 4.4 / architecture.md §7, P6-01 prompt |
+| Remove `\|\| true` from `make migrate` (§6 #3): **done in P1-04**. | Hides a failing civic migration. | `Makefile` (P1-04) |
 | Move the duplicated PostGIS test harness (identity, emergency, civic `test_migrations`/`conftest`) into P1-04's shared harness. | Three copies of the same fixture. | P1-04 |
 
 ## 10. Notes for the next task / reviewer
