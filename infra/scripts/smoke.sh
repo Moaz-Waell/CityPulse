@@ -53,17 +53,15 @@ asset="$(printf '%s' "$html" | grep -oE '/assets/[^"]+\.js' | head -n 1)"
 # path, expected status
 check_headers() {
   local head code h
-  head="$(curl -s -D - -o /dev/null "$GATEWAY_URL$1" | tr -d '')"
-  code="$(printf '%s
-' "$head" | awk 'NR == 1 { print $2 }')"
+  head="$(curl -s -D - -o /dev/null "$GATEWAY_URL$1" | tr -d '\r')"
+  code="$(printf '%s\n' "$head" | awk 'NR == 1 { print $2 }')"
   echo "GET $1 -> $code"
   [ "$code" = "$2" ] || bad "$1: expected $2"
-  for h in "content-security-policy: default-src 'self'" 'x-content-type-options: nosniff'            'x-frame-options: DENY' 'referrer-policy: no-referrer'; do
-    printf '%s
-' "$head" | grep -iF "$h" >/dev/null || bad "$1: header missing: $h"
+  for h in "content-security-policy: default-src 'self'" 'x-content-type-options: nosniff' \
+           'x-frame-options: DENY' 'referrer-policy: no-referrer'; do
+    printf '%s\n' "$head" | grep -iF "$h" >/dev/null || bad "$1: header missing: $h"
   done
-  if printf '%s
-' "$head" | grep -iE '^access-control-allow-origin: *\*' >/dev/null; then
+  if printf '%s\n' "$head" | grep -iE '^access-control-allow-origin: *\*' >/dev/null; then
     bad "$1: sends Access-Control-Allow-Origin: *"
   fi
 }
