@@ -36,6 +36,7 @@ from identity.domain.kyc import (
     PUSH_DEEP_LINK,
     PUSH_REJECTED,
     PUSH_VERIFIED,
+    SELFIE_COPY_DISTANCE,
     KycRecordStatus,
     KycRejection,
     KycVerdict,
@@ -81,6 +82,7 @@ class KycVerifyHandler:
     redis: StreamWriter
     logger: logging.Logger
     clock: Callable[[], datetime] = _utc_now
+    selfie_copy_distance: float = SELFIE_COPY_DISTANCE
     publish_attempts: int = 3
     publish_backoff_s: float = 0.5
 
@@ -105,7 +107,13 @@ class KycVerifyHandler:
             completed_at=str(live.get("completed_at", "")),
             submitted_at=attempt.submitted_at,
         )
-        checked = await asyncio.to_thread(run_checks, job, self.store, self.vision)
+        checked = await asyncio.to_thread(
+            run_checks,
+            job,
+            self.store,
+            self.vision,
+            selfie_copy_distance=self.selfie_copy_distance,
+        )
         written = await self._commit(attempt, await self._verdict(attempt, checked))
         if written is None:
             return

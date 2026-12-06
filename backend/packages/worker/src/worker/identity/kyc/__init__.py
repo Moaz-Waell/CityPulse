@@ -9,10 +9,13 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from pydantic import Field
+
 from citypulse_common.presign import storage_client
 from citypulse_common.settings import BaseServiceSettings
 from citypulse_common.streams import GROUPS, KYC_VERIFY, Envelope
 from identity.adapters.kyc_verdicts import SqlKycVerdicts
+from identity.domain.kyc import SELFIE_COPY_DISTANCE
 from worker.identity.kyc.digits import DEFAULT_MODEL_PATH
 from worker.identity.kyc.handler import KycVerifyHandler
 from worker.identity.kyc.pipeline import CvVision
@@ -22,10 +25,12 @@ from worker.runtime import Consumer, HandlerContext, Registry
 
 
 class KycWorkerSettings(BaseServiceSettings):
-    """Worker-only e-KYC settings (env ``KYC_DIGIT_MODEL``, ``KYC_DIGIT_THRESHOLD``)."""
+    """Worker-only e-KYC settings (env ``KYC_DIGIT_MODEL``, ``KYC_DIGIT_THRESHOLD``,
+    ``KYC_SELFIE_COPY_DISTANCE``)."""
 
     kyc_digit_model: Path = DEFAULT_MODEL_PATH
     kyc_digit_threshold: float | None = None
+    kyc_selfie_copy_distance: float = Field(default=SELFIE_COPY_DISTANCE, ge=0.0, lt=0.6)
 
 
 def build_consumer(registry: Registry, settings: BaseServiceSettings) -> Consumer:
@@ -37,6 +42,7 @@ def build_consumer(registry: Registry, settings: BaseServiceSettings) -> Consume
         store=S3ObjectStore(storage_client(settings), settings.kyc_bucket),
         vision=CvVision(kyc.kyc_digit_model, threshold=kyc.kyc_digit_threshold),
         vault=Vault.from_settings(settings),
+        selfie_copy_distance=kyc.kyc_selfie_copy_distance,
         redis=registry.redis,
         logger=logging.getLogger("worker.identity.kyc"),
     )

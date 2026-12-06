@@ -149,7 +149,7 @@ class World:
         )
         self.verdicts.attempts[record_id] = attempt
         if upload:
-            for key in keys.values():
+            for key in (keys["id_front"], keys["id_back"], keys["selfie"]):
                 self.store.objects[key] = b"\xff\xd8 fake jpeg"
         return attempt
 
@@ -424,3 +424,37 @@ async def test_logs_hold_ids_and_scores_only(w: World, capsys: pytest.CaptureFix
     for attempt in (verified, mismatch, dead):
         for key in (attempt.id_front_key, attempt.id_back_key, attempt.selfie_key):
             assert key not in text
+
+
+# ---------------------------------------------------------------- selfie = copy of the ID photo
+async def test_selfie_copy_of_id_photo_fails_liveness(w: World) -> None:
+    w.vision.distance = 0.1
+    verdict = await run(w, w.attempt())
+    assert verdict.rejection is KycRejection.LIVENESS_FAILED
+    assert verdict.liveness_passed is False
+    assert verdict.national_id_encrypted is None  # stopped before the number step
+    assert w.redis.pushes()[0]["params"] == {"rejection_code": "LIVENESS_FAILED"}
+
+
+async def test_live_selfie_distance_continues(w: World) -> None:
+    w.vision.distance = 0.45
+    verdict = await run(w, w.attempt())
+    assert verdict.status is KycRecordStatus.VERIFIED
+    assert verdict.liveness_passed is True
+
+
+async def test_selfie_copy_threshold_is_a_setting(w: World) -> None:
+    w.handler.selfie_copy_distance = 0.05
+    w.vision.distance = 0.1
+    assert (await run(w, w.attempt())).status is KycRecordStatus.VERIFIED
+
+
+def test_selfie_copy_setting_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    from worker.identity.kyc import KycWorkerSettings
+
+    assert KycWorkerSettings().kyc_selfie_copy_distance == 0.2
+    monkeypatch.setenv("KYC_SELFIE_COPY_DISTANCE", "0.25")
+    assert KycWorkerSettings().kyc_selfie_copy_distance == 0.25
+    monkeypatch.setenv("KYC_SELFIE_COPY_DISTANCE", "0.7")  # not below the match threshold
+    with pytest.raises(ValueError, match=r"less than 0.6"):
+        KycWorkerSettings()

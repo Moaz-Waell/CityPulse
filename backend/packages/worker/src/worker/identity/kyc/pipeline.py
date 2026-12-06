@@ -1,7 +1,7 @@
 """The ``kyc.verify`` checks, in the order of architecture.md §15 (first failure wins):
 
-``UPLOAD_MISSING`` → ``LIVENESS_FAILED`` → ``ID_UNREADABLE`` → ``FACE_MISMATCH`` → (the handler:
-``DUPLICATE_IDENTITY``) → ``VERIFIED``.
+``UPLOAD_MISSING`` → ``LIVENESS_FAILED`` (incl. a selfie that is a copy of the ID photo) →
+``ID_UNREADABLE`` → ``FACE_MISMATCH`` → (the handler: ``DUPLICATE_IDENTITY``) → ``VERIFIED``.
 
 :func:`run_checks` is plain, synchronous orchestration over two ports (``ObjectStore`` for the
 bytes, ``Vision`` for the CV work), so every rejection path is unit-tested in CI with fakes. The
@@ -19,7 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
-from identity.domain.kyc import FACE_DISTANCE_THRESHOLD, KycRejection
+from identity.domain.kyc import FACE_DISTANCE_THRESHOLD, SELFIE_COPY_DISTANCE, KycRejection
 from worker.identity.kyc import liveness, national_id
 from worker.identity.kyc.storage import ObjectStore, ObjectTooLargeError
 
@@ -87,7 +87,15 @@ def _fetch_all(store: ObjectStore, keys: dict[str, str]) -> dict[str, bytes | No
     return found
 
 
-def run_checks(job: Job, store: ObjectStore, vision: Vision) -> Checked:
+def run_checks(
+    job: Job,
+    store: ObjectStore,
+    vision: Vision,
+    *,
+    selfie_copy_distance: float = SELFIE_COPY_DISTANCE,
+) -> Checked:
+    """``selfie_copy_distance``: a selfie whose face is closer than this to the ID photo is a copy
+    of the ID photo, not a live capture → ``LIVENESS_FAILED`` (architect review of P2-02)."""
     objects = _fetch_all(store, job.keys)
     if objects is None:
         return Checked(KycRejection.UPLOAD_MISSING)
@@ -105,8 +113,14 @@ def run_checks(job: Job, store: ObjectStore, vision: Vision) -> Checked:
     ):
         return Checked(KycRejection.LIVENESS_FAILED, liveness_passed=False)
 
-    # National ID number (ADR-014): both sides, structure check, sides agree.
+    # Liveness, last part: the selfie must not be a copy of the ID photo. The distance is reused
+    # by the face match below (``None`` = no face on the ID photo → FACE_MISMATCH later).
     front, back = objects["id_front"], objects["id_back"]
+    distance = vision.face_distance(front, selfie) if front is not None else None
+    if distance is not None and distance < selfie_copy_distance:
+        return Checked(KycRejection.LIVENESS_FAILED, liveness_passed=False, face_distance=distance)
+
+    # National ID number (ADR-014): both sides, structure check, sides agree.
     if front is None or back is None:
         return Checked(KycRejection.ID_UNREADABLE, liveness_passed=True)
     reads = [vision.read_number(front, "front"), vision.read_number(back, "back")]
@@ -119,7 +133,6 @@ def run_checks(job: Job, store: ObjectStore, vision: Vision) -> Checked:
         return Checked(KycRejection.ID_UNREADABLE, liveness_passed=True, confidence=confidence)
 
     ocr = vision.read_text_fields(front)  # best effort, never a reject reason
-    distance = vision.face_distance(front, selfie)
     rejection = (
         KycRejection.FACE_MISMATCH
         if distance is None or distance > FACE_DISTANCE_THRESHOLD

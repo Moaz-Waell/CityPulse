@@ -59,6 +59,9 @@ LIVENESS_MAX_FUTURE: Final = timedelta(seconds=30)
 LIVENESS_MAX_AGE: Final = timedelta(minutes=10)
 #: Face match (ADR-014 §6): distance ≤ 0.6 passes; score = max(0, 1 - distance).
 FACE_DISTANCE_THRESHOLD: Final = 0.6
+#: A selfie closer than this to the ID photo is a copy of it, not a live capture (default of
+#: the worker setting ``KYC_SELFIE_COPY_DISTANCE``; same person live is 0.46-0.54, P0-03).
+SELFIE_COPY_DISTANCE: Final = 0.2
 
 
 def object_keys(user_id: UUID, kyc_record_id: UUID) -> KycKeys:
