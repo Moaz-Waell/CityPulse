@@ -3,7 +3,7 @@
 > **Repo path:** `docs/m3/progress_implementation.md` · Separate from `docs/project/progress.md` (which tracks M1/M2/M4 documents).
 > **Updated only by the orchestrator** (Moaz, after the architect verifies a report) on `dev` — never by coding agents, never on feature branches (prevents merge conflicts).
 > **Deadline:** M3 + M4 due **Wed 9 Dec 2026**. Target: code freeze **Tue 8 Dec 18:00**.
-> Last update: 2026-12-05 (03:00) — **Gate G1 passed** (Moaz + Shahd laptops). Phase 0 wrap-up #10, G1 goldens #11 and CI fix #13 merged to `dev`; release PR #12 (`dev` → `main`) green, waiting for Shahd's approval + merge commit, then tag `m3-phase-0`. **Phase 1 prompts P1-01..P1-05 issued** (`docs/m3/tasks/P1-0X.md`) with the pre-Phase-1 PR (no-AI-attribution rule D-M3-17). Merge order P1-01 → P1-02 → P1-04 → P1-03 → P1-05. Phases stay strictly sequential.
+> Last update: 2026-12-06 (09:30) — **Gate G2 passed** (Moaz + Shahd laptops). All Phase 1 tasks merged to `dev` (P1-01 #15, P1-02 #17 + #18, P1-04 #16 + #19, P1-03 #20, P1-05 #21, P1-06 #22 + #23); release PR #24 (`dev` → `main`) and tag `m3-phase-1` being finished. **David's laptop is 8 GB** → Blocker #3 re-opened, live-check rule D-M3-22 (Shahd runs the live stack + emulator check on David's mobile PRs). **Phase 2 prompts P2-01..P2-05 issued** with the Phase 2 kickoff PR (`docs/P2-kickoff`). Merge order P2-01 → P2-03 → P2-02 → P2-04 → P2-05.
 
 ## Status legend
 `⬜ Not started` · `🟦 Prompt issued` · `🟨 In progress` · `🟪 Report submitted / awaiting re-check` · `🟥 Changes requested` · `✅ Verified & merged to dev` · `⛔ Blocked`
@@ -18,7 +18,7 @@
 | Shahd Osama | Full-stack + infra (common, migrations, worker runtime, archive/call) · PR reviewer/merger | `shahd-soud` | ✅ `shahdosama197@gmail.com` | Windows 11, 32 GB, Docker 8 GB/4 CPU, WHPX ✓, `citypulse_pixel` emulator · **backup demo laptop** |
 | Youstina Mamdouh | Full-stack (backend, worker, mobile, web, tests) | `YoustinaM` | ✅ (confirmed by Moaz) | 16 GB+ |
 | Zeyad Mohamed | Full-stack (backend, web, mobile, tests) | `zeyadx911` | ✅ (confirmed by Moaz) | 16 GB+ |
-| David Atif | Full-stack (mobile, web, backend, tests) | `david-atef26` (replaces `davidatif10-creator`) | ✅ (confirmed by Moaz) | 16 GB+ |
+| David Atif | Full-stack (mobile, web, backend, tests) | `david-atef26` (replaces `davidatif10-creator`) | ✅ (confirmed by Moaz) | **8 GB RAM** — cannot run the Docker stack and the Android Emulator at the same time (machine freezes). His agents verify with unit/widget tests + fakes, `flutter analyze`, `dart format`, `check_layers.sh`; **Shahd runs the live stack + emulator check** on his mobile PRs (D-M3-22, Blocker #3) |
 
 ## Phase gates
 | Gate | Condition to pass | Status |
@@ -26,8 +26,8 @@
 | **G0** | Team confirms kickoff plan + open decisions D-M3-1..8 | ✅ 2026-11-29 |
 | **GH** | Human setup H-01..H-05 done and check outputs verified by architect; zero-cost ADR PR merged | ✅ 2026-12-02 |
 | **G1** | Phase 0 merged; on a **clean clone of `dev`**: `make keys && docker compose up -d --build` → all containers healthy, `make smoke` green (3 services 200 via gateway); web `/_kit` + mobile `/dev/kit` run; confirmed on ≥ 2 laptops (Moaz + one other) | ✅ 2026-12-05 — clean clone on Moaz + Shahd laptops: 8 containers healthy, strict smoke 3×200, worker CV libs + Tesseract ara/eng, web build, mobile 123 tests + `/dev/kit` on API 37 emulator; backend CI fixed (#13, first real run: 92 tests, 9 contracts) |
-| **G2** | Phase 1 merged; login works mobile + web against local stack; worker consumes a test stream | ⬜ |
-| **G3** | Phase 2 merged; full e-KYC onboarding demo (FR-01, FR-02) | ⬜ |
+| **G2** | Phase 1 merged; login works mobile + web against local stack; worker consumes a test stream | ✅ 2026-12-06 — clean clone of `dev` on Moaz + Shahd laptops (`docs/m3/G2_CHECKLIST.md`): stack healthy, web console login + role routing, mobile login on the emulator (all 4 seeded roles), session restore/logout, worker runtime up |
+| **G3** | Phase 2 merged; on a clean clone of `dev`, on 2 laptops: sign-up with OTP (console provider) → address pin (fake + Nominatim) → ID front/back + blink selfie → `VERIFIED` on the demo card and `REJECTED`/`ID_UNREADABLE` on a blank card → token refresh shows the VERIFIED home; `kyc.verify` 6/6 synthetic numbers in the worker image; one live OTP SMS through the gateway phone and one FCM push (FR-01, FR-02) | ⬜ |
 | **G4** | Phase 3 merged; civic report + 30 m dedup demo (FR-03..05) | ⬜ |
 | **G5** | Phase 4 merged; SOS + live tracking + dispatcher console + in-app call (FR-06..08, FR-13) | ⬜ |
 | **G6** | Phase 5 merged; repair → proof → confirm/dispute loop (FR-09..12) | ⬜ |
@@ -57,23 +57,26 @@
 | P0-04 | React app scaffold (structure, Tailwind v4 + tokens.css, fonts, base `Cp*` components, theme switch, ESLint boundaries, Vitest, web CI) + `MapContainer` on MapLibre/OpenFreeMap | Zeyad | web | `feat/P0-04-web-scaffold` | GH ✅ | ✅ | [`P0-04_REPORT.md`](reports/P0-04_REPORT.md) · PR #8 `225c92e` · receipt dark tokens + doc conflicts → wrap-up PR |
 | P0-05 | Flutter app scaffold (structure, flavors/env incl. `MAP_STYLE_URL`, theme from `tokens.g.dart`, base `Cp*` widgets, go_router shell, l10n, layer check, mobile CI); MapLibre package choice; Firebase wiring that builds **with or without** `google-services.json` | David | mobile | `feat/P0-05-mobile-scaffold` | GH ✅ | ✅ | [`P0-05_REPORT.md`](reports/P0-05_REPORT.md) · PR #9 `2beef6a` · `phosphoricons_flutter`, `maplibre_gl` 0.28.1, `material_ui` |
 
-## Phase 1 — Platform Core (5 Dec) · Gate G2 · **Prompts issued 2026-12-05** · merge order P1-01 → P1-02 → P1-04 → P1-03 → P1-05
+## Phase 1 — Platform Core (5 Dec) · Gate G2 ✅ · **All 6 tasks ✅ merged 2026-12-06** · merge order P1-01 → P1-02 → P1-04 → P1-03 → P1-05 → P1-06
 | ID | Task | Member | Layer | Branch | Depends on | Status | Report |
 |---|---|---|---|---|---|---|---|
-| P1-01 | Alembic + full migrations: `identity_db` (SAD Table 3.15, architecture.md §4.1) and `emergency` schema (Table 3.17, §4.3); `migrate-identity`/`migrate-emergency` jobs in the default profile; `make migrate`; CI "Alembic single head" | Shahd | db | `feat/P1-01-migrations-identity-emergency` | G1 ✅ | 🟦 | — |
-| P1-02 | Alembic + full migrations: `civic` schema (Table 3.16, §4.2: GiST, partial uniques, 2 MVs owned by `civic_svc`); deterministic seed manifest (departments, 5 categories, 4 Cairo zones, crews, user ids) + `civic.seed`; `migrate-civic` + `seed` jobs | Youstina | db | `feat/P1-02-migrations-civic-seed` | G1 ✅ | 🟦 | — |
-| P1-03 | Identity **Session** (login, refresh rotation, logout, JWKS, RS256) + `GET /me`; `citypulse_common.auth` (JWKS cache, `require_roles`, D-M3-18 codes); `identity.cli seed-users/create-staff` + `seed-identity` job; web login + session refresh + `RequireRole` + console shell | Zeyad | backend + web | `feat/P1-03-session-auth` | P1-01, P1-02 (start with fakes) | 🟦 | — |
-| P1-04 | Worker runtime (consumer groups, XACK after commit, `XAUTOCLAIM`, DLQ after 5, timers, per-module pools, graceful stop) + `citypulse_common.streams` envelope + testcontainers integration harness + gateway finish (SPA fallback, security headers, no Twilio path) + console built into the gateway image + `make smoke/test-integration/openapi` | Moaz | worker + gateway + tests | `feat/P1-04-gateway-worker-runtime` | P1-01, P1-02 (harness) | 🟦 | — |
-| P1-05 | Mobile core: Dio client + single-flight refresh, problem+json mapping, secure session store + restore, real login screen, real role guard, location service (mock detection), WS client base (first-frame auth, back-off) | David | mobile | `feat/P1-05-mobile-core` | P1-03 (live test) | 🟦 | — |
+| P1-01 | Alembic + full migrations: `identity_db` (SAD Table 3.15, architecture.md §4.1) and `emergency` schema (Table 3.17, §4.3); `migrate-identity`/`migrate-emergency` jobs in the default profile; `make migrate`; CI "Alembic single head" | Shahd | db | `feat/P1-01-migrations-identity-emergency` | G1 ✅ | ✅ | [`P1-01_REPORT.md`](reports/P1-01_REPORT.md) · PR #15 `e657bf9` · ERD refresh + `audit_log` REVOKE → follow-ups (P7-05, P6-04) |
+| P1-02 | Alembic + full migrations: `civic` schema (Table 3.16, §4.2: GiST, partial uniques, 2 MVs owned by `civic_svc`); deterministic seed manifest (departments, 5 categories, 4 Cairo zones, crews, user ids) + `civic.seed`; `migrate-civic` + `seed` jobs | Youstina | db | `feat/P1-02-migrations-civic-seed` | G1 ✅ | ✅ | [`P1-02_REPORT.md`](reports/P1-02_REPORT.md) · PR #17 `6cf9f59` + #18 · seed insert-missing-only (D-M3-21); `severity DEFAULT 'MEDIUM'`; heatmap filter rule (D-M3-24) |
+| P1-03 | Identity **Session** (login, refresh rotation, logout, JWKS, RS256) + `GET /me`; `citypulse_common.auth` (JWKS cache, `require_roles`, D-M3-18 codes); `identity.cli seed-users/create-staff` + `seed-identity` job; web login + session refresh + `RequireRole` + console shell | Zeyad | backend + web | `feat/P1-03-session-auth` | P1-01, P1-02 (start with fakes) | ✅ | [`P1-03_REPORT.md`](reports/P1-03_REPORT.md) · PR #20 `5417a3c` · web refresh token in `sessionStorage` (architecture §13); `JWT_PUBLIC_PREVIOUS_SECRET` |
+| P1-04 | Worker runtime (consumer groups, XACK after commit, `XAUTOCLAIM`, DLQ after 5, timers, per-module pools, graceful stop) + `citypulse_common.streams` envelope + testcontainers integration harness + gateway finish (SPA fallback, security headers, no Twilio path) + console built into the gateway image + `make smoke/test-integration/openapi` | Moaz | worker + gateway + tests | `feat/P1-04-gateway-worker-runtime` | P1-01, P1-02 (harness) | ✅ | [`P1-04_REPORT.md`](reports/P1-04_REPORT.md) · PR #16 `8ab6c8e` + #19 · group start id `0`, worker `stop_grace_period: 30s` (D-M3-24) |
+| P1-05 | Mobile core: Dio client + single-flight refresh, problem+json mapping, secure session store + restore, real login screen, real role guard, location service (mock detection), WS client base (first-frame auth, back-off) | David | mobile | `feat/P1-05-mobile-core` | P1-03 (live test) | ✅ | [`P1-05_REPORT.md`](reports/P1-05_REPORT.md) · PR #21 `8c42d70` · live check run by Shahd (David's laptop 8 GB → D-M3-22) |
+| P1-06 | Phase 1 wrap-up hardening from the P1-03/P1-05 reviews: `.gitattributes` LF, console-only CSP (`csp.conf`), `gen-keys` secret-directory guard + `make preflight`, redis `tmpfs /tmp`, ASCII-only phone digits; CLAUDE.md §11 + architecture §13 notes | Moaz | infra + identity + docs | `chore/P1-06-phase1-wrapup` · `docs/P1-06-notes` | P1-01..05 | ✅ | [`P1-06_REPORT.md`](reports/P1-06_REPORT.md) · PR #22 `ed49e8d` + #23 `3e3190f` |
 
-## Phase 2 — Identity & One-Time e-KYC (4 Dec) · FR-01, FR-02 · Gate G3
-| ID | Task | Member | Layer | Branch | Depends on | Status | Report |
-|---|---|---|---|---|---|---|---|
-| P2-01 | Onboarding (OTP request/verify, sign-up), Address (**Nominatim** reverse geocode: 1 req/s bucket, Redis cache, 2 s timeout, 1 retry, breaker, fake), Profile, device tokens, Job Publisher | Shahd | backend | `feat/P2-01-onboarding-api` | P1 | ⬜ | — |
-| P2-02 | KYC upload-URLs + submit + status; `worker.identity` `kyc.verify`: National ID number via OpenCV glyph pipeline + Arabic-Indic **digit classifier (ADR-014; 6/6 synthetic cards = acceptance)**, Tesseract only for name/address (best effort), face match (0.6), lazy `cv2` imports, HMAC duplicate check, AES-256-GCM vault, `UPLOAD_MISSING`, status + push | Moaz | backend + worker | `feat/P2-02-kyc-verify` | P1 | ⬜ | — |
-| P2-03 | `worker.identity` `notify.outbound`: SMS providers (`console` / `android_gateway`), push (`log` / `fcm`), retry + breaker, OTP `XDEL`; SMS gateway contract test with `respx` mock | Youstina | worker | `feat/P2-03-notify-outbound` | P1 | ⬜ | — |
-| P2-04 | Mobile onboarding A: sign-up, OTP, Uber-style address pin (`CpAddressPinPicker` on MapLibre), manual fields | David | mobile | `feat/P2-04-onboarding-account-address` | P1 | ⬜ | — |
-| P2-05 | Mobile onboarding B: guided ID scan overlay, selfie + blink liveness, presigned uploads, KYC progress/polling, token refresh on VERIFIED | Zeyad | mobile | `feat/P2-05-onboarding-kyc-capture` | P1 | ⬜ | — |
+## Phase 2 — Identity & One-Time e-KYC (Sun 6 Dec) · FR-01, FR-02 · Gate G3 · **Prompts issued 2026-12-06** · merge order P2-01 → P2-03 → P2-02 → P2-04 → P2-05
+| ID | Task | Member | Layer | Branch | Depends on | Live check by | Status | Report |
+|---|---|---|---|---|---|---|---|---|
+| P2-01 | Identity **Onboarding** (`/otp/request`, `/signup`), **Session** `/auth/password-reset`, **Address** (`/address/lookup` on Nominatim: 1 req/s Redis bucket, 7-day cache, 2 s timeout, 1 retry, breaker, `fake`; `PUT /me/address`), **Profile** (`GET /me` + address, `PUT/DELETE /me/devices`, `GET/POST/PATCH /staff`), Job Publisher (`notify.outbound`, `kyc.verify` producer API), device-token repository | Shahd | backend | `feat/P2-01-onboarding-api` | G2 ✅ | Shahd | 🟦 | — |
+| P2-02 | `citypulse_common.presign` (local SigV4 PUT/GET, 15 min); KYC `/kyc/upload-urls`, `/kyc`, `/kyc/status`; `worker.identity` `kyc.verify`: OpenCV card pipeline + Arabic-Indic **digit classifier trained in the image build (ADR-014; 6/6 synthetic numbers)**, Tesseract name/address best effort, liveness rule, face match 0.6, HMAC duplicate check, AES-256-GCM vault, `UPLOAD_MISSING`, push via `notify.outbound`; demo-card tool (`--face`, gitignored output) | Moaz | common + backend + worker | `feat/P2-02-kyc-verify` | P2-01 (publisher; fakes first) | Moaz | 🟦 | — |
+| P2-03 | `worker.identity` `notify.outbound`: templates, SMS `console` / `android_gateway`, push `log` / `fcm` (dead tokens deleted), 5 s timeout + 3 back-off retries + breaker, dedupe, OTP `XDEL` + no OTP code in the DLQ; gateway contract test with `respx` | Youstina | worker | `feat/P2-03-notify-outbound` | P2-01 (device repo; fakes first) | Youstina (+ gateway phone) | 🟦 | — |
+| P2-04 | Mobile onboarding A: sign-up (phone → OTP → name + password), forgot-password flow, onboarding hub (steps), **`CpAddressPinPicker`** (MapLibre, centre pin, 600 ms reverse-geocode, manual fallback) + address form, session adoption after sign-up | David | mobile | `feat/P2-04-onboarding-account-address` | P2-01 (live) | **Shahd** (D-M3-22) | 🟦 | — |
+| P2-05 | Mobile onboarding B: KYC intro, **`CpGuidedCameraOverlay`** ID front/back (quality checks, auto-capture), selfie + ML Kit blink liveness, compression, presigned uploads (no auth header), submit, status polling + push, token refresh on VERIFIED (D7-2), rejection retry; FCM device registration (`PUT/DELETE /me/devices`) | Zeyad | mobile | `feat/P2-05-onboarding-kyc-capture` | P2-02 (live), P2-04 (router placeholder) | Zeyad | 🟦 | — |
+
+**Phase 2 parallel rules.** Shared files are split so five branches can run at once: identity `main.py` (each task adds only its own wiring lines), `docs/api/openapi-identity.json` (regenerate with `make openapi` **after** rebasing; take `dev`'s copy on conflict and re-export), mobile `app_en.arb`/`app_ar.arb` (P2-04 keys prefixed `signup`/`otp`/`address`/`onboarding`/`reset`, P2-05 keys prefixed `kyc`/`push`; append at the end; keep both on conflict) and `lib/app/router/*` (P2-04 owns it; P2-05 changes only the `/onboarding/kyc` route builder after P2-04 is merged).
 
 ## Phase 3 — Civic Reporting & 30 m Dedup (5 Dec) · FR-03, FR-04, FR-05 · Gate G4
 | ID | Task | Member | Layer | Branch | Depends on | Status | Report |
@@ -110,7 +113,7 @@
 | P6-03 | Web admin configuration shell + Departments, Categories, Zones (polygon drawing) screens | Youstina | web | `feat/P6-03-web-admin-config` | P5 | ⬜ | — |
 | P6-04 | OpenAPI export + contract tests vs SAD Tables 4.3–4.5 (+ ADR-011 changes); QA 5.3 security tests (401/403, bucket 403, no PII in logs/dumps, call-frame sender checks); problem+json conformance incl. Nginx | Moaz | tests | `feat/P6-04-contract-security-tests` | P5 | ⬜ | — |
 | P6-05 | Cross-service integration suite (≥ 3 flows), DLQ inspect/replay CLI, worker kill/restart recovery test | Shahd | tests + worker | `feat/P6-05-integration-resilience` | P5 | ⬜ | — |
-| P6-06 | Small web task: admin **Crews & Crew members** screens (list, create, activate/deactivate, add/remove members) | Shahd | web | `feat/P6-06-web-crews-admin` | P5, P6-03 shell | ⬜ | — |
+| P6-06 | Small web task: admin **Crews & Crew members** screens (list, create, activate/deactivate, add/remove members) + **Staff accounts** screen on `GET/POST/PATCH /api/identity/staff` (built in P2-01) and a console "Set / forgot password" page on the OTP `RESET` flow | Shahd | web | `feat/P6-06-web-crews-admin` | P5, P6-03 shell | ⬜ | — |
 
 ## Phase 7 — QA Evidence, Release & Docs (8 Dec afternoon–night; 9 Dec morning buffer + submit) · Gate G8
 | ID | Task | Member | Layer | Branch | Depends on | Status | Report |
@@ -156,7 +159,12 @@
 | D-M3-18 | Shared auth guard codes: 401 `AUTH_REQUIRED` / `TOKEN_INVALID` / `TOKEN_EXPIRED` / `TOKEN_REVOKED`, 403 `AUTH_ROLE_FORBIDDEN` / `KYC_REQUIRED` (SAD Table 4.10 AUTH*/TOKEN* families); JWT `iss=citypulse-identity`, `aud=citypulse` | ✅ Recorded 2026-12-05 |
 | D-M3-19 | Migrations and seeds run on every `docker compose up`: `migrate-*`, `seed` (civic config) and `seed-identity` (staff/demo users from `infra/seed/seed_manifest.json`) are default-profile one-shot jobs; services `depends_on` them (`service_completed_successfully`); seed password from `SEED_USER_PASSWORD` (local default only) | ✅ Recorded 2026-12-05 |
 | D-M3-20 | Release PRs `dev` → `main` pass `protected-docs`; `backend`/`web`/`mobile`/`tokens` stay informational (path-filtered) but **must be green before any merge** (team rule) | ✅ Recorded 2026-12-05 |
-| HW | Android = primary daily/demo target; Moaz runs optional iOS check on a Mac (H-04, P7-06); all laptops 16 GB+ | ✅ Recorded |
+| D-M3-21 | Civic seed is **insert-missing-only** (`ON CONFLICT DO NOTHING`, sequences reset to `max(id)`), so a manager's runtime config edits survive every `docker compose up` (amends P1-02 R5) | ✅ Recorded 2026-12-06 |
+| D-M3-22 | **8 GB laptop rule (David):** his agents never run the Docker stack and the emulator together. They verify with unit/widget tests on fakes, `dart format`, `flutter analyze`, `check_layers.sh`. **Shahd** checks out the PR branch and runs the live stack + emulator check, and pastes it into the report's §4b before the PR is merged. Same rule for any future member on ≤ 8 GB | ✅ Recorded 2026-12-06 |
+| D-M3-23 | **No refresh-token grace window and no per-IP `/auth/refresh` limit** in M3 (P1-05 §9, P1-06 §9). Clients keep single-flight refresh; `/auth/refresh` stays on the general `api_ip` limit (carrier-grade NAT) | ✅ Recorded 2026-12-06 |
+| D-M3-24 | Phase 1 as-built: consumer groups start at id `0`; worker `stop_grace_period: 30s`; previous JWT key named by `JWT_PUBLIC_PREVIOUS_SECRET`; web refresh token in `sessionStorage` (architecture §13); `tickets.severity DEFAULT 'MEDIUM'`; `mv_defect_heatmap` = current open state, P6-01 aggregates live on `civic.tickets` when `from`/`to` are given (≤ 90 days) | ✅ Recorded 2026-12-06 |
+| D-M3-25 | Phase 2 contract clarifications (no new endpoint, field, state or code — architecture §15): KYC row created at `POST /kyc`; OTP code hashed with Argon2id; `RESET` for an unknown phone returns 202 and sends nothing; staff created by `POST /staff` set their password through the OTP `RESET` flow; dead-lettered `kyc.verify` → `REJECTED` + `ID_UNREADABLE`; liveness challenge `BLINK`; notify templates; Redis keys `identity:geo:*`, `identity:notify:*` | ✅ Recorded 2026-12-06 |
+| HW | Android = primary daily/demo target; Moaz runs optional iOS check on a Mac (H-04, P7-06); Moaz + Shahd 32 GB, Youstina + Zeyad 16 GB+, **David 8 GB (D-M3-22)** | ✅ Amended 2026-12-06 |
 
 ## M3 design-change log (feeds the M3 "Design changes" section)
 | Date | Change | Reason | ADR | Status |
@@ -173,7 +181,7 @@
 | 1 | ~~Twilio SMS filtering in Egypt~~ | Moaz | Twilio dropped (ADR-011/012) | Closed 2026-12-01 |
 | 2 | ~~CV wheels on Python 3.15 (R-04)~~ | Youstina | P0-03: builds and runs on 3.15 | Closed 2026-12-04 |
 | 13 | ~~Backend CI never ran (`astral-sh/setup-uv@v10` unresolvable) since P0-02~~ | Moaz | Pinned `v10.4.2` (#13); first run green (92 tests, 9 contracts, 3 images) | Closed 2026-12-05 |
-| 3 | Laptop RAM (full stack + emulator) | All | All laptops 16 GB+; give Docker 8 GB | Resolved |
+| 3 | Laptop RAM (full stack + emulator) — **re-opened 2026-12-06:** David's laptop has 8 GB, and the stack + emulator together freeze it | David / Shahd | D-M3-22: David's agents verify offline (tests on fakes, analyze, format, layer check); Shahd runs the live check on his mobile PRs (P2-04, P3-03, …) and on his web PRs if needed (P4-04, P5-05); David reviews the result with her | **Open (managed)** |
 | 4 | M4 (ATAM) due same day | Architect | M4 drafted in Claude Project 5–8 Dec in parallel | Open |
 | 5 | ~~Private-repo rulesets need GitHub Pro~~ | Moaz | Repo made public; rulesets active | Closed 2026-12-01 |
 | 6 | Live OTP depends on one Android phone with SMS credit (R-M3-6) | Moaz | `console` provider everywhere else; phone charged and on Wi-Fi for the demo; screenshot evidence | Open |
@@ -182,15 +190,17 @@
 | 10 | Exposed credentials: SMS gateway password (pasted log) and FCM private key `a127adca…` (uploaded file) | Moaz | Delete key `a127adca…` in Google Cloud IAM → Service accounts → Keys; generate a new one in Firebase; regenerate SMS gateway password; re-share offline | Open |
 | 9 | **Schedule:** G1 closed 5 Dec ~02:00; 7 phases (P1–P7) for 5–9 Dec, strictly sequential | All | Proposed calendar below — team decides at the start of Phase 1 | Open — decision needed |
 | 11 | National ID OCR accuracy on real cards (R-07, ADR-014) | Moaz (P2-02) | Digit classifier + structure check; reject as `ID_UNREADABLE` rather than store a wrong number; retake flow; first-try rate measured in P7-03 | Open |
+| 14 | `citypulse_common.presign` was still a stub after Phase 1 | Moaz (P2-02) | P2-02 implements it once; P3-01 and P4-01 reuse it | Open — in P2-02 |
+| 15 | Follow-ups from Phase 1 reports: `audit_log` / `emergency_status_history` `REVOKE UPDATE, DELETE` and no `alembic_version` writes for runtime logins; per-service MinIO users; SSE for `kyc-private` → **P6-04**. ERD refresh (P1-01 §8) + `severity` default → **P7-05**. Storage origin in the console CSP → **P3-04** | Architect | Listed in the receiving task prompts | Open — scheduled |
 | 12 | Path-filtered required checks (`backend`, `web`, `mobile`, `tokens`) never report on PRs outside their paths → merge blocked if marked required | Moaz | Required checks on `dev`/`main` = `agent-docs` + `protected-docs` only; path-filtered jobs stay informational | Open — set in GitHub at G1 |
 
 ## Proposed calendar from G1 (team to approve)
 | Phase | Work window | Gate | Notes |
 |---|---|---|---|
-| P1 Platform core | Sat 5 Dec 10:00 → 22:00 | G2 Sat night | merge order P1-01 → P1-02 → P1-04 → P1-03 → P1-05 |
-| P2 e-KYC | Sun 6 Dec 08:00 → 18:00 | G3 Sun evening | |
-| P3 Civic report + dedup | Sun 6 Dec 18:00 → Mon 7 Dec 10:00 | G4 Mon morning | overnight phase |
-| P4 SOS + tracking + call | Mon 7 Dec 10:00 → 23:00 | G5 Mon night | largest phase; architect pre-writes prompts during P3 |
+| P1 Platform core | Sat 5 Dec 10:00 → Sun 6 Dec 02:00 | G2 ✅ Sun 6 Dec | merge order P1-01 → P1-02 → P1-04 → P1-03 → P1-05 → P1-06 |
+| P2 e-KYC | Sun 6 Dec 10:00 → 22:00 | G3 Sun night | prompts issued 09:30; live checks for David's PR by Shahd (D-M3-22) |
+| P3 Civic report + dedup | Sun 6 Dec 22:00 → Mon 7 Dec 12:00 | G4 Mon noon | overnight phase; shifted 4 h after P2 (re-planned 6 Dec) |
+| P4 SOS + tracking + call | Mon 7 Dec 12:00 → Tue 8 Dec 01:00 | G5 Tue early | largest phase; architect pre-writes prompts during P3 |
 | P5 Repair + feedback | Tue 8 Dec 07:00 → 14:00 | G6 | |
 | P6 Admin + analytics + hardening | Tue 8 Dec 14:00 → 21:00 | G7 | |
 | P7 QA evidence + release | Tue 8 Dec 21:00 → Wed 9 Dec 10:00 | G8 | code freeze Tue 21:00; M4 (ATAM) drafted in parallel by the architect from 6 Dec |

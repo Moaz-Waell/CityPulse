@@ -60,3 +60,6 @@ backend/packages/worker/spike/faces/
 
 # MCP browser tool output (P1-06)
 .playwright-mcp/
+
+# Local-only demo material (P2-02 demo ID cards with a teammate photo, test selfies). Never commit.
+local/

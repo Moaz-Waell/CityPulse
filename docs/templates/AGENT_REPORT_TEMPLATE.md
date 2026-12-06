@@ -46,6 +46,12 @@
 
 **PR CI (mandatory, D-M3-17):** paste the PR's checks after the last push, e.g. `backend ✅ · agent-docs ✅ · protected-docs ✅ · no-ai-attribution ✅` (only the ones that ran). A red or missing check = task not done.
 
+### 4b. Live verification by proxy (D-M3-22, only when the member's laptop cannot run the stack + emulator)
+| Step (from the Task Prompt's live checks) | Run by | Result | Evidence (screenshot path / output) |
+|---|---|---|---|
+| e.g. sign-up with console OTP on the emulator | Shahd | ✅ / ❌ / pending | `docs/m3/reports/assets/<TASK_ID>-live-*.png` |
+(Until Shahd has run it, write **"pending — live check by Shahd"**. The PR is not merged while a row is pending.)
+
 ## 5. Problems faced & how they were fixed
 | # | Problem | Root cause | Fix |
 |---|---|---|---|
