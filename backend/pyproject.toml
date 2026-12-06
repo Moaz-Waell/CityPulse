@@ -101,6 +101,19 @@ no_implicit_reexport = true
 strict_equality = true
 extra_checks = true
 
+# CV packages live only in the worker's optional `cv` extra (never installed in CI) and are
+# imported lazily inside functions (CLAUDE.md §2), so mypy cannot see them (P2-02).
+[[tool.mypy.overrides]]
+module = [
+    "cv2",
+    "numpy",
+    "face_recognition",
+    "face_recognition_models",
+    "pytesseract",
+    "PIL",
+]
+ignore_missing_imports = true
+
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 testpaths = ["packages", "tests"]
@@ -111,4 +124,5 @@ asyncio_default_fixture_loop_scope = "function"
 norecursedirs = [".venv", "spike", "*.egg-info"]
 markers = [
     "integration: cross-boundary tests (testcontainers; need Docker)",
+    "cv: needs the worker's `cv` extra + digit model (run inside the worker cv-test image)",
 ]

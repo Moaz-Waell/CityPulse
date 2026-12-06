@@ -28,7 +28,7 @@ PK_CONSTRAINT = "pk_kyc_records"
 _STARTABLE = (KycStatus.UNVERIFIED.value, KycStatus.REJECTED.value)
 
 
-def _constraint(exc: IntegrityError) -> str | None:
+def constraint_name(exc: IntegrityError) -> str | None:
     orig = getattr(exc, "orig", None)
     name = getattr(orig, "constraint_name", None)  # asyncpg via SQLAlchemy's adapter
     if name is None:
@@ -123,7 +123,7 @@ class SqlKycRepository:
                 await session.flush()  # surface a PK clash before anything is published
                 await publish()  # raises → the context manager rolls back
         except IntegrityError as exc:
-            if _constraint(exc) == PK_CONSTRAINT:
+            if constraint_name(exc) == PK_CONSTRAINT:
                 return SubmitOutcome.RECORD_ID_TAKEN
             raise
         return SubmitOutcome.SUBMITTED

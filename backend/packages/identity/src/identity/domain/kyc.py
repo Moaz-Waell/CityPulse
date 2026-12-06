@@ -12,7 +12,7 @@ transaction that commits only after the publish succeeded.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Final
@@ -87,6 +87,33 @@ def face_match_score(distance: float) -> float:
 
 def push_dedupe_key(kyc_record_id: UUID, status: KycRecordStatus) -> str:
     return f"kyc:{kyc_record_id}:{status.value}"
+
+
+#: notify.push templates (architecture.md §15) and the app screen they open.
+PUSH_VERIFIED: Final = "KYC_VERIFIED"
+PUSH_REJECTED: Final = "KYC_REJECTED"
+PUSH_DEEP_LINK: Final = "citypulse://onboarding/kyc"
+
+
+@dataclass(frozen=True, slots=True)
+class KycVerdict:
+    """What the ``kyc.verify`` consumer writes for one attempt. PII fields are ciphertext only."""
+
+    status: KycRecordStatus
+    rejection: KycRejection | None
+    national_id_encrypted: bytes | None = field(default=None, repr=False)
+    national_id_hmac: bytes | None = field(default=None, repr=False)
+    ocr_fields_encrypted: bytes | None = field(default=None, repr=False)
+    face_match_score: float | None = None
+    liveness_passed: bool | None = None
+
+    def __post_init__(self) -> None:
+        if (self.status is KycRecordStatus.REJECTED) != (self.rejection is not None):
+            raise ValueError("a REJECTED verdict needs a rejection code, and only it")
+        if self.status is KycRecordStatus.PENDING:
+            raise ValueError("a verdict is VERIFIED or REJECTED")
+        if self.national_id_hmac is not None and self.status is not KycRecordStatus.VERIFIED:
+            raise ValueError("national_id_hmac is stored on VERIFIED records only")
 
 
 # ---------------------------------------------------------------- errors

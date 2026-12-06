@@ -1,8 +1,11 @@
-"""Registration: identity registers notify.outbound, the others nothing yet; duplicates are
-refused."""
+"""Registration: identity registers kyc.verify + notify.outbound, the others nothing yet;
+duplicates are refused."""
 
 from __future__ import annotations
 
+import base64
+import os
+from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
 
@@ -33,14 +36,39 @@ def test_modules_register_nothing_yet(module: str) -> None:
     assert reg.timers == []
 
 
-def test_identity_registers_the_notify_consumer() -> None:
+def worker_secrets(folder: Path) -> Path:
+    """The secret files the identity module needs at start (vault keys + storage login)."""
+    for name in ("aes_key", "hmac_key"):
+        (folder / name).write_text(base64.b64encode(os.urandom(32)).decode())
+    (folder / "minio_root_user").write_text("test-user")
+    (folder / "minio_root_password").write_text("test-password-123")
+    return folder
+
+
+def test_identity_registers_kyc_and_notify_consumers(tmp_path: Path) -> None:
     reg = registry("identity")
-    MODULES["identity"](reg, BaseServiceSettings(service_name="worker"))
-    assert [(c.stream, c.group, c.concurrency) for c in reg.consumers] == [
-        ("notify.outbound", "notify-workers", 4)
+    MODULES["identity"](
+        reg, BaseServiceSettings(service_name="worker", secrets_dir=worker_secrets(tmp_path))
+    )
+    assert [(c.stream, c.group) for c in reg.consumers] == [
+        ("kyc.verify", "kyc-workers"),
+        ("notify.outbound", "notify-workers"),
     ]
-    assert reg.consumers[0].scrub is not None
+    kyc, notify = reg.consumers
+    assert (kyc.concurrency, kyc.batch) == (1, 1)  # native code: one at a time
+    assert kyc.on_dead is not None
+    assert notify.concurrency == 4
+    assert notify.scrub is not None
     assert reg.timers == []
+
+
+def test_identity_refuses_to_start_without_vault_keys(tmp_path: Path) -> None:
+    (tmp_path / "minio_root_user").write_text("test-user")
+    (tmp_path / "minio_root_password").write_text("test-password-123")
+    with pytest.raises(RuntimeError, match="aes_key"):
+        MODULES["identity"](
+            registry("identity"), BaseServiceSettings(service_name="worker", secrets_dir=tmp_path)
+        )
 
 
 def test_runtime_collects_consumers_and_timers() -> None:
