@@ -13,6 +13,24 @@
     "admin": "Admin",
     "kit": "UI kit"
   },
+  "auth": {
+    "login": {
+      "phoneLabel": "Phone number",
+      "phoneHelp": "Your staff number, for example 01012345678.",
+      "passwordLabel": "Password",
+      "submit": "Sign in"
+    },
+    "errors": {
+      "invalidCredentials": "Wrong phone number or password. Check both and try again.",
+      "accountDisabled": "This account is disabled. Ask your manager to enable it again.",
+      "validation": "Enter your phone number and password.",
+      "rateLimited": "Too many sign-in attempts. Wait a minute, then try again.",
+      "network": "CityPulse can't be reached. Check your connection and try again.",
+      "generic": "Sign-in didn't work. Try again."
+    },
+    "signedInAs": "Signed in as {{name}}",
+    "logout": "Sign out"
+  },
   "theme": {
     "toggle": "Switch theme",
     "toDark": "Dark mode",
@@ -31,8 +49,11 @@
   "pages": {
     "login": {
       "title": "Sign in to the console",
-      "help": "Dispatchers and managers sign in with their staff phone number.",
-      "pending": "Sign-in is added in task P1-03."
+      "help": "Dispatchers and managers sign in with their staff phone number."
+    },
+    "useMobileApp": {
+      "title": "Use the CityPulse mobile app",
+      "help": "Citizens and field crews use the CityPulse app on their phone. This console is for dispatchers and managers."
     },
     "dispatcher": {
       "title": "Live SOS",

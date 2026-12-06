@@ -4,6 +4,7 @@ import 'package:citypulse_mobile/core/auth/session_controller.dart';
 import 'package:citypulse_mobile/core/auth/session_state.dart';
 import 'package:citypulse_mobile/core/design_system/dev_kit/dev_kit_screen.dart';
 import 'package:citypulse_mobile/features/auth/presentation/screens/login_screen.dart';
+import 'package:citypulse_mobile/features/auth/presentation/screens/splash_screen.dart';
 import 'package:citypulse_mobile/features/auth/presentation/screens/staff_use_web_screen.dart';
 import 'package:citypulse_mobile/features/civic_report/presentation/screens/citizen_home_screen.dart';
 import 'package:citypulse_mobile/features/crew_work_orders/presentation/screens/crew_home_screen.dart';
@@ -25,10 +26,11 @@ GoRouter appRouter(Ref ref) {
     ..onDispose(session.dispose);
 
   final router = GoRouter(
-    initialLocation: Routes.home,
+    initialLocation: Routes.splash,
     refreshListenable: session,
     redirect: (context, state) => roleRedirect(session.value, state.matchedLocation, devKitEnabled: kDebugMode),
     routes: [
+      GoRoute(path: Routes.splash, builder: (context, state) => const SplashScreen()),
       GoRoute(path: Routes.login, builder: (context, state) => const LoginScreen()),
       GoRoute(path: Routes.onboarding, builder: (context, state) => const OnboardingScreen()),
       GoRoute(path: Routes.home, builder: (context, state) => const CitizenHomeScreen()),

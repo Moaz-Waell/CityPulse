@@ -66,5 +66,5 @@
 ```
 
 ## 6. Deliverable: completion report (mandatory)
-When finished, create `docs/m3/reports/<TASK_ID>_REPORT.md` using `docs/templates/AGENT_REPORT_TEMPLATE.md`, commit it on the same branch (`docs(<scope>): add <TASK_ID> report [<TASK_ID>]`), rebase on `origin/dev`, rerun verification, and stop. Do not open or merge the PR — the member does that.
+When finished, create `docs/m3/reports/<TASK_ID>_REPORT.md` using `docs/templates/AGENT_REPORT_TEMPLATE.md`, commit it on the same branch (`docs(<scope>): add <TASK_ID> report [<TASK_ID>]`), rebase on `origin/dev`, rerun verification, and stop. Do not open or merge the PR — the member does that. No AI attribution in any commit (CLAUDE.md §10). After the member opens the PR, the report must be updated with the PR's CI results (all green).
 ```

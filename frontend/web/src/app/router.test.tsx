@@ -1,0 +1,177 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { http } from '@/shared/api/http'
+import { REFRESH_TOKEN_KEY, type Role, useSession } from '@/shared/auth/session'
+
+vi.mock('@/shared/map/worker', () => ({}))
+// jsdom has no WebGL: the console pages render the map container with a stub.
+vi.mock('react-map-gl/maplibre', () => ({
+  default: ({ children }: { children: ReactNode }) => <div data-testid="maplibre">{children}</div>,
+  AttributionControl: () => null,
+  NavigationControl: () => null,
+}))
+
+const { routes } = await import('./router')
+const { Providers } = await import('./providers')
+
+const fetchMock = vi.fn<typeof fetch>()
+const json = (body: unknown, status = 200, type = 'application/json') =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': type } })
+const problem = (status: number, code: string) =>
+  json({ type: `https://citypulse.local/problems/${code}`, title: code, status, code }, status, 'application/problem+json')
+
+const NAMES: Record<Role, string> = {
+  MANAGER: 'Mona Manager',
+  DISPATCHER: 'Dina Dispatcher',
+  CITIZEN: 'Sara Citizen',
+  WORKER: 'Omar Roads Worker',
+}
+
+const loginResponse = (role: Role) =>
+  json({
+    access_token: 'access-1',
+    refresh_token: 'refresh-1',
+    expires_in: 900,
+    user: { id: `id-${role}`, full_name: NAMES[role], role, kyc_status: 'VERIFIED' },
+  })
+
+beforeEach(() => vi.stubGlobal('fetch', fetchMock))
+afterEach(() => {
+  fetchMock.mockReset()
+  vi.unstubAllGlobals()
+  useSession.getState().clear()
+})
+
+function renderAt(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  render(
+    <Providers>
+      <RouterProvider router={router} />
+    </Providers>,
+  )
+  return router
+}
+
+async function signInAs(role: Role) {
+  fetchMock.mockResolvedValueOnce(loginResponse(role))
+  const router = renderAt('/login')
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText('Phone number'), '01000000001')
+  await user.type(screen.getByLabelText('Password'), 'CityPulse-dev-2026')
+  await user.click(screen.getByRole('button', { name: 'Sign in' }))
+  return router
+}
+
+function signedIn(role: Role) {
+  useSession.getState().setSession({
+    accessToken: 'stale-access',
+    refreshToken: 'refresh-1',
+    user: { id: `id-${role}`, fullName: NAMES[role], role, kycStatus: 'VERIFIED' },
+  })
+}
+
+describe('login redirects by role', () => {
+  it('MANAGER lands on /civic with the manager nav, name and sign out', async () => {
+    const router = await signInAs('MANAGER')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/civic'))
+    const [, init] = fetchMock.mock.calls[0]!
+    expect(fetchMock.mock.calls[0]![0]).toBe('/api/identity/auth/login')
+    expect(init?.body).toBe('{"phone_number":"01000000001","password":"CityPulse-dev-2026"}')
+    const nav = await screen.findByRole('navigation', { name: 'Console' })
+    expect(within(nav).getByRole('link', { name: 'Triage' })).toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Live SOS' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('console-user')).toHaveTextContent('Mona Manager')
+    expect(window.sessionStorage.getItem(REFRESH_TOKEN_KEY)).toBe('refresh-1')
+    expect(useSession.getState().accessToken).toBe('access-1')
+  })
+
+  it('DISPATCHER lands on /dispatcher and sees only Live SOS', async () => {
+    const router = await signInAs('DISPATCHER')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/dispatcher'))
+    const nav = await screen.findByRole('navigation', { name: 'Console' })
+    expect(within(nav).getByRole('link', { name: 'Live SOS' })).toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Civic map' })).not.toBeInTheDocument()
+  })
+
+  it.each(['CITIZEN', 'WORKER'] as const)('%s is sent to /use-mobile-app', async (role) => {
+    const router = await signInAs(role)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/use-mobile-app'))
+    expect(await screen.findByRole('heading', { name: 'Use the CityPulse mobile app' })).toBeInTheDocument()
+  })
+
+  it('shows INVALID_CREDENTIALS in plain language and stays on /login', async () => {
+    fetchMock.mockResolvedValueOnce(problem(401, 'INVALID_CREDENTIALS'))
+    const router = renderAt('/login')
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Phone number'), '01000000001')
+    await user.type(screen.getByLabelText('Password'), 'wrong-pass-1')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wrong phone number or password. Check both and try again.')
+    expect(router.state.location.pathname).toBe('/login')
+    expect(fetchMock).toHaveBeenCalledTimes(1) // no refresh attempt for a login 401
+  })
+
+  it('shows ACCOUNT_DISABLED in plain language', async () => {
+    fetchMock.mockResolvedValueOnce(problem(403, 'ACCOUNT_DISABLED'))
+    renderAt('/login')
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Phone number'), '01000000001')
+    await user.type(screen.getByLabelText('Password'), 'CityPulse-dev-2026')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('This account is disabled.')
+  })
+})
+
+describe('guards and session end', () => {
+  it('a signed-out visit to /civic goes to /login', () => {
+    const router = renderAt('/civic')
+    expect(router.state.location.pathname).toBe('/login')
+  })
+
+  it('MANAGER opening /dispatcher is sent to their home page', () => {
+    signedIn('MANAGER')
+    const router = renderAt('/dispatcher')
+    expect(router.state.location.pathname).toBe('/civic')
+  })
+
+  it('DISPATCHER opening a manager page is sent to /dispatcher', () => {
+    signedIn('DISPATCHER')
+    const router = renderAt('/analytics')
+    expect(router.state.location.pathname).toBe('/dispatcher')
+  })
+
+  it('a failed refresh after a 401 ends on /login', async () => {
+    signedIn('MANAGER')
+    const router = renderAt('/civic')
+    expect(router.state.location.pathname).toBe('/civic')
+    fetchMock.mockResolvedValueOnce(problem(401, 'TOKEN_EXPIRED')).mockResolvedValueOnce(problem(401, 'TOKEN_REVOKED'))
+    await act(async () => {
+      await http('/civic/tickets').catch(() => undefined)
+    })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    expect(await screen.findByRole('heading', { name: 'Sign in to the console' })).toBeInTheDocument()
+  })
+
+  it('sign out calls /auth/logout and returns to /login', async () => {
+    signedIn('DISPATCHER')
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    const router = renderAt('/dispatcher')
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    expect(fetchMock.mock.calls[0]![0]).toBe('/api/identity/auth/logout')
+  })
+
+  it('a reloaded tab restores the session from sessionStorage and stays on the page', async () => {
+    window.sessionStorage.setItem(REFRESH_TOKEN_KEY, 'refresh-1')
+    useSession.setState({ status: 'restoring', accessToken: null, user: null })
+    fetchMock
+      .mockResolvedValueOnce(json({ access_token: 'access-2', refresh_token: 'refresh-2' }))
+      .mockResolvedValueOnce(json({ id: 'id-M', full_name: 'Mona Manager', role: 'MANAGER', kyc_status: 'VERIFIED', address: null }))
+    const router = renderAt('/triage')
+    await waitFor(() => expect(screen.getByTestId('console-user')).toHaveTextContent('Mona Manager'))
+    expect(router.state.location.pathname).toBe('/triage')
+  })
+})

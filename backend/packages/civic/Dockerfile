@@ -29,6 +29,10 @@ RUN --mount=type=cache,target=/root/.cache/uv     uv sync --frozen --no-dev --no
 FROM ${PYTHON_IMAGE} AS runtime
 RUN apt-get update     && apt-get install -y --no-install-recommends curl     && rm -rf /var/lib/apt/lists/*     && groupadd --system --gid 10001 app     && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
+# Alembic: run by the one-shot compose job migrate-civic (admin login), never by the service.
+# The seed job (python -m civic.seed) uses the installed package + the manifest mounted at /seed.
+COPY --from=builder /src/packages/civic/alembic.ini /app/alembic.ini
+COPY --from=builder /src/packages/civic/migrations /app/migrations
 ENV PATH="/app/.venv/bin:$PATH"     PYTHONUNBUFFERED=1     PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
 USER app

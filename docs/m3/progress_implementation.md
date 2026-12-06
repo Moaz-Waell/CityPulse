@@ -3,7 +3,7 @@
 > **Repo path:** `docs/m3/progress_implementation.md` · Separate from `docs/project/progress.md` (which tracks M1/M2/M4 documents).
 > **Updated only by the orchestrator** (Moaz, after the architect verifies a report) on `dev` — never by coding agents, never on feature branches (prevents merge conflicts).
 > **Deadline:** M3 + M4 due **Wed 9 Dec 2026**. Target: code freeze **Tue 8 Dec 18:00**.
-> Last update: 2026-12-04 (21:00) — **Phase 0 complete: P0-01..P0-05 verified and squash-merged to `dev`** (#5 `9a1aef0`, #6 `f86b7f4`, #7 `e9b5b6e`, #8 `225c92e`, #9 `2beef6a`). Architect wrap-up PR (`docs/P0-wrapup-architect-fixes`: tokens v1.1, ADR-014, doc sync) → then **Gate G1** on 2 laptops. Phase 1 prompts are issued only after G1 passes. Phases stay strictly sequential (D-M3-9 rejected).
+> Last update: 2026-12-05 (03:00) — **Gate G1 passed** (Moaz + Shahd laptops). Phase 0 wrap-up #10, G1 goldens #11 and CI fix #13 merged to `dev`; release PR #12 (`dev` → `main`) green, waiting for Shahd's approval + merge commit, then tag `m3-phase-0`. **Phase 1 prompts P1-01..P1-05 issued** (`docs/m3/tasks/P1-0X.md`) with the pre-Phase-1 PR (no-AI-attribution rule D-M3-17). Merge order P1-01 → P1-02 → P1-04 → P1-03 → P1-05. Phases stay strictly sequential.
 
 ## Status legend
 `⬜ Not started` · `🟦 Prompt issued` · `🟨 In progress` · `🟪 Report submitted / awaiting re-check` · `🟥 Changes requested` · `✅ Verified & merged to dev` · `⛔ Blocked`
@@ -25,7 +25,7 @@
 |---|---|---|
 | **G0** | Team confirms kickoff plan + open decisions D-M3-1..8 | ✅ 2026-11-29 |
 | **GH** | Human setup H-01..H-05 done and check outputs verified by architect; zero-cost ADR PR merged | ✅ 2026-12-02 |
-| **G1** | Phase 0 merged; on a **clean clone of `dev`**: `make keys && docker compose up -d --build` → all containers healthy, `make smoke` green (3 services 200 via gateway); web `/_kit` + mobile `/dev/kit` run; confirmed on ≥ 2 laptops (Moaz + one other) | 🟨 Phase 0 merged 2026-12-04; wrap-up PR + 2-laptop check pending (steps: `docs/m3/G1_CHECKLIST.md`) |
+| **G1** | Phase 0 merged; on a **clean clone of `dev`**: `make keys && docker compose up -d --build` → all containers healthy, `make smoke` green (3 services 200 via gateway); web `/_kit` + mobile `/dev/kit` run; confirmed on ≥ 2 laptops (Moaz + one other) | ✅ 2026-12-05 — clean clone on Moaz + Shahd laptops: 8 containers healthy, strict smoke 3×200, worker CV libs + Tesseract ara/eng, web build, mobile 123 tests + `/dev/kit` on API 37 emulator; backend CI fixed (#13, first real run: 92 tests, 9 contracts) |
 | **G2** | Phase 1 merged; login works mobile + web against local stack; worker consumes a test stream | ⬜ |
 | **G3** | Phase 2 merged; full e-KYC onboarding demo (FR-01, FR-02) | ⬜ |
 | **G4** | Phase 3 merged; civic report + 30 m dedup demo (FR-03..05) | ⬜ |
@@ -57,14 +57,14 @@
 | P0-04 | React app scaffold (structure, Tailwind v4 + tokens.css, fonts, base `Cp*` components, theme switch, ESLint boundaries, Vitest, web CI) + `MapContainer` on MapLibre/OpenFreeMap | Zeyad | web | `feat/P0-04-web-scaffold` | GH ✅ | ✅ | [`P0-04_REPORT.md`](reports/P0-04_REPORT.md) · PR #8 `225c92e` · receipt dark tokens + doc conflicts → wrap-up PR |
 | P0-05 | Flutter app scaffold (structure, flavors/env incl. `MAP_STYLE_URL`, theme from `tokens.g.dart`, base `Cp*` widgets, go_router shell, l10n, layer check, mobile CI); MapLibre package choice; Firebase wiring that builds **with or without** `google-services.json` | David | mobile | `feat/P0-05-mobile-scaffold` | GH ✅ | ✅ | [`P0-05_REPORT.md`](reports/P0-05_REPORT.md) · PR #9 `2beef6a` · `phosphoricons_flutter`, `maplibre_gl` 0.28.1, `material_ui` |
 
-## Phase 1 — Platform Core (3 Dec) · Gate G2
+## Phase 1 — Platform Core (5 Dec) · Gate G2 · **Prompts issued 2026-12-05** · merge order P1-01 → P1-02 → P1-04 → P1-03 → P1-05
 | ID | Task | Member | Layer | Branch | Depends on | Status | Report |
 |---|---|---|---|---|---|---|---|
-| P1-01 | Alembic setup + full migrations: `identity_db` (Table 3.13) and `emergency` schema (Table 3.15); `migrate-*` compose jobs | Shahd | db | `feat/P1-01-migrations-identity-emergency` | P0-01, P0-02 | ⬜ | — |
-| P1-02 | Alembic + full migrations: `civic` schema (Table 3.14, GiST, partial uniques, MVs); deterministic seed (departments, 5 categories, zones, crews) from `infra/seed/seed_manifest.json` | Youstina | db | `feat/P1-02-migrations-civic-seed` | P0-01, P0-02 | ⬜ | — |
-| P1-03 | Identity **Session** controller (login, refresh rotation, logout, JWKS, RS256 token issuer), staff/demo user CLI from seed manifest; web login + session + `RequireRole` + console shell | Zeyad | backend + web | `feat/P1-03-session-auth` | P1-01 (start with fakes) | ⬜ | — |
-| P1-04 | Nginx final routing & limits (SAD Table 4.2), worker runtime (groups, retries, `XAUTOCLAIM`, DLQ after 5, timers, per-module pools, graceful stop), testcontainers integration harness, `make smoke` | Moaz | gateway + worker + tests | `feat/P1-04-gateway-worker-runtime` | P0-01, P0-02 | ⬜ | — |
-| P1-05 | Mobile core: dio client + refresh interceptor, problem+json mapping, secure session store, login screen, JWT claims, real role guard, location service, WS client base (first-frame auth, reconnect) | David | mobile | `feat/P1-05-mobile-core` | P0-05 | ⬜ | — |
+| P1-01 | Alembic + full migrations: `identity_db` (SAD Table 3.15, architecture.md §4.1) and `emergency` schema (Table 3.17, §4.3); `migrate-identity`/`migrate-emergency` jobs in the default profile; `make migrate`; CI "Alembic single head" | Shahd | db | `feat/P1-01-migrations-identity-emergency` | G1 ✅ | 🟦 | — |
+| P1-02 | Alembic + full migrations: `civic` schema (Table 3.16, §4.2: GiST, partial uniques, 2 MVs owned by `civic_svc`); deterministic seed manifest (departments, 5 categories, 4 Cairo zones, crews, user ids) + `civic.seed`; `migrate-civic` + `seed` jobs | Youstina | db | `feat/P1-02-migrations-civic-seed` | G1 ✅ | 🟦 | — |
+| P1-03 | Identity **Session** (login, refresh rotation, logout, JWKS, RS256) + `GET /me`; `citypulse_common.auth` (JWKS cache, `require_roles`, D-M3-18 codes); `identity.cli seed-users/create-staff` + `seed-identity` job; web login + session refresh + `RequireRole` + console shell | Zeyad | backend + web | `feat/P1-03-session-auth` | P1-01, P1-02 (start with fakes) | 🟦 | — |
+| P1-04 | Worker runtime (consumer groups, XACK after commit, `XAUTOCLAIM`, DLQ after 5, timers, per-module pools, graceful stop) + `citypulse_common.streams` envelope + testcontainers integration harness + gateway finish (SPA fallback, security headers, no Twilio path) + console built into the gateway image + `make smoke/test-integration/openapi` | Moaz | worker + gateway + tests | `feat/P1-04-gateway-worker-runtime` | P1-01, P1-02 (harness) | 🟦 | — |
+| P1-05 | Mobile core: Dio client + single-flight refresh, problem+json mapping, secure session store + restore, real login screen, real role guard, location service (mock detection), WS client base (first-frame auth, back-off) | David | mobile | `feat/P1-05-mobile-core` | P1-03 (live test) | 🟦 | — |
 
 ## Phase 2 — Identity & One-Time e-KYC (4 Dec) · FR-01, FR-02 · Gate G3
 | ID | Task | Member | Layer | Branch | Depends on | Status | Report |
@@ -152,6 +152,10 @@
 | D-M3-14 | Shared problem codes: `VALIDATION_FAILED` + `INTERNAL_ERROR` (SAD), plus `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `HTTP_ERROR`; `type` URI `https://citypulse.local/problems/<kebab>`; "6 rules = 9 import-linter contracts" accepted | ✅ Recorded 2026-12-04 |
 | D-M3-15 | Client packages: `phosphoricons_flutter` (replaces `phosphor_flutter`, which fails on Flutter 3.50), `maplibre_gl` 0.28.1, `material_ui`; web fonts via `@fontsource`; receipt icons hourglass-medium / check-circle / arrow-fat-up / warning-circle on both clients | ✅ Recorded 2026-12-04 |
 | D-M3-16 | **Docs single-writer rule:** protected docs change only in one architect `docs/*` PR per gate (see "Doc sync protocol"); CI job `protected-docs` fails any other branch that touches them | ✅ Recorded 2026-12-04 |
+| D-M3-17 | **No AI attribution** in commits or PR text (no AI `Co-Authored-By`, no "Generated with …", no session links); `.claude/settings.json` `attribution` off; CLAUDE.md §10 + rule 11; Cursor rule; CI job `no-ai-attribution` (script `.github/scripts/check-ai-attribution.sh`) | ✅ Recorded 2026-12-05 |
+| D-M3-18 | Shared auth guard codes: 401 `AUTH_REQUIRED` / `TOKEN_INVALID` / `TOKEN_EXPIRED` / `TOKEN_REVOKED`, 403 `AUTH_ROLE_FORBIDDEN` / `KYC_REQUIRED` (SAD Table 4.10 AUTH*/TOKEN* families); JWT `iss=citypulse-identity`, `aud=citypulse` | ✅ Recorded 2026-12-05 |
+| D-M3-19 | Migrations and seeds run on every `docker compose up`: `migrate-*`, `seed` (civic config) and `seed-identity` (staff/demo users from `infra/seed/seed_manifest.json`) are default-profile one-shot jobs; services `depends_on` them (`service_completed_successfully`); seed password from `SEED_USER_PASSWORD` (local default only) | ✅ Recorded 2026-12-05 |
+| D-M3-20 | Release PRs `dev` → `main` pass `protected-docs`; `backend`/`web`/`mobile`/`tokens` stay informational (path-filtered) but **must be green before any merge** (team rule) | ✅ Recorded 2026-12-05 |
 | HW | Android = primary daily/demo target; Moaz runs optional iOS check on a Mac (H-04, P7-06); all laptops 16 GB+ | ✅ Recorded |
 
 ## M3 design-change log (feeds the M3 "Design changes" section)
@@ -168,6 +172,7 @@
 |---|---|---|---|---|
 | 1 | ~~Twilio SMS filtering in Egypt~~ | Moaz | Twilio dropped (ADR-011/012) | Closed 2026-12-01 |
 | 2 | ~~CV wheels on Python 3.15 (R-04)~~ | Youstina | P0-03: builds and runs on 3.15 | Closed 2026-12-04 |
+| 13 | ~~Backend CI never ran (`astral-sh/setup-uv@v10` unresolvable) since P0-02~~ | Moaz | Pinned `v10.4.2` (#13); first run green (92 tests, 9 contracts, 3 images) | Closed 2026-12-05 |
 | 3 | Laptop RAM (full stack + emulator) | All | All laptops 16 GB+; give Docker 8 GB | Resolved |
 | 4 | M4 (ATAM) due same day | Architect | M4 drafted in Claude Project 5–8 Dec in parallel | Open |
 | 5 | ~~Private-repo rulesets need GitHub Pro~~ | Moaz | Repo made public; rulesets active | Closed 2026-12-01 |
@@ -175,9 +180,22 @@
 | 7 | WebRTC through strict mobile NAT (R-M3-7) | Shahd / David / Youstina | Demo devices on same Wi-Fi/hotspot; optional TURN via `WEBRTC_ICE_SERVERS`; `fake` provider in CI | Open |
 | 8 | Single demo laptop (R-M3-8) | Moaz | Second member (Shahd) rehearses full demo on her laptop by 8 Dec | Open |
 | 10 | Exposed credentials: SMS gateway password (pasted log) and FCM private key `a127adca…` (uploaded file) | Moaz | Delete key `a127adca…` in Google Cloud IAM → Service accounts → Keys; generate a new one in Firebase; regenerate SMS gateway password; re-share offline | Open |
-| 9 | **Schedule:** Phase 0 closed 4 Dec evening; 7 phases (P1–P7) remain for 5–9 Dec with phases strictly sequential → needs **≈ 1.5 phases per day**, not 1 | All | Issue each phase's prompts the moment its gate passes; short reports, fast verification; architect proposes a compressed calendar with the Phase 1 prompts (team decides) | Open — decision needed at G1 |
+| 9 | **Schedule:** G1 closed 5 Dec ~02:00; 7 phases (P1–P7) for 5–9 Dec, strictly sequential | All | Proposed calendar below — team decides at the start of Phase 1 | Open — decision needed |
 | 11 | National ID OCR accuracy on real cards (R-07, ADR-014) | Moaz (P2-02) | Digit classifier + structure check; reject as `ID_UNREADABLE` rather than store a wrong number; retake flow; first-try rate measured in P7-03 | Open |
 | 12 | Path-filtered required checks (`backend`, `web`, `mobile`, `tokens`) never report on PRs outside their paths → merge blocked if marked required | Moaz | Required checks on `dev`/`main` = `agent-docs` + `protected-docs` only; path-filtered jobs stay informational | Open — set in GitHub at G1 |
+
+## Proposed calendar from G1 (team to approve)
+| Phase | Work window | Gate | Notes |
+|---|---|---|---|
+| P1 Platform core | Sat 5 Dec 10:00 → 22:00 | G2 Sat night | merge order P1-01 → P1-02 → P1-04 → P1-03 → P1-05 |
+| P2 e-KYC | Sun 6 Dec 08:00 → 18:00 | G3 Sun evening | |
+| P3 Civic report + dedup | Sun 6 Dec 18:00 → Mon 7 Dec 10:00 | G4 Mon morning | overnight phase |
+| P4 SOS + tracking + call | Mon 7 Dec 10:00 → 23:00 | G5 Mon night | largest phase; architect pre-writes prompts during P3 |
+| P5 Repair + feedback | Tue 8 Dec 07:00 → 14:00 | G6 | |
+| P6 Admin + analytics + hardening | Tue 8 Dec 14:00 → 21:00 | G7 | |
+| P7 QA evidence + release | Tue 8 Dec 21:00 → Wed 9 Dec 10:00 | G8 | code freeze Tue 21:00; M4 (ATAM) drafted in parallel by the architect from 6 Dec |
+
+Rule to keep this: the architect writes phase N+1 prompts while phase N is coding; the wrap-up docs PR + next prompts land together, minutes after a gate passes.
 
 ## Doc sync protocol (D-M3-16) — how the protected docs stay current without merge conflicts
 1. **Coding agents never edit** `CLAUDE.md`, `AGENTS.md`, `docs/project/*`, `docs/adr/*`, `docs/m3/progress_implementation.md`, `docs/m3/M3_*.md`, `docs/m3/tasks/*`, `docs/design/*`, `frontend/design-tokens/design-tokens.json` (CLAUDE.md rule 3). They write proposals in their report §9; the report file itself lives in `docs/m3/reports/` and is allowed. The `protected-docs` CI job fails any non-`docs/*` branch that touches a protected path.

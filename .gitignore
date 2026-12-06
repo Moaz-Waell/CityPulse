@@ -57,3 +57,6 @@ infra/backups/*
 
 # P0-03 CV spike: local-only face photos (never commit)
 backend/packages/worker/spike/faces/
+
+# MCP browser tool output (P1-06)
+.playwright-mcp/

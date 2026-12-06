@@ -4,7 +4,7 @@
 > `AGENTS.md` is an exact copy of this file (`make sync-agent-docs`; CI fails if they differ). Cursor also loads `.cursor/rules/00-citypulse.mdc`, which only says "Follow CLAUDE.md".
 > **Source of truth order** (higher wins): your **Task Prompt** → this file → `docs/adr/ADR-0xx` (M3 design changes) → `docs/project/architecture.md` → `docs/project/SAD.md` (M2 final text) → `docs/project/project_overview.md` → `docs/design/DESIGN_SYSTEM.md`.
 > If two sources disagree, **stop and report it** in your `<TASK_ID>_REPORT.md` instead of guessing.
-> Last revised: 2026-12-04 — Phase 0 wrap-up: as-built pins (MinIO `pgsty`, Python 3.15 everywhere, client packages), shared problem codes, ADR-014 (National ID digit recognizer), protected-docs CI check. Earlier: zero-cost provider stack (ADR-011, ADR-012, ADR-013); ADR-010 is superseded.
+> Last revised: 2026-12-06 — Phase 1 wrap-up (P1-06): §11 local setup notes. 2026-12-05 — Phase 1 kickoff: §10 git/commit/PR rules incl. **no AI attribution** (D-M3-17), shared auth codes (D-M3-18), migrations/seed as default-profile compose jobs. 2026-12-04 — Phase 0 wrap-up: as-built pins (MinIO `pgsty`, Python 3.15 everywhere, client packages), shared problem codes, ADR-014 (National ID digit recognizer), protected-docs CI check. Earlier: zero-cost provider stack (ADR-011, ADR-012, ADR-013); ADR-010 is superseded.
 
 ---
 
@@ -23,14 +23,15 @@ Civic defect reporting + real-time emergency SOS for Egyptian cities. Course pro
 
 1. **Stay inside your task scope.** Only create/edit files listed or clearly implied by your Task Prompt. If you must touch anything else, list it under "Out-of-scope edits" in your report with the reason.
 2. **Never push to `main` or `dev`.** Work only on the branch named in your Task Prompt. Never force-push a shared branch. Never rewrite history that is already pushed.
-3. **Never edit these files** (propose changes in your report §9 instead): `CLAUDE.md`, `AGENTS.md`, `docs/project/*`, `docs/adr/*`, `docs/m3/progress_implementation.md`, `docs/m3/M3_*.md`, `docs/m3/tasks/*`, `docs/templates/*`, `docs/design/*`, `frontend/design-tokens/*` (token JSON + generator), existing Alembic revision files, anything in `docs/diagrams/`. The CI job `protected-docs` fails any non-`docs/*` branch that touches the doc/token paths; only the architect's wrap-up PR changes them (D-M3-16). Your own `docs/m3/reports/<TASK_ID>_REPORT.md` is always allowed.
+3. **Never edit these files** (propose changes in your report §9 instead): `CLAUDE.md`, `AGENTS.md`, `docs/project/*`, `docs/adr/*`, `docs/m3/progress_implementation.md`, `docs/m3/M3_*.md`, `docs/m3/tasks/*`, `docs/templates/*`, `docs/design/*`, `frontend/design-tokens/*` (token JSON + generator), `.github/workflows/repo.yml`, `.github/scripts/*`, `.claude/settings.json`, `.cursor/rules/*`, existing Alembic revision files, anything in `docs/diagrams/`. The CI job `protected-docs` fails any non-`docs/*` branch that touches the doc/token paths; only the architect's wrap-up PR changes them (D-M3-16). Your own `docs/m3/reports/<TASK_ID>_REPORT.md` is always allowed.
 4. **Never commit secrets.** No keys, tokens, passwords, `.env`, `google-services.json`, service-account JSON, the team secrets `.txt`, or files in `infra/secrets/`. Use `.env.example` with placeholder values. The repo is **public**.
 5. **Never log PII.** Phone numbers, National ID, OCR fields, names on ID, tokens, OTP codes (except the dev `ConsoleSmsSender`, §9), presigned URLs, passwords, and WebRTC SDP/ICE payloads never appear in logs, errors, or API responses where the SAD says they must not (e.g., `reporter_phone` is **never** returned by any API).
 6. **No cross-service imports, no cross-service database access.** A service reads/writes only its own store (§4). Services talk via REST or Redis Streams/Pub-Sub only.
 7. **No new architectural elements** (new container, queue technology, database, external SaaS, framework) without an ADR. If your task seems to need one, stop and say so in your report.
-8. **Do not invent endpoints, fields, states, or error codes.** Use the exact names from SAD Section 4 (Tables 4.3–4.11), the Data View (Tables 3.13–3.19), the state tables (1.3 civic, 1.4 emergency), and the M3 ADRs (ADR-011 adds the `call.*` WebSocket frames and removes the Twilio webhook). If something is genuinely missing, add it to "Unresolved issues" in your report.
+8. **Do not invent endpoints, fields, states, or error codes.** Use the exact names from SAD Section 4 (Tables 4.3–4.11), the Data View (Tables 3.15 identity, 3.16 civic, 3.17 emergency, 3.18 Redis, 3.19 buckets — column-level detail in `architecture.md` §4 and the ERD `.puml` files), the state tables (1.3 civic, 1.4 emergency), and the M3 ADRs (ADR-011 adds the `call.*` WebSocket frames and removes the Twilio webhook). If something is genuinely missing, add it to "Unresolved issues" in your report.
 9. **Verify before claiming done.** Run every Verification Command in your Task Prompt and paste the real output summary in your report. "Should work" is not evidence.
 10. **Always finish by writing `docs/m3/reports/<TASK_ID>_REPORT.md`** using `docs/templates/AGENT_REPORT_TEMPLATE.md`.
+11. **No AI attribution, ever** (§10): no `Co-Authored-By`/`Co-authored-by` trailer naming an AI tool, no "Generated with …" line, no session link, in any commit message or PR title/body.
 
 ---
 
@@ -135,10 +136,10 @@ Cross-store user references are **logical** (UUID from JWT `sub`), never foreign
 
 ### 4.4 Migrations
 - **Alembic per owner:** `packages/identity/migrations` (→ `identity_db`), `packages/civic/migrations` (→ schema `civic`, `version_table_schema=civic`), `packages/emergency/migrations` (→ schema `emergency`, `version_table_schema=emergency`).
-- Migrations run as the admin login in one-shot compose jobs (`migrate-identity`, `migrate-civic`, `migrate-emergency`) before services start. Services never run DDL.
+- Migrations run as the admin login in one-shot compose jobs (`migrate-identity`, `migrate-civic`, `migrate-emergency`) in the **default** profile; each service `depends_on` its job with `condition: service_completed_successfully`, so `docker compose up` migrates first. Seed jobs (`seed` for civic config, `seed-identity` for staff/demo users) are idempotent and also run on every `up`. Services never run DDL.
 - Roles, databases, extensions, schemas and default grants come from `infra/postgres/init/` (first boot only).
 - **One new revision per PR**, created *after* rebasing on `dev`. CI runs `alembic heads` per package and fails on multiple heads. Never edit a merged revision — add a new one.
-- Types: UUID PKs (`gen_random_uuid()`), `TIMESTAMPTZ` (UTC), PostgreSQL enums for states, GiST indexes on geography columns, partial unique indexes exactly as SAD Tables 3.13–3.17.
+- Types: UUID PKs (`gen_random_uuid()`), `TIMESTAMPTZ` (UTC), PostgreSQL enums for states, GiST indexes on geography columns, partial unique indexes exactly as `architecture.md` §4.1–4.3 (SAD Tables 3.15–3.17).
 
 ### 4.5 Streams & events
 - Envelope fields: `type`, `v`, `producer`, `trace_id`, `occurred_at`, `data` (JSON). Use `citypulse_common.streams`.
@@ -153,7 +154,7 @@ Cross-store user references are **logical** (UUID from JWT `sub`), never foreign
 
 - **Base paths (no version segment, D6-1):** `/api/identity/*`, `/api/civic/*`, `/api/emergency/*`, WebSockets `/ws/emergency/{id}/track` and `/ws/emergency/console`. Breaking change → `/api/v2/...` + ADR.
 - **JSON:** `snake_case`; ids = UUID strings; times = UTC ISO 8601 with `Z`; coordinates = `{ "lat": 30.0444, "lng": 31.2357 }`.
-- **Auth:** `Authorization: Bearer <access JWT>` (RS256). Access 15 min, refresh 30 days rotating; refresh reuse revokes all (D6-2). Services verify locally with cached JWKS from `GET /api/identity/.well-known/jwks.json` (ADR-008). Claims: `sub`, `role` (CITIZEN | DISPATCHER | WORKER | MANAGER), `kyc_status`, `phone`.
+- **Auth:** `Authorization: Bearer <access JWT>` (RS256). Access 15 min, refresh 30 days rotating; refresh reuse revokes all (D6-2). Services verify locally with cached JWKS from `GET /api/identity/.well-known/jwks.json` (ADR-008). Claims: `sub`, `role` (CITIZEN | DISPATCHER | WORKER | MANAGER), `kyc_status`, `phone`, `iss=citypulse-identity`, `aud=citypulse`. Use `citypulse_common.auth` (`current_principal`, `require_roles`, `require_kyc_verified`). Guard error codes (D-M3-18): 401 `AUTH_REQUIRED` (no token, with `WWW-Authenticate: Bearer`), 401 `TOKEN_INVALID`, 401 `TOKEN_EXPIRED`, 401 `TOKEN_REVOKED` (refresh reuse), 403 `AUTH_ROLE_FORBIDDEN`, 403 `KYC_REQUIRED`.
 - **Status codes:** `401` missing/invalid token · `403` wrong role · `404` · `409` illegal state transition / duplicates · `422` validation & business rule (e.g., `OUTSIDE_GEOFENCE`) · `202` async intake · `429` rate limit · `503` dependency down (SOS app → direct-dial screen).
 - **Idempotency:** `Idempotency-Key` header required on `POST /api/civic/tickets` and `POST /api/emergency/sos`. Redis value `{receipt_id|emergency_id, body_hash}`; same key + different body → `422` (D6-10).
 - **WebSockets:** first frame must be `{"type":"auth","token":"…"}` within 5 s, never a token in the URL (D6-5).
@@ -229,7 +230,7 @@ Cross-store user references are **logical** (UUID from JWT `sub`), never foreign
 | Backend API | Controllers with test client, problem+json shape, auth 401/403 | same |
 | Integration (cross-boundary) | API → Redis Stream → worker → PostgreSQL with testcontainers | `cd backend && uv run pytest tests/integration -q` |
 | Static | `uv run ruff check . && uv run ruff format --check . && uv run mypy packages && uv run lint-imports` | |
-| Flutter | `dart format --set-exit-if-changed . && dart run build_runner build --delete-conflicting-outputs && flutter analyze && flutter test --exclude-tags golden && bash tool/check_layers.sh` (format **before** codegen; goldens are local-only: `flutter test --tags golden`) | in `frontend/mobile` |
+| Flutter | `dart format --set-exit-if-changed . && dart run build_runner build && flutter analyze && flutter test --exclude-tags golden && bash tool/check_layers.sh` (format **before** codegen; goldens are local-only: `flutter test --tags golden`) | in `frontend/mobile` |
 | Web | `npm run lint && npm run typecheck && npm test -- --run && npm run build` | in `frontend/web` |
 | Stack | `docker compose up -d --build && make smoke` (health + one request per service) | repo root |
 
@@ -253,3 +254,24 @@ Write tests in the same PR as the code. Do not delete or skip failing tests to g
 | `POSTGRES_HOST_PORT` / `REDIS_HOST_PORT` | port | `5432` / `6379` | not published | Dev override only, bound to `127.0.0.1`. Set in your local `.env` if a native PostgreSQL/Redis already uses the port (e.g. `55432`) |
 
 Never call a live external service from automated tests. Use fakes, `respx`/`httpx` mocks for Nominatim and the SMS gateway, and the fake voice provider.
+
+---
+
+## 10. Git, commits & pull requests
+
+- **Branch:** exactly the one in your Task Prompt, created from `origin/dev`. Rebase on `origin/dev` before you finish (`git fetch origin && git rebase origin/dev`). Never push to `dev`/`main`, never force-push a shared branch.
+- **Commit message:** Conventional Commits + task id — `type(scope): imperative summary [TASK_ID]`. Types `feat fix test refactor docs chore build ci perf`; scopes `identity civic emergency worker common gateway infra db mobile web tokens docs load`.
+- **Author = the member.** Commits use the member's own `git config user.name` / `user.email` (verified on GitHub), so the M3 contribution table is correct.
+- **No AI attribution (D-M3-17, hard rule):** do **not** add `Co-Authored-By:` / `Co-authored-by:` trailers that name an AI tool or bot (Claude, Anthropic, Cursor Agent, Copilot, Gemini, Antigravity, Codex, …), "Generated with …" / "🤖" footers, or `Claude-Session:` / session URLs — not in commits, not in PR titles or bodies. Claude Code is configured for this in `.claude/settings.json` (`attribution`); Cursor and Antigravity must follow this rule by hand. CI job **`no-ai-attribution`** fails the PR if any commit or the PR text contains one; fix it with `git rebase -i` (member) or by re-committing, never by force-pushing `dev`.
+- **CI must be green before merge.** Paste the PR's check results (`backend`, `web`, `mobile`, `tokens`, `agent-docs`, `protected-docs`, `no-ai-attribution` — whichever ran) in report §4. A red check is never "unrelated"; report it instead.
+- **One migration revision per migration-owning PR**, generated after rebasing; lockfiles: take `dev`'s version on conflict and re-lock.
+
+---
+
+## 11. Local setup notes (Phase 1, P1-06)
+
+- **Secrets first.** Run `make keys` **before the first** `docker compose up`. If `compose up` ran first, Docker created **directories** at the missing secret paths in `infra/secrets/`; re-run `make keys` (it now removes empty ones, and stops on a non-empty one). `make up` refuses to start while a secret named in `compose.yaml` is missing, empty or a directory.
+- **Mobile generated code.** `lib/core/l10n/gen/` and `*.g.dart` are gitignored: run `flutter pub get && dart run build_runner build` in `frontend/mobile` after every pull.
+- **WebSocket frames and close codes** are in SAD **Table 4.6** (tracking channel `/ws/emergency/{id}/track`, with the close codes) and **Table 4.7** (dispatcher feed `/ws/emergency/console`). Table 4.10 holds only the REST problem-code families.
+- **Hardware.** The Docker stack plus an Android emulator needs about **16 GB RAM**. On 8 GB laptops use a USB phone with `adb reverse tcp:8080 tcp:8080` and `adb reverse tcp:9000 tcp:9000`, or run the stack and the emulator on two machines.
+- **Redis unhealthy with "cannot create /tmp/redis.conf"** (checkouts before P1-06): run `docker compose down && docker compose up -d`. P1-06 gives the redis service a fresh `tmpfs` `/tmp` on every start, so restarts no longer hit this.

@@ -42,16 +42,15 @@ x-depends-infra: &depends-infra
 services:
   # ================================================================ edge
   gateway:
-    image: nginx:1.30
+    # nginx:1.30 + config + the built web console (D8-2)
+    build:
+      context: .
+      dockerfile: infra/nginx/Dockerfile
+      args:
+        VITE_MAP_STYLE_URL: ${VITE_MAP_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
     restart: unless-stopped
     ports:
       - "8080:80"
-    volumes:
-      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./infra/nginx/conf.d:/etc/nginx/conf.d:ro
-      - ./infra/nginx/snippets:/etc/nginx/snippets:ro
-      - ./infra/nginx/errors:/etc/nginx/errors:ro
-      - ./infra/nginx/html:/usr/share/nginx/html:ro
     # No depends_on on the services: variable proxy_pass + Docker DNS lets nginx start (and
     # answer 503 problem+json) even when a service is not running.
     healthcheck:
@@ -76,7 +75,10 @@ services:
       DB_PASSWORD_SECRET: identity_svc_password
       NOMINATIM_CONTACT_EMAIL: ${NOMINATIM_CONTACT_EMAIL:-}
     secrets: [identity_svc_password, redis_password, jwt_private, jwt_public, minio_root_user, minio_root_password]
-    depends_on: *depends-infra
+    depends_on:
+      <<: *depends-infra
+      migrate-identity:
+        condition: service_completed_successfully
     healthcheck: *service-healthcheck
     networks: [backend]
 
@@ -91,8 +93,14 @@ services:
       DB_NAME: citypulse_db
       DB_USER: civic_svc
       DB_PASSWORD_SECRET: civic_svc_password
+      JWKS_URL: http://identity:8000/api/identity/.well-known/jwks.json   # ADR-008, cached at startup
     secrets: [civic_svc_password, redis_password, jwt_public, minio_root_user, minio_root_password]
-    depends_on: *depends-infra
+    depends_on:
+      <<: *depends-infra
+      migrate-civic:
+        condition: service_completed_successfully
+      seed:                             # categories/zones/crews exist before the first request
+        condition: service_completed_successfully
     healthcheck: *service-healthcheck
     networks: [backend]
 
@@ -107,8 +115,12 @@ services:
       DB_NAME: citypulse_db
       DB_USER: emergency_svc            # SELECT only (D4-6): the service never writes PostgreSQL
       DB_PASSWORD_SECRET: emergency_svc_password
+      JWKS_URL: http://identity:8000/api/identity/.well-known/jwks.json   # ADR-008, cached at startup
     secrets: [emergency_svc_password, redis_password, jwt_public, minio_root_user, minio_root_password]
-    depends_on: *depends-infra
+    depends_on:
+      <<: *depends-infra
+      migrate-emergency:
+        condition: service_completed_successfully
     healthcheck: *service-healthcheck
     networks: [backend]
 
@@ -133,7 +145,17 @@ services:
       - fcm_service_account
       - minio_root_user
       - minio_root_password
-    depends_on: *depends-infra
+    depends_on:
+      <<: *depends-infra
+      migrate-identity:
+        condition: service_completed_successfully
+      migrate-civic:
+        condition: service_completed_successfully
+      migrate-emergency:
+        condition: service_completed_successfully
+      seed:                     # civic consumers need the seeded config rows
+        condition: service_completed_successfully
+    stop_grace_period: 30s   # in-flight handlers get up to 20 s to finish (Docker default: 10 s)
     healthcheck:
       test: ["CMD", "python", "-m", "worker.healthcheck"]
       interval: 15s
@@ -183,6 +205,11 @@ services:
         chown redis:redis /tmp/redis.conf &&
         exec docker-entrypoint.sh redis-server /tmp/redis.conf
     secrets: [redis_password]
+    # Fresh, empty /tmp on every start: the umask-077 copy of the config from the previous run
+    # can no longer block the next one ("cannot create /tmp/redis.conf", P1-06 R6). RAM only, so
+    # the file holding the password never reaches a disk layer.
+    tmpfs:
+      - /tmp
     volumes:
       - redisdata:/data
       - ./infra/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
@@ -236,15 +263,14 @@ services:
         condition: service_healthy
     networks: [backend]
 
-  # Placeholders: P1-01 (migrations) and P1-02 (seed) replace the command and move them to the
-  # default profile. Run as the admin login (services never run DDL).
+  # Migrations run on every `up`, as the admin login (services never run DDL); a service starts only
+  # after its job exited 0. migrate-civic and seed are placeholders until P1-02.
   migrate-identity:
-    profiles: [migrations]
     build:
       context: ./backend
       dockerfile: packages/identity/Dockerfile
     restart: "no"
-    command: ["python", "-c", "print('migrate-identity: added in P1-01')"]
+    command: ["alembic", "-c", "/app/alembic.ini", "upgrade", "head"]
     environment:
       <<: *service-env
       SERVICE_NAME: migrate-identity
@@ -258,12 +284,11 @@ services:
     networks: [backend]
 
   migrate-civic:
-    profiles: [migrations]
     build:
       context: ./backend
       dockerfile: packages/civic/Dockerfile
     restart: "no"
-    command: ["python", "-c", "print('migrate-civic: added in P1-01')"]
+    command: ["alembic", "-c", "/app/alembic.ini", "upgrade", "head"]
     environment:
       <<: *service-env
       SERVICE_NAME: migrate-civic
@@ -277,12 +302,11 @@ services:
     networks: [backend]
 
   migrate-emergency:
-    profiles: [migrations]
     build:
       context: ./backend
       dockerfile: packages/emergency/Dockerfile
     restart: "no"
-    command: ["python", "-c", "print('migrate-emergency: added in P1-01')"]
+    command: ["alembic", "-c", "/app/alembic.ini", "upgrade", "head"]
     environment:
       <<: *service-env
       SERVICE_NAME: migrate-emergency
@@ -295,23 +319,45 @@ services:
         condition: service_healthy
     networks: [backend]
 
-  seed:
-    profiles: [migrations]
+  seed:                                 # civic config rows from infra/seed (idempotent, every `up`)
     build:
       context: ./backend
       dockerfile: packages/civic/Dockerfile
     restart: "no"
-    command: ["python", "-c", "print('seed: added in P1-02')"]
+    command: ["python", "-m", "civic.seed", "--manifest", "/seed/seed_manifest.json"]
     environment:
       <<: *service-env
       SERVICE_NAME: seed
-      DB_USER: postgres
+      DB_NAME: citypulse_db
+      DB_USER: postgres                 # admin: explicit ids into identity columns + setval
       DB_PASSWORD_SECRET: postgres_admin_password
-    secrets: [postgres_admin_password, minio_root_user, minio_root_password]
+    secrets: [postgres_admin_password]
+    volumes:
+      - ./infra/seed:/seed:ro
     depends_on:
-      postgres:
-        condition: service_healthy
-      minio-init:
+      migrate-civic:
+        condition: service_completed_successfully
+    networks: [backend]
+
+  seed-identity:                        # staff + demo users from infra/seed (upsert by fixed id, every `up`)
+    build:
+      context: ./backend
+      dockerfile: packages/identity/Dockerfile
+    restart: "no"
+    command: ["python", "-m", "identity.cli", "seed-users", "--manifest", "/seed/seed_manifest.json"]
+    environment:
+      <<: *service-env
+      SERVICE_NAME: seed-identity
+      DB_NAME: identity_db
+      DB_USER: identity_svc             # runtime login: DML only, no DDL
+      DB_PASSWORD_SECRET: identity_svc_password
+      # Refused (exit 1) when APP_ENV != local and this is still the default (P1-03 R4).
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-CityPulse-dev-2026}
+    secrets: [identity_svc_password]
+    volumes:
+      - ./infra/seed:/seed:ro
+    depends_on:
+      migrate-identity:
         condition: service_completed_successfully
     networks: [backend]
 

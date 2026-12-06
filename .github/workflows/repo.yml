@@ -54,7 +54,7 @@ jobs:
           case "$HEAD_REF" in
             docs/*) echo "Branch $HEAD_REF is a docs branch: protected docs may change."; exit 0 ;;
           esac
-          protected='^(CLAUDE\.md|AGENTS\.md|docs/project/|docs/adr/|docs/design/|docs/m3/progress_implementation\.md|docs/m3/M3_[^/]*\.md|docs/m3/tasks/|docs/templates/|frontend/design-tokens/)'
+          protected='^(CLAUDE\.md|AGENTS\.md|docs/project/|docs/adr/|docs/design/|docs/m3/progress_implementation\.md|docs/m3/M3_[^/]*\.md|docs/m3/tasks/|docs/templates/|frontend/design-tokens/|\.github/workflows/repo\.yml|\.github/scripts/|\.claude/settings\.json|\.cursor/rules/)'
           hits="$(git diff --name-only "$BASE_SHA" HEAD | grep -E "$protected" || true)"
           if [ -n "$hits" ]; then
             echo "::error::Branch $HEAD_REF changes architect-owned files (CLAUDE.md rule 3, D-M3-16). Put the change in your report §9 instead:"
@@ -62,3 +62,23 @@ jobs:
             exit 1
           fi
           echo "No protected docs changed."
+
+  # D-M3-17: no AI attribution in commits or PR text (CLAUDE.md §10). Runs on every PR.
+  no-ai-attribution:
+    name: no-ai-attribution
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Commits and PR text carry no AI attribution
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          bash .github/scripts/check-ai-attribution.sh

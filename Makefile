@@ -5,7 +5,7 @@ SHELL := bash
 .DEFAULT_GOAL := help
 S := infra/scripts
 
-.PHONY: help keys up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs seed openapi
+.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -13,7 +13,19 @@ help: ## List targets
 keys: ## Generate secrets into infra/secrets/ (keeps existing; FORCE=1 regenerates)
 	bash $(S)/gen-keys.sh $(if $(FORCE),--force,)
 
-up: ## Build + start the local stack
+# Every `file: ./infra/secrets/...` in compose.yaml must be a regular, non-empty file. Docker turns a
+# missing one into an empty directory, and the stack then fails much later (P1-06, R5).
+preflight: ## Check that every secret named in compose.yaml exists (run before up)
+	@bad=0; \
+	for f in $$(grep -oE 'file: *\./infra/secrets/[^ ]+' compose.yaml | sed 's|^file: *\./||'); do \
+	  if [ -d "$$f" ]; then echo "preflight: $$f is a directory (created by Docker), not a secret file" >&2; bad=1; \
+	  elif [ ! -f "$$f" ]; then echo "preflight: $$f is missing" >&2; bad=1; \
+	  elif [ ! -s "$$f" ]; then echo "preflight: $$f is empty" >&2; bad=1; fi; \
+	done; \
+	if [ "$$bad" -ne 0 ]; then echo "preflight: run 'make keys' first (it also removes empty directories Docker created)" >&2; exit 1; fi; \
+	echo "preflight: all secrets present"
+
+up: preflight ## Build + start the local stack
 	bash $(S)/up.sh
 
 down: ## Stop the stack (keeps data)
@@ -25,7 +37,7 @@ ps: ## Container status
 logs: ## Follow logs: make logs s=civic
 	bash $(S)/logs.sh $(s)
 
-smoke: ## Health of every container + one request per API prefix
+smoke: ## Health of every container, APIs, web console + headers, worker
 	bash $(S)/smoke.sh
 
 reset: ## DELETE local data (asks first), then start fresh
@@ -49,8 +61,14 @@ android-ports: ## adb reverse 8080 + 9000 for emulator / USB phone
 sync-agent-docs: ## Copy CLAUDE.md -> AGENTS.md
 	bash $(S)/sync-agent-docs.sh
 
-seed: ## (placeholder) seed data
-	@echo "seed: added in P1-02"
+migrate: ## Re-run all migration jobs
+	docker compose run --rm migrate-identity && docker compose run --rm migrate-emergency && docker compose run --rm migrate-civic
 
-openapi: ## (placeholder) export docs/api/openapi-*.json
-	@echo "openapi: added in P0-02 follow-up / P1-02"
+seed: ## Seed: civic config (insert missing rows) + identity staff/demo users (upsert by id)
+	docker compose run --rm seed && docker compose run --rm seed-identity
+
+openapi: ## Export docs/api/openapi-*.json from the services
+	cd backend && uv run python scripts/export_openapi.py
+
+test-integration: ## Cross-boundary tests (testcontainers; needs Docker)
+	cd backend && uv run pytest -q -m integration tests/integration
