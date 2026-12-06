@@ -37,6 +37,9 @@ class KycTestApp {
   final List<FakeCaptureCamera> cameras = [];
   final StillDecoder? decoder;
 
+  /// Back-off sleeps the submit flow asked for.
+  final List<Duration> sleeps = [];
+
   /// Poll timing for the status screen (default: polls never fire on their own).
   KycPollTiming pollTiming = const KycPollTiming(delay: _never);
 
@@ -64,7 +67,7 @@ class KycTestApp {
       return cam;
     }),
     kycPollTimingProvider.overrideWithValue(pollTiming),
-    kycFlowTimingProvider.overrideWithValue(KycFlowTiming(now: () => DateTime.now().toUtc(), sleep: (_) async {})),
+    kycFlowTimingProvider.overrideWithValue(KycFlowTiming(now: () => DateTime.now().toUtc(), sleep: (d) async => sleeps.add(d))),
   ];
 
   /// Signs in (runAsync: the session uses real futures) and pumps the app at [location].

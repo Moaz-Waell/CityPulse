@@ -109,6 +109,18 @@ void main() {
       expect(app.identity.refreshCalls, 0);
     });
 
+    test('503 with Retry-After → the controller waits what the server says, same kyc_record_id', () async {
+      await start();
+      await fillPhotos();
+      app.repo.submitReplies.addAll([
+        const Problem(code: ProblemCodes.serviceUnavailable, title: '', status: 503, retryable: true, retryAfter: 5),
+        const Problem(code: ProblemCodes.serviceUnavailable, title: '', status: 503, retryable: true),
+      ]);
+      expect(await h.container.read(kycSubmitControllerProvider.notifier).submit(), isA<KycSubmitted>());
+      expect(app.sleeps, [const Duration(seconds: 5), const Duration(seconds: 2)], reason: 'Retry-After first, then the default back-off');
+      expect(app.repo.submittedIds.toSet(), hasLength(1));
+    });
+
     test('blink too old → selfie dropped for a retake, nothing uploaded', () async {
       await start();
       await capture().accept(KycDocument.idFront, 'a');

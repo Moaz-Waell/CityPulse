@@ -62,6 +62,8 @@ class KycSubmitController extends _$KycSubmitController {
       readImage: captureController.read,
       now: timing.now,
       sleep: timing.sleep,
+      // 503: wait what the server says (Retry-After), else 1/2/4 s.
+      retryAfterOf: (p) => p.retryAfter,
     );
     state = const KycSubmitState(phase: KycSubmitPhase.uploading);
     final outcome = await flow.run(

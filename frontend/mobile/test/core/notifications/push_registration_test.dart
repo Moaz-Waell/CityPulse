@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:citypulse_mobile/core/auth/session_api.dart';
 import 'package:citypulse_mobile/core/auth/session_state.dart';
 import 'package:citypulse_mobile/core/notifications/push_bootstrap.dart';
 import 'package:citypulse_mobile/core/notifications/push_messages.dart';
@@ -93,6 +94,22 @@ void main() {
     await h.session.refresh();
     await pumpEventQueue();
     expect(h.api.requests, hasLength(1));
+  });
+
+  test('sign-up through adoptSession (null → user id) → exactly one PUT', () async {
+    final h = harness();
+    await h.restore();
+    await pumpEventQueue();
+    expect(h.api.requests, isEmpty, reason: 'signed out: nothing to register');
+    await h.session.adoptSession(
+      accessToken: fakeJwt(kyc: KycStatus.unverified),
+      refreshToken: 'rt-signup',
+      user: const UserSummary(id: 'u-new', fullName: 'Nour Citizen', role: 'CITIZEN', kycStatus: 'UNVERIFIED'),
+    );
+    await pumpEventQueue();
+    final put = h.api.requests.single;
+    expect((put.method, put.path), ('PUT', '/api/identity/me/devices'));
+    expect(put.data, {'fcm_token': 'fcm-token-1', 'platform': 'ANDROID'});
   });
 
   test('restore of a stored session also registers', () async {
