@@ -20,6 +20,8 @@ FRONT_ADDRESS_BOX: Final = (270, 240, 836, 340)
 FRONT_NUMBER_BOX: Final = (270, 400, 836, 490)
 BACK_NUMBER_BOX: Final = (270, 100, 836, 200)
 MIN_BLOB_AREA: Final = 30
+#: Decompression-bomb guard: a few KB of PNG can decode to gigabytes. The app sends <= 1920x1080.
+MAX_IMAGE_PIXELS: Final = 4096 * 4096
 NUMBER_GLYPHS: Final = 14
 
 Box = tuple[int, int, int, int]
@@ -29,11 +31,29 @@ class CardNotFoundError(ValueError):
     """No card-like region on the photo."""
 
 
+def check_dimensions(data: bytes) -> tuple[int, int]:
+    """``(width, height)`` from the image header only (nothing decoded); ``ValueError`` if it is
+    not an image or has more than :data:`MAX_IMAGE_PIXELS` pixels."""
+    import io
+
+    from PIL import Image, UnidentifiedImageError
+
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            width, height = image.size
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+        raise ValueError("image is not decodable") from exc
+    if width * height > MAX_IMAGE_PIXELS:
+        raise ValueError("image is too large")
+    return width, height
+
+
 def decode_gray(data: bytes) -> np.ndarray:
-    """JPEG/PNG bytes → 8-bit grayscale; ``ValueError`` if not decodable."""
+    """JPEG/PNG bytes → 8-bit grayscale; ``ValueError`` if not decodable or too large."""
     import cv2
     import numpy as np
 
+    check_dimensions(data)
     image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
     if image is None or image.size == 0:
         raise ValueError("image is not decodable")

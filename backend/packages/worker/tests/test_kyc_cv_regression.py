@@ -94,3 +94,17 @@ def test_text_fields_never_raise(vision: CvVision) -> None:
     pytest.importorskip("pytesseract")
     fields = vision.read_text_fields(_image("front", 1))
     assert set(fields) == {"name", "address"}
+
+
+def test_decompression_bomb_is_refused_before_decoding(vision: CvVision) -> None:
+    import io
+
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("L", (5000, 5000), 255).save(buffer, format="PNG")  # a few KB, 25 MP decoded
+    data = buffer.getvalue()
+    assert len(data) < 100_000
+    assert vision.read_number(data, "front").digits is None  # → ID_UNREADABLE
+    with pytest.raises(ValueError, match="too large"):
+        vision.count_faces(data)  # → LIVENESS_FAILED

@@ -14,15 +14,24 @@ if TYPE_CHECKING:
     import numpy as np
 
 
+#: Longest side for face detection: bounds CPU/memory of the HOG detector (and its upsampling).
+MAX_SIDE = 1920
+
+
 def load_rgb(data: bytes) -> np.ndarray:
-    """Image bytes → upright RGB array (EXIF orientation applied); ``ValueError`` if broken."""
+    """Image bytes → upright RGB array (EXIF orientation applied, longest side ≤ ``MAX_SIDE``);
+    ``ValueError`` if broken or too large to decode safely."""
     import numpy as np
     from PIL import Image, ImageOps, UnidentifiedImageError
 
+    from worker.identity.kyc.card import check_dimensions
+
+    check_dimensions(data)
     try:
         with Image.open(io.BytesIO(data)) as image:
-            upright = ImageOps.exif_transpose(image) or image
-            return np.asarray(upright.convert("RGB"))
+            upright = (ImageOps.exif_transpose(image) or image).convert("RGB")
+            upright.thumbnail((MAX_SIDE, MAX_SIDE))
+            return np.asarray(upright)
     except (UnidentifiedImageError, OSError) as exc:
         raise ValueError("image is not decodable") from exc
 
