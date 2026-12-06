@@ -100,6 +100,40 @@ void main() {
     });
   });
 
+  group('Retry-After → Problem.retryAfter (P2-04)', () {
+    test('429 OTP_LIMIT with Retry-After: 42 → retryAfter 42', () async {
+      final p = await _problemFor(FakeReply.problem(429, 'OTP_LIMIT', retryable: true, headers: {'Retry-After': '42'}));
+      expect(p.code, 'OTP_LIMIT');
+      expect(p.retryAfter, 42);
+    });
+
+    test('503 with Retry-After: 30 → 30; also for a non-JSON body', () async {
+      final p = await _problemFor(FakeReply.problem(503, 'GEOCODING_UNAVAILABLE', retryable: true, headers: {'Retry-After': '30'}));
+      expect(p.retryAfter, 30);
+      const html503 = FakeReply(503, '<html></html>', contentType: 'text/html', headers: {'Retry-After': '5'});
+      final h = await _problemFor(html503);
+      expect(h.code, ProblemCodes.httpError);
+      expect(h.retryAfter, 5);
+    });
+
+    test('no header, an HTTP-date, or a status other than 429/503 → null', () async {
+      expect((await _problemFor(FakeReply.problem(429, 'OTP_ATTEMPTS_EXCEEDED'))).retryAfter, isNull);
+      expect(
+        (await _problemFor(FakeReply.problem(429, 'OTP_LIMIT', headers: {'Retry-After': 'Wed, 21 Oct 2026 07:28:00 GMT'}))).retryAfter,
+        isNull,
+      );
+      expect((await _problemFor(FakeReply.problem(422, 'OTP_INVALID', headers: {'Retry-After': '9'}))).retryAfter, isNull);
+    });
+
+    test('parseRetryAfter', () {
+      expect(ProblemMapper.parseRetryAfter(' 7 '), 7);
+      expect(ProblemMapper.parseRetryAfter('0'), 0);
+      expect(ProblemMapper.parseRetryAfter('-1'), isNull);
+      expect(ProblemMapper.parseRetryAfter('soon'), isNull);
+      expect(ProblemMapper.parseRetryAfter(null), isNull);
+    });
+  });
+
   group('ProblemMapper.message', () {
     final l10n = lookupAppLocalizations(const Locale('en'));
     final ar = lookupAppLocalizations(const Locale('ar'));

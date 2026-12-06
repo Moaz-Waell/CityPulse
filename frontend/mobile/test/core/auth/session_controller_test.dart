@@ -1,3 +1,4 @@
+import 'package:citypulse_mobile/core/auth/session_api.dart';
 import 'package:citypulse_mobile/core/auth/session_state.dart';
 import 'package:citypulse_mobile/core/network/problem.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -115,6 +116,50 @@ void main() {
       await h.restore();
       expect(h.state.loggedIn, isTrue);
       expect(h.state.role, UserRole.worker);
+    });
+  });
+
+  group('adoptSession() (P2-04 sign-up)', () {
+    const signupUser = UserSummary(id: 'u-new', fullName: 'Nour Citizen', role: 'CITIZEN', kycStatus: 'UNVERIFIED');
+
+    test('stores the refresh token + user, keeps the access token in memory, signs in', () async {
+      final h = harness();
+      await h.restore();
+      final access = fakeJwt(kyc: KycStatus.unverified);
+
+      await h.session.adoptSession(accessToken: access, refreshToken: 'rt-signup', user: signupUser);
+
+      expect(h.store.refreshToken, 'rt-signup');
+      expect(
+        h.store.user,
+        const SessionUser(id: 'u-new', fullName: 'Nour Citizen', role: UserRole.citizen, kycStatus: KycStatus.unverified),
+      );
+      expect(h.state, const SessionState.signedIn(role: UserRole.citizen, userId: 'u-new', fullName: 'Nour Citizen'));
+      expect(h.session.accessToken, access);
+      expect(h.session.canRefresh, isTrue);
+      expect(h.identity.requests, isEmpty, reason: 'no extra network call');
+    });
+
+    test('unknown role → Problem and stays signed out with the store cleared', () async {
+      final h = harness();
+      await h.restore();
+      const odd = UserSummary(id: 'u', fullName: 'X', role: 'ALIEN', kycStatus: 'UNVERIFIED');
+      await expectLater(h.session.adoptSession(accessToken: 'not-a-jwt', refreshToken: 'rt', user: odd), throwsA(isA<Problem>()));
+      expect(h.state.loggedIn, isFalse);
+      expect(h.store.refreshToken, isNull);
+    });
+
+    test('a later logout clears what adoptSession stored', () async {
+      final h = harness();
+      await h.restore();
+      await h.session.adoptSession(
+        accessToken: fakeJwt(kyc: KycStatus.unverified),
+        refreshToken: 'rt-signup',
+        user: signupUser,
+      );
+      await h.session.logout();
+      expect(h.store.refreshToken, isNull);
+      expect(h.state.loggedIn, isFalse);
     });
   });
 

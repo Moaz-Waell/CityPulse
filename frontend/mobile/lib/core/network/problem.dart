@@ -64,16 +64,19 @@ class Problem implements Exception {
     this.retryable = false,
     this.extra = const {},
     this.errors = const [],
+    this.retryAfter,
   });
 
   /// No response reached the app (offline, DNS, timeout, connection reset).
   const new network() : this(code: ProblemCodes.networkUnavailable, title: 'Network unavailable', retryable: true);
 
   /// The server answered with a body that is not problem+json (e.g. a 502 HTML page).
-  const new http(int status) : this(code: ProblemCodes.httpError, title: 'Unexpected response', status: status, retryable: status >= 500);
+  const new http(int status, {int? retryAfter})
+    : this(code: ProblemCodes.httpError, title: 'Unexpected response', status: status, retryable: status >= 500, retryAfter: retryAfter);
 
   /// Parses a problem+json body. Missing `code` → [ProblemCodes.httpError].
-  factory fromJson(Map<String, dynamic> json, {int? fallbackStatus}) {
+  /// [retryAfter] comes from the `Retry-After` header (see `ProblemMapper`).
+  factory fromJson(Map<String, dynamic> json, {int? fallbackStatus, int? retryAfter}) {
     const known = {'type', 'title', 'status', 'detail', 'instance', 'code', 'trace_id', 'retryable', 'errors'};
     final status = json['status'] is int ? json['status'] as int : fallbackStatus;
     final rawErrors = json['errors'];
@@ -99,6 +102,7 @@ class Problem implements Exception {
               message: e['message']?.toString() ?? '',
             ),
       ]),
+      retryAfter: retryAfter,
     );
   }
 
@@ -118,6 +122,10 @@ class Problem implements Exception {
   final bool retryable;
   final Map<String, dynamic> extra;
   final List<ProblemFieldError> errors;
+
+  /// Seconds from the `Retry-After` header of a 429 / 503 answer (e.g.
+  /// `OTP_LIMIT`, `GEOCODING_UNAVAILABLE`); `null` when absent or not a number.
+  final int? retryAfter;
 
   bool get isNetwork => code == ProblemCodes.networkUnavailable;
 

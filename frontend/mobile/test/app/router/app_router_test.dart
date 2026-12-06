@@ -10,7 +10,7 @@ import 'package:citypulse_mobile/features/auth/presentation/screens/splash_scree
 import 'package:citypulse_mobile/features/auth/presentation/screens/staff_use_web_screen.dart';
 import 'package:citypulse_mobile/features/civic_report/presentation/screens/citizen_home_screen.dart';
 import 'package:citypulse_mobile/features/crew_work_orders/presentation/screens/crew_home_screen.dart';
-import 'package:citypulse_mobile/features/onboarding/presentation/screens/onboarding_screen.dart';
+import 'package:citypulse_mobile/features/onboarding/hub/presentation/onboarding_hub_screen.dart';
 import 'package:citypulse_mobile/features/sos/presentation/screens/sos_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,7 +73,7 @@ void main() {
   testWidgets('unverified citizen → onboarding, and SOS bar opens /sos (D6-3)', (tester) async {
     await pumpRouterApp(tester);
     await signIn(tester, UserRole.citizen, kyc: KycStatus.unverified);
-    expect(find.byType(OnboardingScreen), findsOneWidget);
+    expect(find.byType(OnboardingHubScreen), findsOneWidget);
 
     await tester.tap(find.text('Emergency SOS'));
     await tester.pumpAndSettle();

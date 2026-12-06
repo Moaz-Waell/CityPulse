@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:citypulse_mobile/app/app_settings.dart';
+import 'package:citypulse_mobile/core/design_system/components/cp_address_pin_picker.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_branch_tag.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_button.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_empty_state.dart';
@@ -33,7 +36,7 @@ class DevKitScreen extends ConsumerWidget {
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
 
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: Text(l10n.devKitTitle),
@@ -41,6 +44,7 @@ class DevKitScreen extends ConsumerWidget {
             tabs: [
               Tab(text: l10n.devKitButtons),
               Tab(text: l10n.devKitMap),
+              Tab(text: l10n.addressTitle),
             ],
           ),
         ),
@@ -124,6 +128,7 @@ class DevKitScreen extends ConsumerWidget {
               ],
             ),
             if (showMap) const CpMap() else const SizedBox.shrink(),
+            if (showMap) const _PinPickerDemo() else const SizedBox.shrink(),
           ],
         ),
       ),
@@ -167,4 +172,35 @@ class _ButtonsDemo extends StatelessWidget {
       ],
     );
   }
+}
+
+/// `CpAddressPinPicker` on the real map with a canned lookup (no API call):
+/// every second idle answers, the others fail, so both chip states show.
+class _PinPickerDemo extends StatefulWidget {
+  const new();
+
+  @override
+  State<_PinPickerDemo> createState() => _PinPickerDemoState();
+}
+
+class _PinPickerDemoState extends State<_PinPickerDemo> {
+  int _calls = 0;
+
+  late final AddressPinLogic _logic = AddressPinLogic(
+    lookup: (point) async {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      final n = _calls++;
+      if (n.isOdd) throw StateError('demo: geocoder unavailable');
+      return const PinAddress(governorate: 'Cairo', district: 'Downtown', street: 'Talaat Harb');
+    },
+  );
+
+  @override
+  void dispose() {
+    _logic.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CpAddressPinPicker(logic: _logic, onUseMyLocation: () => unawaited(_logic.recenter(cpPinCairo)));
 }

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Layer check (CLAUDE.md §7.2): lib/features/*/domain/** is pure Dart.
+# Layer check (CLAUDE.md §7.2): every domain/ folder under lib/features is pure Dart,
+# at any depth (e.g. lib/features/onboarding/account/domain/ too).
 # Fails if a domain file imports Flutter, dio, Riverpod, flutter_webrtc or MapLibre.
 # Run from frontend/mobile:  bash tool/check_layers.sh
 set -euo pipefail
@@ -14,7 +15,7 @@ if [ ! -d lib/features ]; then
 fi
 
 violations=$(grep -rnE "^\s*(import|export)\s+['\"]${forbidden}" lib/features --include='*.dart' \
-  | grep -E '^lib/features/[^/]+/domain/' || true)
+  | grep -E '^lib/features/.+/domain/' || true)
 
 if [ -n "$violations" ]; then
   echo "Layer violation: domain/ must be pure Dart (no flutter, dio, riverpod, flutter_webrtc, maplibre):" >&2
