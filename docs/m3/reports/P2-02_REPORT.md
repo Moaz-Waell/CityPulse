@@ -5,15 +5,15 @@
 | Task | P2-02 — Presigned URLs + e-KYC API + `kyc.verify` worker (ADR-014 digit classifier, face match, vault) |
 | Member | Moaz Wael |
 | Agent / model | Claude Code — Opus 5.5 |
-| Branch | `feat/P2-02-kyc-verify` @ see `git log -1` (report commit on top of `6053453`) |
+| Branch | `feat/P2-02-kyc-verify` @ see `git log -1` (after the architect-review changes) |
 | PR | not opened yet (by instruction) |
-| Rebased on `origin/dev` at | `7a5f512` (dev unchanged since branching; P2-01 and P2-03 not merged yet) |
-| Overall status | ⚠️ Complete with open issues (live face-match steps of AC3/AC5/AC6 need the member's own photos; P2-01 `Jobs` wiring after its merge; PR CI pending) |
+| Rebased on `origin/dev` at | `27c98e8` (P2-01 merged; P2-03 not merged yet) |
+| Overall status | ⚠️ Complete with open issues (live face-match steps of AC3/AC5/AC6 are the member's, §7; PR CI pending) |
 
 ## 1. Summary
 - `citypulse_common.presign`: local SigV4 `presign_put` / `presign_get` (path-style, `us-east-1`, public endpoint, ≤ 15 min), `key_belongs_to`, and `storage_client()` on the internal `STORAGE_ENDPOINT`. Verified live: MinIO accepts the signed PUTs.
-- Identity e-KYC API (tag **Onboarding**): `POST /kyc/upload-urls` (no row), `POST /kyc` (conditional `UPDATE users` → insert PENDING record → audit → publish → **commit**; publish failure = rollback + `503 SERVICE_UNAVAILABLE retryable`), `GET /kyc/status`.
-- Worker `kyc.verify` consumer (`concurrency=1`, `batch=1`): checks in the §15 order, AES-256-GCM vault + HMAC, duplicate detection by HMAC pre-check **and** by the partial unique index, verdict in one transaction, `notify.push` after commit, dead-letter hook.
+- Identity e-KYC API (tag **Onboarding**): `POST /kyc/upload-urls` (no row), `POST /kyc` (conditional `UPDATE users` → insert PENDING record → audit → `Jobs.submit_kyc` → **commit**; publish failure = rollback + `503 SERVICE_UNAVAILABLE retryable`), `GET /kyc/status`. The job goes out through P2-01's `RedisJobPublisher` (`IdentityServices.jobs`), shared with the OTP flow; `KycService` depends only on the one-method `KycJobs` port.
+- Worker `kyc.verify` consumer (`concurrency=1`, `batch=1`): checks in the §15 order, with a selfie-copy guard in the liveness step (face distance to the ID photo < `KYC_SELFIE_COPY_DISTANCE`, default 0.2 → `LIVENESS_FAILED`), AES-256-GCM vault + HMAC, duplicate detection by HMAC pre-check **and** by the partial unique index, verdict in one transaction, `notify.push` after commit, dead-letter hook.
 - ADR-014 digit reader: OpenCV-core card/glyph pipeline + **pixels + HOG + size features → PCA → k-NN in numpy**, trained at image build from 18 non-test fonts. **6/6 synthetic sides exact** (confidence 1.00 on every side); 0 wrong numbers accepted on a held-out font.
 - Demo card tool (`worker/tools/make_demo_card.py`) for live demos, writing only into `local/`.
 
@@ -25,13 +25,13 @@
 | `backend/packages/common/pyproject.toml` | edited | `boto3` dependency |
 | `backend/packages/common/tests/test_presign.py` | created | host, path-style, expiry, signature, no network, key rules, log masking |
 | `backend/packages/identity/src/identity/domain/kyc.py` | created | record statuses, rejection codes, key layout, liveness window, `KycService`, `KycVerdict` |
-| `backend/packages/identity/src/identity/domain/kyc_ports.py` | created | `KycRepository`, `UploadSigner`, `KycJobs` (P2-01 R7 signature) |
+| `backend/packages/identity/src/identity/domain/kyc_ports.py` | created | `KycRepository`, `UploadSigner`, `KycJobs` (the `submit_kyc` of P2-01's `Jobs`, with its `KycKeys`/`Liveness` types) |
 | `backend/packages/identity/src/identity/adapters/kyc_repository.py` | created | submit transaction, status, owner lookup |
 | `backend/packages/identity/src/identity/adapters/kyc_verdicts.py` | created | worker-side verdict writes (identity_db) |
 | `backend/packages/identity/src/identity/adapters/kyc_signer.py` | created | `UploadSigner` on `presign` |
-| `backend/packages/identity/src/identity/adapters/kyc_jobs.py` | created | **interim** `kyc.submitted` publisher until P2-01's `Jobs` is merged |
+| `backend/packages/identity/src/identity/adapters/kyc_jobs.py` | created, then **deleted** after the rebase | was an interim publisher; P2-01's `RedisJobPublisher` replaces it (it had no tests of its own) |
 | `backend/packages/identity/src/identity/api/kyc.py`, `api/schemas/kyc.py` | created | the three routes + DTOs |
-| `backend/packages/identity/src/identity/main.py` | edited (own lines) | wiring; `IdentityServices.kyc` defaults to `None` |
+| `backend/packages/identity/src/identity/main.py` | edited (own lines; merge with P2-01 kept both) | `KycService(repository, PresignUploadSigner, jobs=<P2-01 RedisJobPublisher>, clock)`; `IdentityServices.kyc` defaults to `None`; `kyc` router |
 | `backend/packages/identity/tests/test_kyc_api.py`, `test_kyc_repository_pg.py`, `test_kyc_verdicts_pg.py` | created | R12 + R10 |
 | `backend/packages/worker/src/worker/identity/__init__.py` | edited | registers `kyc.verify` |
 | `backend/packages/worker/src/worker/identity/kyc/{__init__,handler,pipeline,card,digits,train_digits,text_fields,face,liveness,vault,storage,national_id}.py` | created | R5–R9 |
@@ -39,23 +39,25 @@
 | `backend/packages/worker/Dockerfile` | edited | fonts + training in the builder stage, model copied to runtime, `cv-test` stage |
 | `backend/packages/worker/tests/test_kyc_{handler,vault,national_id,storage,cv_regression}.py` | created | R12 |
 | `compose.yaml` | edited | `STORAGE_ENDPOINT` in `x-service-env`; worker `build.target: runtime` |
-| `docs/api/openapi-identity.json` | regenerated | three `/kyc` routes |
+| `docs/api/openapi-identity.json` | regenerated after the rebase (dev's version taken, then `make openapi`) | three `/kyc` routes |
+| `frontend/web/src/shared/api/generated/openapi-identity.ts` | regenerated (`npm ci && npm run gen:api`) | web types for the `/kyc` routes |
 
 `config.py` needed no change (all settings live in `BaseServiceSettings`). `backend/packages/worker/pyproject.toml` needed no change (`boto3`, `cryptography` were already base deps; numpy/Pillow already in `cv`).
 
 ### Out-of-scope edits (files not listed in the Task Prompt)
 | Path | Why it was necessary |
 |---|---|
-| `backend/pyproject.toml` | `cv` pytest marker; mypy `ignore_missing_imports` for `cv2`, `numpy`, `face_recognition`, `pytesseract` (approved) **plus `PIL`** (Pillow: `cv` extra only, imported lazily in `face.py`/`card.py`/`train_digits.py`; **needs the member's OK**). `face_recognition_models` needs no entry (loaded with `importlib.import_module`). Dev dependency `types-boto3[s3]` (boto3 stays type-checked: the stubs work on 3.15, so no fallback ignore was needed) |
+| `backend/pyproject.toml` | `cv` pytest marker; mypy `ignore_missing_imports` for `cv2`, `numpy`, `face_recognition`, `pytesseract` (approved) **plus `PIL`** (Pillow: `cv` extra only, imported lazily in `face.py`/`card.py`/`train_digits.py`; **approved in the architect review**). `face_recognition_models` needs no entry (loaded with `importlib.import_module`). Dev dependency `types-boto3[s3]` (boto3 stays type-checked: the stubs work on 3.15, so no fallback ignore was needed) |
 | `backend/uv.lock` | `boto3` in common, `types-boto3[s3]` |
 | `backend/packages/common/pyproject.toml` | `boto3` for `presign` |
 | `backend/packages/worker/tests/test_registry.py`, `test_worker_lifecycle.py` | asserted "no consumers" (P1-04 §10 said they change with the first consumer); now assert the KYC consumer and give the test the secret files it needs |
-| `backend/packages/identity/src/identity/adapters/kyc_signer.py`, `kyc_jobs.py`, `kyc_verdicts.py` | inside the owned `adapters/kyc_*.py` pattern but not in the §3.1 table: the domain must not import `presign` (boto3, contract 4); worker SQL belongs in an identity adapter (§4.1) |
+| `frontend/web/src/shared/api/generated/openapi-identity.ts` | approved in the architect review: web CI fails on stale generated types |
+| `backend/packages/identity/src/identity/adapters/kyc_signer.py`, `kyc_verdicts.py` | inside the owned `adapters/kyc_*.py` pattern but not in the §3.1 table: the domain must not import `presign` (boto3, contract 4); worker SQL belongs in an identity adapter (§4.1) |
 
 ## 3. Acceptance Criteria check
 | AC | Status | Evidence |
 |---|---|---|
-| AC1 | ✅ | ruff/format/mypy clean, `lint-imports` **9 kept**, 414 package tests + 19 integration pass without the `cv` extra (§4) |
+| AC1 | ✅ | after the rebase on `27c98e8`: ruff/format/mypy clean, `lint-imports` **9 kept**, common + identity **450**, worker **98** (+1 cv skip), integration **19** pass without the `cv` extra (§4) |
 | AC2 | ✅ | `cv-test` image: **6/6 exact**, per-side confidence min **1.00** / max **1.00** (§4) |
 | AC3 | ⚠️ partial | Live with citizen `01000000010` (Ali): upload-urls → PUT ×3 via presigned URLs → `POST /kyc` 202 → `REJECTED/UPLOAD_MISSING` (`e084dadf-…`), `REJECTED/LIVENESS_FAILED` (`35525faa-…`); `GET /kyc/status` matched each time. **Pending — needs the member's own photos:** silhouette card + real selfie → `FACE_MISMATCH` with `liveness_passed=true` and the number read; demo card + selfie → `VERIFIED`; second account → `DUPLICATE_IDENTITY` (§7). All three paths are covered by handler tests and the PG tests. |
 | AC4 | ✅ | `UPLOAD_MISSING` live (above). Worker SIGKILLed right after submit, restarted: record `b31b2606-…` finished once after 67 s (XAUTOCLAIM after `min_idle`), exactly **1** `notify.outbound` entry with `kyc:<id>:REJECTED`, audit `KYC_SUBMITTED 1 · KYC_REJECTED 1` |
@@ -64,6 +66,47 @@
 | AC7 | ⚠️ | Worker runtime image **1.31 GB** (spike image 1.54 GB); `cv-test` 1.38 GB. Build 136 s with the dependency/dlib layers cached; digit training **15.5 s** in the build. Cold build not re-measured (P0-03: 442 s). PR CI pending (PR not opened by instruction) |
 
 ## 4. Verification commands — real results
+### 4a. Rerun after the rebase on `27c98e8` (P2-01) and the architect-review changes
+```text
+$ cd backend && uv sync --all-packages --frozen
+$ uv run ruff check . && uv run ruff format --check . && uv run mypy packages && uv run lint-imports
+All checks passed!
+178 files already formatted
+Success: no issues found in 166 source files
+Contracts: 9 kept, 0 broken.
+
+$ uv run pytest packages/common/tests packages/identity/tests -q
+450 passed
+$ uv run pytest packages/worker/tests -q
+98 passed, 1 skipped            # skip = cv regression outside the image
+$ uv run pytest tests/integration -q
+19 passed
+$ uv run python scripts/export_openapi.py --check
+OpenAPI files up to date: identity, civic, emergency
+
+$ make openapi            # after taking dev's openapi-identity.json on the rebase conflict
+docs/api/openapi-identity.json | 408 +++  (committed)
+$ cd frontend/web && npm ci && npm run gen:api && npm run typecheck && npm run lint
+gen:api: wrote src/shared/api/generated/openapi-identity.ts (+350, committed); tsc and eslint clean
+
+$ docker build --target cv-test … && docker run … citypulse-worker-cv-test     # 98 s, layers cached
+card 1 front: exact=True conf min=1.00 max=1.00
+card 2 front: exact=True conf min=1.00 max=1.00
+card 3 front: exact=True conf min=1.00 max=1.00
+card 1 back:  exact=True conf min=1.00 max=1.00
+card 2 back:  exact=True conf min=1.00 max=1.00
+card 3 back:  exact=True conf min=1.00 max=1.00
+12 passed, 98 deselected
+
+$ COMPOSE_PROJECT_NAME=citypulse-p202 docker compose up -d --build && SMOKE_STRICT=1 make smoke
+all 8 services healthy; worker "consumers": 1; all 200/404 as expected; smoke: done
+$ live submit through P2-01's RedisJobPublisher (kyc_live.py, Ali)
+upload-urls 200 → POST /kyc 202 PENDING → GET /kyc/status REJECTED UPLOAD_MISSING (0017d1ed-…)
+$ XINFO GROUPS kyc.verify → kyc-workers ; notify.outbound → no group (P2-03 not merged)
+$ logs grep (worker + identity): X-Amz 0 · kyc-private 0 · id_front.jpg 0 · selfie.jpg 0 · eyJ 0 · 14-digit runs only inside trace_ids
+```
+
+### Earlier run (before the rebase, base `7a5f512`)
 ```text
 $ cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy packages && uv run lint-imports
 All checks passed!
@@ -119,18 +162,20 @@ Not needed (Moaz runs the stack on his own laptop). Open live rows are in §3 (A
 | 6 | `docker compose up` failed on this laptop | old `citypulse` project: `minio`/`gateway` created from a deleted checkout (`CityPulse-g2`), and its `pgdata` volume was initialised with older passwords than `infra/secrets` | recreated only the two orphaned containers; **stopped** (not removed) the old project; ran all live checks in a fresh project `COMPOSE_PROJECT_NAME=citypulse-p202`. No volume deleted (§7) |
 | 7 | Security review: decompression bomb (small PNG → huge bitmap) | size cap was on compressed bytes only | header-only size check (≤ 4096×4096) before any decode, faces downscaled to ≤ 1920 px; `cv` test with a 5000×5000 PNG |
 | 8 | PK clash not detected | constraint is `pk_kyc_records` (naming convention), not `kyc_records_pkey` | fixed name; PG test covers it |
+| 9 | Rebase on P2-01: conflict in `identity/main.py` and `docs/api/openapi-identity.json` | both tasks wire into the composition root | kept both wirings (P2-01 services + `kyc`), took dev's OpenAPI and regenerated; `KycJobs` retyped with P2-01's `KycKeys`/`Liveness` TypedDicts so `RedisJobPublisher` satisfies it under mypy |
+| 10 | Local `uv sync` removed the workspace packages | the root project is virtual | `uv sync --all-packages --frozen` (as CI does) |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
 |---|---|---|---|
-| 1 | `StreamKycJobs` is interim | must be replaced by P2-01's `Jobs` | after P2-01 merges: rebase, wire `Jobs` in `main.py`, delete `adapters/kyc_jobs.py` (same signature, `KycJobs` port unchanged) |
+| 1 | ✅ resolved: P2-01's `Jobs` is wired | `KycService` gets `IdentityServices.jobs` (`RedisJobPublisher`); `adapters/kyc_jobs.py` deleted; `KycJobs` port kept (now typed with P2-01's `KycKeys`/`Liveness`); live submit verified | none |
 | 2 | Presigned PUT has no size limit | a user can upload up to MinIO's limit into their own prefix; the worker refuses > 10 MB with a HEAD before downloading | presigned POST with `content-length-range` would need a new client contract (ADR) |
 | 3 | The owner can overwrite their own objects for the rest of the 15 min after `POST /kyc` | the worker reads all three objects together in one job, so it judges one consistent set, but stored evidence could differ from what was judged | pin ETags (needs a column) or copy-on-submit — architect decision |
 | 4 | Worker crash between the verdict commit and the push publish | no push for that attempt (redelivery sees a final record and does not publish again, by AC4's "one push") | the app also polls `GET /kyc/status`; acceptable for M3 |
-| 5 | `SERVICE_UNAVAILABLE` (503 on `POST /kyc` publish failure) is not in SAD Table 4.10 | already used by `identity.api.deps` for "service starting"; chosen by the member for this case | architect: add it to the shared codes list |
+| 5 | ✅ approved: `SERVICE_UNAVAILABLE` (503, retryable) on `POST /kyc` publish failure | approved in the architect review; the architect adds it to the shared codes | none here |
 | 6 | Digit accuracy on real, worn cards is unknown | as ADR-014 says; synthetic layout boxes are the spike's | P7-03 first-try measurement; card layout boxes need real-card tuning |
 | 7 | `notify.outbound` group not created yet | pushes queue up until P2-03's consumer starts | P2-03 |
-| 8 | Liveness trusts the app (security review): `BLINK` + timestamp + one face in one still selfie, as SAD Table 4.3 / architecture §15 define it, so a photo of a photo (or a copy of the ID photo) passes liveness and then the face match | e-KYC can be spoofed with a printed photo | ADR: server-issued challenge from `/kyc/upload-urls` + several frames checked server-side (blink across frames, or an anti-spoofing check). Quick interim guard if the architect agrees: selfie with face distance < 0.2 to the ID photo (near copy) → `LIVENESS_FAILED` |
+| 8 | **Partly mitigated.** Liveness trusts the app: `BLINK` + timestamp + one face in one still selfie (SAD Table 4.3 / architecture §15), so a printed photo can still pass | a printed photo of the person can still pass; a selfie that is a copy of the ID photo is now caught | done: face distance ID photo ↔ selfie < `KYC_SELFIE_COPY_DISTANCE` (default 0.2) → `LIVENESS_FAILED`, checked in the liveness step before the number (tests: distance 0.1 → `LIVENESS_FAILED`, 0.45 → continues). A server-issued multi-frame challenge / anti-spoofing check is **out of M3 scope** |
 
 ## 7. Manual human steps needed
 - [ ] **Finish AC3/AC5/AC6 live (Moaz):** put two photos of yourself in the gitignored `local/kyc-demo/`: `me.jpg` for the card and `selfie.jpg`, a different shot with exactly one face. Make the demo card (§10). The live script `local/kyc-demo/kyc_live.py` (gitignored) prints ids, statuses and codes only. From the repo root in Git Bash:
@@ -170,7 +215,7 @@ Not needed (Moaz runs the stack on his own laptop). Open live rows are in §3 (A
 | Proposal | Reason | Affected docs |
 |---|---|---|
 | ADR-014 amendment: classifier = HOG + k-NN on OpenCV core + numpy, because cv2.ml/HOGDescriptor are not in the OpenCV 5 main wheel. | Measured: the pinned 5.1 wheel has neither. Implementation note: the feature vector also contains the normalised glyph pixels and three size ratios, projected with PCA, because HOG alone misread ٣/٢ on a held-out font (§5 #2). | ADR-014 §1/§7, architecture §3.D, CLAUDE.md §2 CV row |
-| Add `SERVICE_UNAVAILABLE` (503, retryable) to the shared problem codes | used twice in identity now | SAD Table 4.10, CLAUDE.md §5 |
+| Add `SERVICE_UNAVAILABLE` (503, retryable) to the shared problem codes (**approved; the architect adds it**) | used twice in identity now | SAD Table 4.10, CLAUDE.md §5 |
 
 ## 10. Notes for the next task / reviewer
 **`citypulse_common.presign` (for P3-01, P4-01)**
@@ -200,7 +245,7 @@ Signing is local (no network), path-style, region `us-east-1`, host = `STORAGE_P
 // GET /api/identity/kyc/status → 200   (rejection_code only when REJECTED)
 { "status": "UNVERIFIED|PENDING|VERIFIED|REJECTED", "rejection_code": "FACE_MISMATCH", "updated_at": "…Z" }
 ```
-`completed_at` must be within 10 min before and 30 s after the submit. On 503 from `POST /kyc`, retry with the same id. On 422 `ALREADY_USED`, call upload-urls again. After `VERIFIED`, refresh the tokens (D7-2). The push deep link is `citypulse://onboarding/kyc`.
+`completed_at` must be within 10 min before and 30 s after the submit. On 503 from `POST /kyc`, retry with the same id. On 422 `VALIDATION_FAILED` with `errors[0] = {field: "kyc_record_id", code: "ALREADY_USED"}` (bare field path, as `citypulse_common.problems.field_path` since P2-01), call upload-urls again. After `VERIFIED`, refresh the tokens (D7-2). The push deep link is `citypulse://onboarding/kyc`.
 
 **Measured face distances:** none live yet (needs the member's photos, §7). P0-03 values: same person 0.459–0.538, different person ≥ 0.762; threshold 0.6 inclusive. The worker logs `face_distance` per verdict (`kyc verdict` lines), so add the live values here after the §7 run.
 
@@ -216,4 +261,4 @@ MSYS_NO_PATHCONV=1 docker run --rm --network none \
 ```
 Checked on this laptop: the spike image built (654 s), the tool wrote both sides from a no-face placeholder photo (centre-crop path), and it refuses `--out` outside `local/`. The worker's `CvVision` read both sides at confidence 1.00 and `national_id.accept` passed. The throwaway output was deleted.
 
-**Worker settings:** `aes_key` and `hmac_key` (base64 of 32 bytes, from `make keys`) and the storage secrets are read at start; a missing one stops the worker with a message that names the file. The digit model and the CV packages load on the first job.
+**Worker settings:** `aes_key` and `hmac_key` (base64 of 32 bytes, from `make keys`) and the storage secrets are read at start; a missing one stops the worker with a message that names the file. The digit model and the CV packages load on the first job. `KYC_SELFIE_COPY_DISTANCE` (default 0.2, must be in [0, 0.6)) sets the selfie-copy guard.
