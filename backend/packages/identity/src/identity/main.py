@@ -104,7 +104,11 @@ def build_geocoder(
 async def build_services(settings: Settings) -> IdentityServices:
     """Wire the PostgreSQL / Redis / RS256 / Argon2id / geocoder adapters into the use cases."""
     signer = RsaTokenSigner.from_settings(settings)
-    engine = create_async_engine(settings.database_url(), pool_pre_ping=True, pool_size=5)
+    # hide_parameters: bound values (addresses, FCM tokens, phones) never reach a StatementError
+    # message or a logged traceback (CLAUDE.md §1 rule 5).
+    engine = create_async_engine(
+        settings.database_url(), pool_pre_ping=True, pool_size=5, hide_parameters=True
+    )
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     redis = Redis.from_url(settings.redis_url())
     http = httpx.AsyncClient()
@@ -164,9 +168,13 @@ _DEVICE_TOKEN_PATH = re.compile(r"(/me/devices/)[^\s?\"]+")
 
 
 class DeviceTokenPathFilter(logging.Filter):
-    """Masks the FCM token in uvicorn access-log lines (CLAUDE.md §1 rule 5)."""
+    """Masks the FCM token of ``/me/devices/{fcm_token}`` in uvicorn access lines and in the
+    ``path`` field the 500 handler logs (CLAUDE.md §1 rule 5)."""
 
     def filter(self, record: logging.LogRecord) -> bool:
+        path = getattr(record, "path", None)
+        if isinstance(path, str):
+            record.path = _DEVICE_TOKEN_PATH.sub(r"\1[REDACTED]", path)
         if isinstance(record.args, tuple):
             record.args = tuple(
                 _DEVICE_TOKEN_PATH.sub(r"\1[REDACTED]", a) if isinstance(a, str) else a
@@ -177,10 +185,15 @@ class DeviceTokenPathFilter(logging.Filter):
         return True
 
 
+#: Loggers that write request paths: uvicorn access lines and the problem+json 500 handler.
+PATH_LOGGERS = ("uvicorn.access", "citypulse.problems")
+
+
 def install_access_log_filter() -> None:
-    access = logging.getLogger("uvicorn.access")
-    if not any(isinstance(f, DeviceTokenPathFilter) for f in access.filters):
-        access.addFilter(DeviceTokenPathFilter())
+    for name in PATH_LOGGERS:
+        target = logging.getLogger(name)
+        if not any(isinstance(f, DeviceTokenPathFilter) for f in target.filters):
+            target.addFilter(DeviceTokenPathFilter())
 
 
 # One tag per L3 controller (SAD Table 3.6, CLAUDE.md §4.1).
