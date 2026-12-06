@@ -5,10 +5,10 @@
 | Task | P2-01 — Identity onboarding API: OTP, sign-up, password reset, address + Nominatim, profile, devices, staff, Job Publisher |
 | Member | Shahd Osama (`shahd-soud`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | `feat/P2-01-onboarding-api`: 7 commits on `7a5f512` (feat, docs, fix, docs, test, fix, docs); final SHA in the PR |
-| PR | not opened yet |
+| Branch | `feat/P2-01-onboarding-api` @ `e845525` |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/26 |
 | Rebased on `origin/dev` at | `7a5f512` |
-| Overall status | ⚠️ Complete; only AC7 (PR CI) is open until the PR is opened |
+| Overall status | ✅ Complete |
 
 ## 1. Summary
 - **OTP request.** `POST /otp/request` issues 6-digit codes stored as Argon2id hashes, valid 300 s.
@@ -69,6 +69,7 @@ All paths under `backend/packages/identity/` unless shown otherwise.
 | `backend/packages/identity/src/identity/api/deps.py` | Getters for the new services, plus `client_ip` and `validation_problem` helpers |
 | `backend/packages/common/src/citypulse_common/problems.py` + `packages/common/tests/test_problems.py` | Approved in the architect review. Field convention: `errors[].field` is the bare field path; FastAPI's leading `body`/`query`/`path`/`header`/`cookie` segment is dropped and nested parts are joined with `.` (`field_path()`). A missing body keeps `body`. Tests updated in common and identity; civic and emergency had no `body.` expectations (all package tests: 502 passed) |
 | `infra/nginx/nginx.conf` | `map $uri $cp_log_uri` masks `/api/identity/me/devices/<token>` in the gateway access log (the FCM token is a path segment). `nginx -t` passes, and the gateway ran healthy in the live stack |
+| `frontend/web/src/shared/api/generated/openapi-identity.ts` | Regenerated with `npm run gen:api` because the web CI fails on stale generated types after the OpenAPI change (architect-approved) |
 
 ## 3. Acceptance Criteria check
 | AC | Status | Evidence |
@@ -79,7 +80,7 @@ All paths under `backend/packages/identity/` unless shown otherwise.
 | AC4 | ✅ | Live with `GEOCODER_PROVIDER=nominatim` and the team contact email (run by Shahd): lookup 1 → 200 القاهرة / باب اللوق / ميدان التحرير, `cache_hit=false`, 816.9 ms; lookup 2 → 200, same body, `cache_hit=true`, 0.6 ms. Stack without the email → 503 `GEOCODING_UNAVAILABLE` (§4) |
 | AC5 | ✅ | §4 live block |
 | AC6 | ✅ | §4 grep block |
-| AC7 | ⚠️ | PR not opened (the member opens it). The report is written; CI results go into §4 after the PR is opened |
+| AC7 | ✅ | PR #26 checks (`gh pr checks 26`): backend ✅ · web ✅ · agent-docs ✅ · protected-docs ✅ · no-ai-attribution ✅; report written |
 
 ## 4. Verification commands — real results
 ```text
@@ -177,7 +178,7 @@ devices path lines:
       2 PUT /api/identity/me/devices
 ```
 
-**PR CI:** not run yet. The PR is not opened (the member opens it); paste `backend · agent-docs · protected-docs · no-ai-attribution` here after the first push.
+**PR CI** (`gh pr checks 26` at `e845525`, all finished): backend ✅ · web ✅ · agent-docs ✅ · protected-docs ✅ · no-ai-attribution ✅. The web check failed on the first push; see §5 #9.
 
 ## 5. Problems faced & how they were fixed
 | # | Problem | Root cause | Fix |
@@ -190,6 +191,7 @@ devices path lines:
 | 6 | The first no-PII flow test inspected 0 service records, so it proved nothing | With fakes, the service logged nothing on those paths | The flow test now routes the lookup through the real `CachedGeocoder` (which logs provider, cache hit and latency) and asserts those records exist |
 | 7 | AC4 live Nominatim lookup not run, and the fixture was hand-written (was §6 #1) | No team contact email was configured on the agent's run | Shahd ran AC4 live (§4) and recorded the real Tahrir response as the fixture. `test_geocoder_nominatim.py` now expects القاهرة / باب اللوق / ميدان التحرير; the mapping rules are unchanged |
 | 8 | Field paths in `errors[]` differed by origin (was §6 #2) | Pydantic errors used `body.<field>`, domain errors the bare name | Architect decision: bare field path. `citypulse_common.problems.field_path()` drops the location segment; tests in common and identity updated |
+| 9 | Web CI failed on the first push | The generated identity API types were stale after `make openapi` | Ran `npm run gen:api` in `frontend/web` and committed it; lint, typecheck, tests and build pass |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
@@ -200,7 +202,7 @@ devices path lines:
 | 4 | problem+json `instance` echoes the request path | On `/me/devices/{fcm_token}` errors (401, 500) the body's `instance` contains the token. It goes back only to the caller who sent it; it is not a log, and R9 names `detail` only | `citypulse_common.problems` (out of scope) could mask path segments in `instance`; architect decides |
 
 ## 7. Manual human steps needed
-- [ ] The `citypulse` compose project on this laptop was created from `CityPulse-g2`. To go back to it, run `docker compose up -d` from that folder. To drop the P2-01 check stack: `docker compose -p citypulse-p201 down -v` (only its own volumes).
+- [ ] The old citypulse stack was removed. Drop the check stack with `docker compose -p citypulse-p201 down -v`.
 - [ ] Open the PR, then paste the CI checks into §4.
 
 ## 8. Contract & architecture checks
