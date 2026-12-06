@@ -7,7 +7,7 @@
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>During an active SOS, CityPulse keeps sharing your location with the dispatcher until the alert is closed.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>CityPulse uses the camera to photograph defects, scan your ID card and take completion photos.</string>
+	<string>CityPulse uses the camera to scan both sides of your National ID, take a live selfie to verify your identity, photograph defects and take completion photos.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>CityPulse uses the microphone for calls with the emergency dispatcher and for the SOS voice clip.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

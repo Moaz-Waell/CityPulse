@@ -8,6 +8,7 @@ import 'package:citypulse_mobile/core/network/api_client.dart';
 import 'package:citypulse_mobile/core/network/trace_interceptor.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 
 import 'fake_http.dart';
 
@@ -85,7 +86,7 @@ class MemorySessionStore implements SessionStore {
 
 /// A [ProviderContainer] with a memory store and fake identity / API servers.
 class SessionHarness {
-  new({required FakeHandler identity, FakeHandler? api, MemorySessionStore? store})
+  new({required FakeHandler identity, FakeHandler? api, MemorySessionStore? store, List<Override> overrides = const []})
     : store = store ?? MemorySessionStore(),
       identity = FakeAdapter(identity),
       api = FakeAdapter(api ?? (_) => FakeReply.json(200, {'ok': true})) {
@@ -93,7 +94,7 @@ class SessionHarness {
       ..httpClientAdapter = this.identity
       ..interceptors.add(TraceInterceptor(log: logs.add));
     container = ProviderContainer.test(
-      overrides: [sessionStoreProvider.overrideWithValue(this.store), authDioProvider.overrideWithValue(authDio)],
+      overrides: [sessionStoreProvider.overrideWithValue(this.store), authDioProvider.overrideWithValue(authDio), ...overrides],
     );
   }
 

@@ -98,7 +98,12 @@ class SessionController extends _$SessionController implements AccessTokenSource
   /// Signs out locally **first** (always succeeds, also offline), then revokes
   /// the refresh token on the server, best effort (`POST /auth/logout` with an
   /// explicit Bearer: `authDio` has no auth interceptor).
+  ///
+  /// The [addBeforeSignOut] callbacks run first, before anything is cleared,
+  /// while the access token is still valid (P2-05: `DELETE /me/devices/{token}`).
+  /// A forced sign-out (refresh rejected, 401) does not run them.
   Future<void> logout() async {
+    if (state.loggedIn) await _runBeforeSignOut();
     final store = ref.read(sessionStoreProvider);
     final api = ref.read(sessionApiProvider);
     final accessToken = _accessToken;
@@ -120,6 +125,30 @@ class SessionController extends _$SessionController implements AccessTokenSource
 
   /// P0-05 name, kept for the existing screens.
   Future<void> signOut() => logout();
+
+  /// Time each [addBeforeSignOut] callback may take before sign-out goes ahead.
+  static const beforeSignOutTimeout = Duration(seconds: 3);
+
+  final List<Future<void> Function()> _beforeSignOut = [];
+
+  /// Registers [callback] to run (in registration order) at the start of a
+  /// user sign-out ([logout]). Best effort: an error or a timeout of
+  /// [beforeSignOutTimeout] is logged by type only, and sign-out goes ahead.
+  /// Returns a function that removes the callback.
+  void Function() addBeforeSignOut(Future<void> Function() callback) {
+    _beforeSignOut.add(callback);
+    return () => _beforeSignOut.remove(callback);
+  }
+
+  Future<void> _runBeforeSignOut() async {
+    for (final callback in List.of(_beforeSignOut)) {
+      try {
+        await callback().timeout(beforeSignOutTimeout);
+      } on Object catch (e) {
+        AppLog.warn('session: before-sign-out step failed (${e.runtimeType})');
+      }
+    }
+  }
 
   /// Access token valid for at least [margin] (refreshes first if needed).
   /// Used by the WebSocket client before (re-)authenticating (D6-5).
