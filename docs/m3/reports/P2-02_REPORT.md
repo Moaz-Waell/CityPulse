@@ -7,8 +7,8 @@
 | Agent / model | Claude Code — Opus 5.5 |
 | Branch | `feat/P2-02-kyc-verify` @ see `git log -1` (after the architect-review changes) |
 | PR | [#27](https://github.com/Moaz-Waell/CityPulse/pull/27) |
-| Rebased on `origin/dev` at | `27c98e8` (P2-01 merged; P2-03 not merged yet) |
-| Overall status | ⚠️ Complete with open issues (PR CI below; §6 #9 redelivery latency) |
+| Rebased on `origin/dev` at | `8f87a42` (P2-01 and P2-03 merged) |
+| Overall status | ✅ Complete (live e-KYC verified; PR CI green, §4) |
 
 ## 1. Summary
 - `citypulse_common.presign`: local SigV4 `presign_put` / `presign_get` (path-style, `us-east-1`, public endpoint, ≤ 15 min), `key_belongs_to`, and `storage_client()` on the internal `STORAGE_ENDPOINT`. Verified live: MinIO accepts the signed PUTs.
@@ -66,7 +66,34 @@
 | AC7 | ✅ | Worker runtime image **1.31 GB** (spike image 1.54 GB); `cv-test` 1.38 GB. Build 136 s with the dependency/dlib layers cached; digit training **15.5 s** in the build. Cold build not re-measured (P0-03: 442 s). PR #27 CI: `backend` ✅ (2m25s) · `web` ✅ (57s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅; report written |
 
 ## 4. Verification commands — real results
-### 4a. Rerun after the rebase on `27c98e8` (P2-01) and the architect-review changes
+### 4a. Rerun after the rebase on `8f87a42` (P2-03) and the §6 #9 fix
+```text
+$ cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy packages && uv run lint-imports
+All checks passed!
+197 files already formatted
+Success: no issues found in 184 source files
+Contracts: 9 kept, 0 broken.
+$ uv run pytest packages/common/tests packages/identity/tests packages/worker/tests -q
+644 passed, 1 skipped                 # incl. P2-03's notify tests; skip = cv regression
+$ uv run pytest tests/integration -q
+21 passed
+$ uv run python scripts/export_openapi.py --check
+OpenAPI files up to date: identity, civic, emergency
+$ docker build --target cv-test … && docker run … citypulse-worker-cv-test
+card 1 front: exact=True conf min=1.00 max=1.00   (… all 6 sides exact, min/max 1.00)
+12 passed                             # cv-test now runs only test_kyc_cv_regression.py (P2-03's
+                                      # tests import respx, a dev-only package)
+$ docker compose -p citypulse-p202 up -d --build && SMOKE_STRICT=1 make smoke
+all services healthy; worker "worker started" … "consumers": 2, "timers": ["dlq-trim"]; smoke: done
+$ fresh OTP sign-up (code read from the console SMS log line, never printed) + demo card + selfie
+signup 201 UNVERIFIED → upload-urls 200 → POST /kyc 202 → GET /kyc/status after 7 s: REJECTED DUPLICATE_IDENTITY (ad713464)
+$ XINFO GROUPS kyc.verify / notify.outbound
+kyc-workers · notify-workers
+$ worker log: "kyc verdict" ad713464 … "duration_ms": 6789  →  "push sent (log)" template KYC_REJECTED
+$ logs grep (worker + identity): X-Amz 0 · kyc-private 0 · .jpeg 0 · eyJ 0 · citizen name 0 · 14-digit runs outside trace_ids 0
+```
+
+### 4a'. Rerun after the rebase on `27c98e8` (P2-01) and the architect-review changes
 ```text
 $ cd backend && uv sync --all-packages --frozen
 $ uv run ruff check . && uv run ruff format --check . && uv run mypy packages && uv run lint-imports
@@ -174,24 +201,24 @@ Not needed (Moaz runs the stack on his own laptop). Open live rows are in §3 (A
 | 4 | Worker crash between the verdict commit and the push publish | no push for that attempt (redelivery sees a final record and does not publish again, by AC4's "one push") | the app also polls `GET /kyc/status`; acceptable for M3 |
 | 5 | ✅ approved: `SERVICE_UNAVAILABLE` (503, retryable) on `POST /kyc` publish failure | approved in the architect review; the architect adds it to the shared codes | none here |
 | 6 | Digit accuracy on real, worn cards is unknown | as ADR-014 says; synthetic layout boxes are the spike's | P7-03 first-try measurement; card layout boxes need real-card tuning |
-| 7 | `notify.outbound` group not created yet | pushes queue up until P2-03's consumer starts | P2-03 |
+| 7 | ✅ resolved: P2-03 merged | `notify-workers` group exists; the KYC push is logged by the notify consumer (`push sent (log)`, template `KYC_REJECTED`/`KYC_VERIFIED`) | none |
 | 8 | **Partly mitigated.** Liveness trusts the app: `BLINK` + timestamp + one face in one still selfie (SAD Table 4.3 / architecture §15), so a printed photo can still pass | a printed photo of the person can still pass; a selfie that is a copy of the ID photo is now caught | done: face distance ID photo ↔ selfie < `KYC_SELFIE_COPY_DISTANCE` (default 0.2) → `LIVENESS_FAILED`, checked in the liveness step before the number (tests: distance 0.1 → `LIVENESS_FAILED`, 0.45 → continues). A server-issued multi-frame challenge / anti-spoofing check is **out of M3 scope** |
-| 9 | Publish-before-commit race seen live: in 2 of 4 live submits (`05747e18`, `de71a614`) the worker read the job before the API's commit → `RecordNotReadyError` → no ack → redelivered after `min_idle` 60 s; verdicts correct but took **86 s / 76 s** instead of ~5–9 s | slower e-KYC result for some users (QA 5.4 targets sign-up < 3 min) | small worker fix: on a missing record, re-read a few times inside the handler (e.g. 5 × 0.5 s) before raising, so the normal case never waits for redelivery |
+| 9 | ✅ **fixed.** Publish-before-commit race seen live: in 2 of 4 submits the worker read the job before the API's commit → `RecordNotReadyError` → redelivery after `min_idle` 60 s (86 s / 76 s to a verdict) | — | The handler now re-reads a missing record up to `KYC_RECORD_WAIT_ATTEMPTS` (5) times, `KYC_RECORD_WAIT_INTERVAL_S` (0.5 s) apart, before raising `RecordNotReadyError`. Tests: found on the 2nd re-read → normal verdict, no raise; never found → raises after 1 + 5 reads, spaced 0.5 s. Live after the fix (fresh OTP sign-up + demo card, `ad713464`): **verdict in 7 s** (`duration_ms` 6789; `DUPLICATE_IDENTITY`, correct because Ali already verified with this card) |
 
 ## 7. Manual human steps needed
-- [x] **AC3/AC5/AC6 live — done** (results in §3; re-run the same way if needed): put two photos of yourself in the gitignored `local/kyc-demo/`: `me.jpg` for the card and `selfie.jpg`, a different shot with exactly one face. Make the demo card (§10). The live script `local/kyc-demo/kyc_live.py` (gitignored) prints ids, statuses and codes only. From the repo root in Git Bash:
+- [x] **AC3/AC5/AC6 live — done** (results in §3; re-run the same way if needed): put two photos of yourself in the gitignored `local/kyc-demo/`: `me.jpeg` for the card and `selfie.jpeg`, a different shot with exactly one face. Make the demo card (§10). The live script `local/kyc-demo/kyc_live.py` (gitignored) prints ids, statuses and codes only. From the repo root in Git Bash:
   ```bash
   export COMPOSE_PROJECT_NAME=citypulse-p202
   S=infra/seed/sample-images; D=local/kyc-demo; L="uv run --no-project python $D/kyc_live.py"
   # 1. silhouette card + real selfie → REJECTED FACE_MISMATCH (liveness ok, number read)
-  $L 01000000010 $S/synthetic_id_front_1.png $S/synthetic_id_back_1.png $D/selfie.jpg
+  $L 01000000010 $S/synthetic_id_front_1.png $S/synthetic_id_back_1.png $D/selfie.jpeg
   # 2. demo card + selfie, same citizen (Ali) → VERIFIED; the script's refresh shows kyc_status VERIFIED
-  $L 01000000010 $D/demo_front.png $D/demo_back.png $D/selfie.jpg
+  $L 01000000010 $D/demo_front.png $D/demo_back.png $D/selfie.jpeg
   # 3. second account: seed user Sara (+201000000009) is VERIFIED without a KYC record; make her
   #    UNVERIFIED (the next `up` re-seeds her), then submit the SAME demo card → DUPLICATE_IDENTITY
   docker compose exec -T postgres psql -U postgres -d identity_db -c \
     "UPDATE users SET kyc_status='UNVERIFIED' WHERE phone_number='+201000000009'"
-  $L 01000000009 $D/demo_front.png $D/demo_back.png $D/selfie.jpg
+  $L 01000000009 $D/demo_front.png $D/demo_back.png $D/selfie.jpeg
   # 4. AC5: ciphertext only, 32-byte HMAC on the VERIFIED row, no plaintext
   docker compose exec -T postgres psql -U postgres -d identity_db -c \
     "SELECT id, status, rejection_reason, liveness_passed, face_match_score,
@@ -199,7 +226,7 @@ Not needed (Moaz runs the stack on his own laptop). Open live rows are in §3 (A
             length(ocr_fields_encrypted) ocr_len FROM kyc_records ORDER BY submitted_at DESC LIMIT 3"
   docker compose logs worker | grep '"kyc verdict"'   # face_distance per record → §10
   ```
-  Paste the ids, statuses and distances (never numbers or names) into §3 and §10.
+  Paste the ids, statuses and distances (never numbers or names) into §3 and §10. Extra check: `local/kyc-demo/signup_citizen.py` creates a fresh UNVERIFIED citizen through OTP sign-up (the code comes from the worker's console SMS log line `OTP for +20…NN`, since P2-03 deletes OTP entries after sending; it is never printed) and prints the phone for `kyc_live.py`.
 - [ ] Old citypulse project removed; live checks ran in citypulse-p202 (`docker compose -p citypulse-p202 down -v` when done).
 
 ## 8. Contract & architecture checks
@@ -256,7 +283,7 @@ Signing is local (no network), path-style, region `us-east-1`, host = `STORAGE_P
 docker build -t cp-cv-315 -f backend/packages/worker/spike/Dockerfile.py315 backend/packages/worker/spike
 MSYS_NO_PATHCONV=1 docker run --rm --network none \
   -v "$(pwd -W)/backend/packages/worker:/work/worker:ro" -v "$(pwd -W)/local:/work/local" \
-  cp-cv-315 python /work/worker/tools/make_demo_card.py --face /work/local/kyc-demo/me.jpg --out /work/local/kyc-demo
+  cp-cv-315 python /work/worker/tools/make_demo_card.py --face /work/local/kyc-demo/me.jpeg --out /work/local/kyc-demo
 # → local/kyc-demo/demo_front.png, demo_back.png; upload them as id_front / id_back, plus a selfie.
 ```
 Checked on this laptop: the spike image built (654 s), the tool wrote both sides from a no-face placeholder photo (centre-crop path), and it refuses `--out` outside `local/`. The worker's `CvVision` read both sides at confidence 1.00 and `national_id.accept` passed. The throwaway output was deleted.
