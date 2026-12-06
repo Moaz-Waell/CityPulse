@@ -14,17 +14,21 @@ from citypulse_common.auth import (
     current_principal,
 )
 from citypulse_common.problems import ProblemException, problem_responses
-from identity.api.deps import Sessions
+from identity.api.deps import Sessions, Signups, client_ip
+from identity.api.onboarding import otp_problem, weak_password
 from identity.api.schemas.session import (
     Jwk,
     JwksResponse,
     LoginRequest,
     LoginResponse,
     LogoutRequest,
+    PasswordResetRequest,
     RefreshRequest,
     TokenPairResponse,
     UserSummary,
 )
+from identity.domain.otp import OtpError
+from identity.domain.passwords import WeakPasswordError
 from identity.domain.session import (
     AccountDisabledError,
     InvalidCredentialsError,
@@ -146,6 +150,36 @@ async def logout(
     """Any signed-in role. Revokes the given refresh token if it belongs to the caller; an
     unknown or already revoked token also returns 204."""
     await sessions.logout(principal.sub, body.refresh_token)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/auth/password-reset",
+    summary="Set a new password with a RESET code; signs out every session",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=problem_responses(410, 422, 429),
+)
+async def password_reset(
+    body: PasswordResetRequest, request: Request, signups: Signups
+) -> Response:
+    """Public. Uses an OTP from `POST /otp/request` with purpose RESET; also how a staff member
+    created by a manager sets the first password. Revokes all the user's refresh tokens.
+
+    422 `OTP_INVALID`; 410 `OTP_EXPIRED`; 429 `OTP_ATTEMPTS_EXCEEDED`; 422 `VALIDATION_FAILED`
+    (weak password).
+    """
+    try:
+        await signups.reset_password(
+            otp_id=body.otp_id,
+            code=body.code,
+            new_password=body.new_password,
+            ip_address=client_ip(request),
+        )
+    except WeakPasswordError as exc:
+        raise weak_password("new_password", exc) from None
+    except OtpError as exc:
+        raise otp_problem(exc) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

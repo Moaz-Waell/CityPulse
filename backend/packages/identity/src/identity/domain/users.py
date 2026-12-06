@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 from typing import Any, Final
 from uuid import UUID
@@ -78,3 +79,37 @@ def mask_phone(e164: str) -> str:
     if len(e164) <= 5:
         return "*" * len(e164)
     return e164[:3] + "*" * (len(e164) - 5) + e164[-2:]
+
+
+class PhoneAlreadyRegisteredError(Exception):
+    """``users.phone_number`` is unique (sign-up race, staff creation, seed clash)."""
+
+
+@dataclass(frozen=True, slots=True)
+class NewUser:
+    """A user to insert. ``password_hash`` is already Argon2id (or deliberately unusable)."""
+
+    id: UUID | None
+    phone_number: str = field(repr=False)
+    full_name: str
+    password_hash: str = field(repr=False)
+    role: Role
+    kyc_status: KycStatus
+    phone_verified_at: datetime | None = None
+
+
+FULL_NAME_MIN: Final = 2
+FULL_NAME_MAX: Final = 100
+
+
+class InvalidFullNameError(ValueError):
+    def __init__(self) -> None:
+        super().__init__(f"must be {FULL_NAME_MIN}-{FULL_NAME_MAX} characters after trimming")
+
+
+def clean_full_name(raw: str) -> str:
+    """Trim; 2-100 characters (sign-up and staff creation)."""
+    name = raw.strip()
+    if not FULL_NAME_MIN <= len(name) <= FULL_NAME_MAX:
+        raise InvalidFullNameError
+    return name

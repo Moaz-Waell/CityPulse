@@ -8,23 +8,66 @@ cannot both succeed: the loser sees ``REVOKED`` and triggers the reuse rule.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from identity.adapters.models import RefreshToken
 from identity.adapters.models import User as UserRow
+from identity.domain.address import HomeAddress
 from identity.domain.ports import Rotation, RotationStatus
-from identity.domain.users import KycStatus, Role, User
+from identity.domain.staff import StaffCursor, StaffMember
+from identity.domain.users import (
+    STAFF_ROLES,
+    KycStatus,
+    NewUser,
+    PhoneAlreadyRegisteredError,
+    Role,
+    User,
+)
+
+__all__ = [
+    "NewUser",
+    "PhoneAlreadyRegisteredError",
+    "SqlRefreshTokenRepository",
+    "SqlUserRepository",
+]
+
+_STAFF_ROLE_VALUES = sorted(r.value for r in STAFF_ROLES)
 
 
-class PhoneAlreadyRegisteredError(Exception):
-    """``users.phone_number`` is unique."""
+def _address(row: UserRow) -> dict[str, Any] | None:
+    """``home_lat/home_lng`` + ``address_details`` → the API ``address`` object (or None)."""
+    if row.home_lat is None or row.home_lng is None or not row.address_details:
+        return None
+    details = row.address_details
+    return HomeAddress(
+        lat=float(row.home_lat),
+        lng=float(row.home_lng),
+        governorate=str(details.get("governorate") or ""),
+        district=str(details.get("district") or ""),
+        street=str(details.get("street") or ""),
+        building=str(details.get("building") or ""),
+        floor=details.get("floor"),
+        apartment=details.get("apartment"),
+    ).to_view()
+
+
+def _to_member(row: UserRow) -> StaffMember:
+    return StaffMember(
+        id=row.id,
+        full_name=row.full_name,
+        phone_number=row.phone_number,
+        role=Role(row.role),
+        is_active=row.is_active,
+        created_at=row.created_at,
+    )
 
 
 def _to_user(row: UserRow) -> User:
@@ -36,20 +79,8 @@ def _to_user(row: UserRow) -> User:
         role=Role(row.role),
         kyc_status=KycStatus(row.kyc_status),
         is_active=row.is_active,
-        address=None,  # address read model arrives with P2-01 (PUT /me/address)
+        address=_address(row),
     )
-
-
-@dataclass(frozen=True, slots=True)
-class NewUser:
-    """A user to write from the CLI / seed. ``password_hash`` is already Argon2id."""
-
-    id: UUID | None
-    phone_number: str
-    full_name: str
-    password_hash: str
-    role: Role
-    kyc_status: KycStatus
 
 
 class SqlUserRepository:
@@ -112,6 +143,7 @@ class SqlUserRepository:
             password_hash=user.password_hash,
             role=user.role.value,
             kyc_status=user.kyc_status.value,
+            phone_verified_at=user.phone_verified_at,
             is_active=True,
         )
         if user.id is not None:
@@ -123,6 +155,69 @@ class SqlUserRepository:
                 return row.id
         except IntegrityError as exc:
             raise PhoneAlreadyRegisteredError from exc
+
+    async def set_password_hash(self, user_id: UUID, password_hash: str) -> bool:
+        async with self._sessions.begin() as session:
+            found = await session.scalar(
+                update(UserRow)
+                .where(UserRow.id == user_id)
+                .values(password_hash=password_hash, updated_at=func.now())
+                .returning(UserRow.id)
+            )
+        return found is not None
+
+    async def set_home_address(self, user_id: UUID, address: HomeAddress) -> bool:
+        async with self._sessions.begin() as session:
+            found = await session.scalar(
+                update(UserRow)
+                .where(UserRow.id == user_id)
+                .values(
+                    home_lat=Decimal(str(address.lat)),
+                    home_lng=Decimal(str(address.lng)),
+                    address_details=address.details(),
+                    updated_at=func.now(),
+                )
+                .returning(UserRow.id)
+            )
+        return found is not None
+
+    # ------------------------------------------------------------------ staff (MANAGER)
+    async def list_staff(
+        self, *, role: Role | None, limit: int, after: StaffCursor | None
+    ) -> list[StaffMember]:
+        stmt = select(UserRow).where(UserRow.role.in_(_STAFF_ROLE_VALUES))
+        if role is not None:
+            stmt = stmt.where(UserRow.role == role.value)
+        if after is not None:
+            stmt = stmt.where(
+                or_(
+                    UserRow.created_at > after.created_at,
+                    and_(UserRow.created_at == after.created_at, UserRow.id > after.id),
+                )
+            )
+        stmt = stmt.order_by(UserRow.created_at, UserRow.id).limit(limit)
+        async with self._sessions() as session:
+            rows = (await session.scalars(stmt)).all()
+        return [_to_member(r) for r in rows]
+
+    async def get_member(self, user_id: UUID) -> StaffMember | None:
+        async with self._sessions() as session:
+            row = await session.get(UserRow, user_id)
+            return _to_member(row) if row else None
+
+    async def update_member(
+        self, user_id: UUID, *, role: Role | None, is_active: bool | None
+    ) -> StaffMember | None:
+        values: dict[str, Any] = {"updated_at": func.now()}
+        if role is not None:
+            values["role"] = role.value
+        if is_active is not None:
+            values["is_active"] = is_active
+        async with self._sessions.begin() as session:
+            row = await session.scalar(
+                update(UserRow).where(UserRow.id == user_id).values(**values).returning(UserRow)
+            )
+            return _to_member(row) if row else None
 
 
 class SqlRefreshTokenRepository:

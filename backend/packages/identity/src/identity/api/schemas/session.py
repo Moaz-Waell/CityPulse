@@ -64,3 +64,13 @@ class Jwk(BaseModel):
 
 class JwksResponse(BaseModel):
     keys: list[Jwk] = Field(description="Current public key, then the previous one (if any).")
+
+
+class PasswordResetRequest(BaseModel):
+    otp_id: UUID
+    code: str = Field(pattern=r"^[0-9]{6}$", description="The 6-digit code from the SMS.")
+    new_password: str = Field(
+        min_length=1,
+        max_length=256,
+        description="8-128 characters with at least one letter and one digit.",
+    )

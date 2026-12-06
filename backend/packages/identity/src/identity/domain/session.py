@@ -201,6 +201,10 @@ class SessionService:
             raise UserNotFoundError
         return user
 
+    async def issue_tokens(self, user: User) -> TokenPair:
+        """Start a session for ``user`` (sign-up, P2-01): same path as a successful login."""
+        return await self._issue(user)
+
     def jwks(self) -> Sequence[Mapping[str, str]]:
         return self._issuer.public_jwks()
 

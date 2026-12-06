@@ -9,13 +9,25 @@ from enum import StrEnum
 from typing import Any, Protocol
 from uuid import UUID
 
-from identity.domain.users import User
+from identity.domain.users import NewUser, User
 
 
 class UserRepository(Protocol):
     async def get_by_phone(self, phone_number: str) -> User | None: ...
 
     async def get_by_id(self, user_id: UUID) -> User | None: ...
+
+
+class AccountRepository(UserRepository, Protocol):
+    """User writes for sign-up and password reset (P2-01)."""
+
+    async def create(self, user: NewUser) -> UUID:
+        """Insert; raises ``PhoneAlreadyRegisteredError`` on a duplicate phone."""
+        ...
+
+    async def set_password_hash(self, user_id: UUID, password_hash: str) -> bool:
+        """``False`` if the user does not exist."""
+        ...
 
 
 class RotationStatus(StrEnum):
