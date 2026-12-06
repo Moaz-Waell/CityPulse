@@ -130,6 +130,7 @@ Not needed (Moaz runs the stack on his own laptop). Open live rows are in §3 (A
 | 5 | `SERVICE_UNAVAILABLE` (503 on `POST /kyc` publish failure) is not in SAD Table 4.10 | already used by `identity.api.deps` for "service starting"; chosen by the member for this case | architect: add it to the shared codes list |
 | 6 | Digit accuracy on real, worn cards is unknown | as ADR-014 says; synthetic layout boxes are the spike's | P7-03 first-try measurement; card layout boxes need real-card tuning |
 | 7 | `notify.outbound` group not created yet | pushes queue up until P2-03's consumer starts | P2-03 |
+| 8 | Liveness trusts the app (security review): `BLINK` + timestamp + one face in one still selfie, as SAD Table 4.3 / architecture §15 define it, so a photo of a photo (or a copy of the ID photo) passes liveness and then the face match | e-KYC can be spoofed with a printed photo | ADR: server-issued challenge from `/kyc/upload-urls` + several frames checked server-side (blink across frames, or an anti-spoofing check). Quick interim guard if the architect agrees: selfie with face distance < 0.2 to the ID photo (near copy) → `LIVENESS_FAILED` |
 
 ## 7. Manual human steps needed
 - [ ] **Finish AC3/AC5/AC6 live (Moaz):** put two photos of yourself in the gitignored `local/kyc-demo/`: `me.jpg` for the card and `selfie.jpg`, a different shot with exactly one face. Make the demo card (§10). The live script `local/kyc-demo/kyc_live.py` (gitignored) prints ids, statuses and codes only. From the repo root in Git Bash:
