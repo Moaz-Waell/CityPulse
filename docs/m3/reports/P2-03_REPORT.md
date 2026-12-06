@@ -6,9 +6,9 @@
 | Member | Youstina Mamdouh (`YoustinaM`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | `feat/P2-03-notify-outbound` @ `c82b392` (implementation) + report commit |
-| PR | not opened yet |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/28 |
 | Rebased on `origin/dev` at | `27c98e8` (P2-01 merged; `origin/dev` unchanged at the final fetch) |
-| Overall status | ⚠️ Complete with open issues: AC3 "real SMS received" half pending (needs the gateway phone); `.env.example` placeholders not added (see §6 #1); PR CI pending |
+| Overall status | ✅ Complete (architect-approved). AC3 "real SMS received" half moved to Gate G3 (rotated gateway password, Blocker #10) |
 
 ## 1. Summary
 - **Consumer.** `notify.outbound` / group `notify-workers`, `concurrency=4`, types `notify.sms` v1 and `notify.push` v1, registered by `worker.identity.register`.
@@ -66,12 +66,12 @@
 ## 3. Acceptance Criteria check
 | AC | Status | Evidence |
 |---|---|---|
-| AC1 | ✅ (local) | §4: ruff, format, `mypy` (155 files), `lint-imports` **9 kept**, 126 worker tests, 21 integration tests. PR CI not run yet. |
+| AC1 | ✅ | §4: ruff, format, `mypy` (155 files), `lint-imports` **9 kept**, 126 worker tests, 21 integration tests; PR #28 CI `backend` ✅ |
 | AC2 | ✅ | §4 "AC2": `POST /otp/request` → 202 → worker prints `OTP for +20…99: ******` (code starred here) within 2 s; `XLEN notify.outbound` = 0; `notify-workers` pending 0, lag 0 |
-| AC3 | ⚠️ half | **Failure half ✅** live, without the phone (§4 "AC3"): retries at 0.5/1/2 s, breaker opened, dead-lettered after 5 deliveries with `code` redacted. **"Real SMS received" half: pending.** Needs the team gateway phone + a rotated password; checked at Gate G3 if not done before. |
+| AC3 | ⚠️ half | **Failure half ✅** live, without the phone (§4 "AC3"): retries at 0.5/1/2 s, breaker opened, dead-lettered after 5 deliveries with `code` redacted. **"Real SMS received" half: moved to Gate G3** (architect, Blocker #10). Needs the team gateway phone + a rotated password; checked at Gate G3 if not done before. |
 | AC4 | ✅ | §4 "AC4": `XADD` of a `notify.push` `KYC_REJECTED` → `push sent (log)` with template + user_id only, pending 0. FCM path covered by `test_notify_push.py` (fake `messaging`). |
 | AC5 | ✅ | §4 "AC5": worker log grep → 0 full phone numbers, 0 SMS text, 0 tokens/JWT, 0 `params`; 1 masked local OTP line |
-| AC6 | ⏳ | Report written. PR not opened (per the task instructions), so CI results are pending. |
+| AC6 | ✅ | PR #28 CI green: `backend` ✅ · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅; report written |
 
 ## 4. Verification commands — real results
 ```text
@@ -148,7 +148,7 @@ $ redis-cli XINFO GROUPS notify.outbound                              → notify
 ```
 (The one entry left in `notify.outbound` is the AC4 `notify.push`. Non-OTP entries are not deleted; `MAXLEN` trims them.) Afterwards the worker was restarted with the default `console`/`log` providers.
 
-**PR CI (D-M3-17):** pending — the PR is not opened by this task. Add the checks here after the first push.
+**PR CI (D-M3-17)** — PR #28, checks on `5000951` (the push before this report update): `backend` ✅ (2m12s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. `web`, `mobile` and `tokens` did not run (no changes under those paths).
 
 ### 4b. Live verification by proxy
 Not needed: Youstina's laptop ran the stack. The only pending live step is AC3 "real SMS received", which needs the gateway phone.
@@ -168,15 +168,14 @@ Not needed: Youstina's laptop ran the stack. The only pending live step is AC3 "
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
 |---|---|---|---|
-| 1 | `.env.example` not edited. The member approved adding `SMS_GATEWAY_URL=`, `SMS_GATEWAY_USERNAME=`, `SMS_GATEWAY_PASSWORD=`, but the agent's permission settings deny reading `.env*` files, so it could not be edited safely | Demo users must know the three variable names (they are in `compose.yaml`/`compose.demo.yaml`) | Member adds the three empty lines in a follow-up commit `chore(infra): add SMS gateway placeholders [P2-03]` |
+| 1 | `.env.example`: no edit needed. `SMS_GATEWAY_URL=`, `SMS_GATEWAY_USERNAME=`, `SMS_GATEWAY_PASSWORD=` are already present on dev (P0-01, lines 22–24) | None | None |
 | 2 | `DEAD_TOKEN_ERRORS` includes `InvalidArgumentError` and `NotFoundError`, as R4 asks ("invalid-token errors"). FCM also raises `InvalidArgumentError` for a malformed *message* | A bad payload would delete every token of that user. The payload shape is fixed by the templates, so the risk is low | Narrow it at Gate G3 once real FCM errors are observed |
 | 3 | Every other FCM error (e.g. `PermissionDenied` from a wrong project) is transient | Configuration errors are retried 4× per delivery and trip the breaker before dead-lettering | Acceptable for the prototype; revisit with the live FCM check |
 | 4 | Push to several devices is at-least-once | If token 2 fails transiently, the redelivery sends to token 1 again | Acceptable (Table 4.11: retry); per-token dedupe would need a new Redis key, i.e. an architect decision |
 | 5 | A gateway 2xx without an `id` is permanent, not retried | The SMS may or may not have left the phone; we avoid a double send | The gateway's optional client `id` could make retries idempotent. Not used, because its format limits are undocumented |
-| 6 | AC3 "real SMS received" half not done | Needs the gateway phone on the same Wi-Fi + a rotated password | Run at Gate G3 (or earlier) and add the screenshot to §4 |
+| 6 | AC3 "real SMS received" half not done | Needs the gateway phone on the same Wi-Fi + the rotated password (Blocker #10) | Moved to Gate G3 by the architect; add the screenshot to §4 then |
 
 ## 7. Manual human steps needed
-- [ ] Add `SMS_GATEWAY_URL=`, `SMS_GATEWAY_USERNAME=`, `SMS_GATEWAY_PASSWORD=` (empty) to `.env.example` (§6 #1).
 - [ ] AC3 live SMS: in the local `.env` (never committed) set `SMS_PROVIDER=android_gateway`, `SMS_GATEWAY_URL=http://<phone LAN IP>:8080`, `SMS_GATEWAY_USERNAME`, and a **rotated** `SMS_GATEWAY_PASSWORD`; then `docker compose up -d worker` and request an OTP for a teammate's phone. Screenshot with the code blurred.
 - [ ] Live FCM push: at Gate G3, after P2-05 registers a device. Copy the real service account to `infra/secrets/fcm-service-account.json` and set `PUSH_PROVIDER=fcm`.
 - [ ] Open the PR and paste CI results into §4.
