@@ -2,8 +2,10 @@
 
 Life of one ``kyc.submitted`` v1 job:
 
-1. Load the record. Not there yet → raise (the API publishes before it commits; the runtime
-   redelivers). Not ``PENDING`` → done already: ACK and do nothing (idempotent redelivery).
+1. Load the record. Not there yet (the API publishes before it commits) → re-read it up to
+   ``record_wait_attempts`` times, ``record_wait_interval_s`` apart, then raise so the runtime
+   redelivers (after ``min_idle``, i.e. a minute: the re-reads keep the normal case in seconds).
+   Not ``PENDING`` → done already: ACK and do nothing (idempotent redelivery).
 2. Run the checks off the event loop (:func:`pipeline.run_checks` in ``asyncio.to_thread``).
 3. Encrypt the number and OCR fields (AES-256-GCM, AAD = record id), HMAC the number, look for
    another account's VERIFIED record with the same HMAC → ``DUPLICATE_IDENTITY``.
@@ -83,6 +85,8 @@ class KycVerifyHandler:
     logger: logging.Logger
     clock: Callable[[], datetime] = _utc_now
     selfie_copy_distance: float = SELFIE_COPY_DISTANCE
+    record_wait_attempts: int = 5
+    record_wait_interval_s: float = 0.5
     publish_attempts: int = 3
     publish_backoff_s: float = 0.5
 
@@ -90,9 +94,7 @@ class KycVerifyHandler:
     async def handle(self, envelope: Envelope, ctx: HandlerContext | None = None) -> None:
         started = time.perf_counter()
         record_id = _record_id(envelope)
-        attempt = await self.verdicts.get(record_id)
-        if attempt is None:
-            raise RecordNotReadyError
+        attempt = await self._wait_for_record(record_id)
         if attempt.status is not KycRecordStatus.PENDING:
             self.logger.info("kyc already decided", extra={"kyc_record_id": str(record_id)})
             return
@@ -151,6 +153,23 @@ class KycVerifyHandler:
             await self._push(attempt, verdict)
 
     # ------------------------------------------------------------------ steps
+    async def _wait_for_record(self, record_id: UUID) -> StoredAttempt:
+        """The record, re-read while the API's transaction may still be committing."""
+        attempt = await self.verdicts.get(record_id)
+        rereads = 0
+        while attempt is None and rereads < self.record_wait_attempts:
+            rereads += 1
+            await asyncio.sleep(self.record_wait_interval_s)
+            attempt = await self.verdicts.get(record_id)
+        if attempt is None:
+            raise RecordNotReadyError
+        if rereads:
+            self.logger.info(
+                "kyc record appeared after re-read",
+                extra={"kyc_record_id": str(record_id), "rereads": rereads},
+            )
+        return attempt
+
     async def _verdict(self, attempt: StoredAttempt, checked: Checked) -> KycVerdict:
         number_blob = ocr_blob = hmac = None
         if checked.national_id is not None:

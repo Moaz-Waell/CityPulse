@@ -26,11 +26,14 @@ from worker.runtime import Consumer, HandlerContext, Registry
 
 class KycWorkerSettings(BaseServiceSettings):
     """Worker-only e-KYC settings (env ``KYC_DIGIT_MODEL``, ``KYC_DIGIT_THRESHOLD``,
-    ``KYC_SELFIE_COPY_DISTANCE``)."""
+    ``KYC_SELFIE_COPY_DISTANCE``, ``KYC_RECORD_WAIT_ATTEMPTS``, ``KYC_RECORD_WAIT_INTERVAL_S``)."""
 
     kyc_digit_model: Path = DEFAULT_MODEL_PATH
     kyc_digit_threshold: float | None = None
     kyc_selfie_copy_distance: float = Field(default=SELFIE_COPY_DISTANCE, ge=0.0, lt=0.6)
+    #: Re-reads of a not-yet-committed record before the job is left for redelivery.
+    kyc_record_wait_attempts: int = Field(default=5, ge=0, le=20)
+    kyc_record_wait_interval_s: float = Field(default=0.5, gt=0.0, le=5.0)
 
 
 def build_consumer(registry: Registry, settings: BaseServiceSettings) -> Consumer:
@@ -43,6 +46,8 @@ def build_consumer(registry: Registry, settings: BaseServiceSettings) -> Consume
         vision=CvVision(kyc.kyc_digit_model, threshold=kyc.kyc_digit_threshold),
         vault=Vault.from_settings(settings),
         selfie_copy_distance=kyc.kyc_selfie_copy_distance,
+        record_wait_attempts=kyc.kyc_record_wait_attempts,
+        record_wait_interval_s=kyc.kyc_record_wait_interval_s,
         redis=registry.redis,
         logger=logging.getLogger("worker.identity.kyc"),
     )

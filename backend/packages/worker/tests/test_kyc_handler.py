@@ -39,8 +39,15 @@ class FakeVerdicts:
     verified_hmacs: dict[bytes, UUID] = field(default_factory=dict)
     #: Simulate losing the race on the HMAC unique index on the next VERIFIED write.
     unique_violation_once: bool = False
+    #: Reads that still miss the record (API transaction not committed yet).
+    hidden_reads: int = 0
+    reads: int = 0
 
     async def get(self, kyc_record_id: UUID) -> StoredAttempt | None:
+        self.reads += 1
+        if self.hidden_reads:
+            self.hidden_reads -= 1
+            return None
         return self.attempts.get(kyc_record_id)
 
     async def hmac_verified_elsewhere(self, national_id_hmac: bytes, user_id: UUID) -> bool:
@@ -188,6 +195,7 @@ def w() -> World:
         logger=logging.getLogger("test.kyc"),
         clock=lambda: NOW + timedelta(seconds=5),
         publish_backoff_s=0,
+        record_wait_interval_s=0,
     )
     return World(handler, verdicts, store, vision, redis, vault, events)
 
@@ -348,10 +356,48 @@ async def test_redelivery_does_nothing(w: World) -> None:
 
 async def test_missing_record_is_retried_not_acked(w: World) -> None:
     attempt = w.attempt()
-    del w.verdicts.attempts[attempt.id]  # publish-before-commit race
+    del w.verdicts.attempts[attempt.id]  # never committed
     with pytest.raises(RecordNotReadyError):
         await w.handler.handle(envelope(attempt))
+    assert w.verdicts.reads == 1 + 5  # first read + 5 re-reads, then left for redelivery
     assert w.events == []
+
+
+async def test_record_found_on_second_reread_gives_a_normal_verdict(w: World) -> None:
+    w.verdicts.hidden_reads = 2  # first read + first re-read miss (publish-before-commit race)
+    attempt = w.attempt()
+    await w.handler.handle(envelope(attempt))  # no raise
+    assert w.verdicts.reads == 3
+    assert w.verdicts.written[attempt.id].status is KycRecordStatus.VERIFIED
+    assert w.events == ["commit:VERIFIED", "publish:notify.outbound"]
+
+
+async def test_rereads_are_spaced_by_the_interval(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    slept: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        slept.append(seconds)
+
+    monkeypatch.setattr("worker.identity.kyc.handler.asyncio.sleep", fake_sleep)
+    w.handler.record_wait_interval_s = 0.5
+    attempt = w.attempt()
+    del w.verdicts.attempts[attempt.id]
+    with pytest.raises(RecordNotReadyError):
+        await w.handler.handle(envelope(attempt))
+    assert slept == [0.5] * 5
+
+
+def test_record_wait_settings_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    from worker.identity.kyc import KycWorkerSettings
+
+    defaults = KycWorkerSettings()
+    assert (defaults.kyc_record_wait_attempts, defaults.kyc_record_wait_interval_s) == (5, 0.5)
+    monkeypatch.setenv("KYC_RECORD_WAIT_ATTEMPTS", "3")
+    monkeypatch.setenv("KYC_RECORD_WAIT_INTERVAL_S", "0.25")
+    custom = KycWorkerSettings()
+    assert (custom.kyc_record_wait_attempts, custom.kyc_record_wait_interval_s) == (3, 0.25)
 
 
 async def test_dead_letter_rejects_a_pending_record(w: World) -> None:
