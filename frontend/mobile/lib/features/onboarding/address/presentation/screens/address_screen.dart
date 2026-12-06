@@ -23,7 +23,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 /// Starts at the device position (a mocked fix is accepted silently: only
 /// SOS and crew care, R-11); without one, Cairo centre and a "Use my
 /// location" chip. The lookup fills governorate / district / street; after a
-/// geocoder failure they must be typed.
+/// geocoder failure the auto-filled ones are cleared and must be typed.
 class AddressScreen extends ConsumerStatefulWidget {
   const new({super.key, this.mapBuilder});
 
@@ -39,6 +39,9 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
   final Map<AddressField, TextEditingController> _fields = {for (final f in AddressField.values) f: TextEditingController()};
   bool _offerMyLocation = false;
   PinAddress? _applied;
+
+  /// What the last successful lookup wrote into the geocoded fields.
+  final Map<AddressField, String> _autoFilled = {};
 
   @override
   void initState() {
@@ -65,16 +68,31 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
     super.dispose();
   }
 
-  /// A new lookup answer fills the three geocoded fields.
+  /// A new lookup answer fills the three geocoded fields. A failed lookup
+  /// (not found, 503, another error, timeout) clears each of them only if it
+  /// still holds the text the last successful lookup wrote, so the old
+  /// address never stays next to a new pin. Text the user typed is kept;
+  /// Building / Floor / Apartment are never touched.
   void _onPin() {
     final a = _pin.address;
     if (_pin.status == PinLookupStatus.found && a != null && !identical(a, _applied)) {
       _applied = a;
-      _fields[AddressField.governorate]!.text = a.governorate ?? '';
-      _fields[AddressField.district]!.text = a.district ?? '';
-      _fields[AddressField.street]!.text = a.street ?? '';
+      _fill(AddressField.governorate, a.governorate);
+      _fill(AddressField.district, a.district);
+      _fill(AddressField.street, a.street);
+    } else if (_pin.status == PinLookupStatus.failed && _autoFilled.isNotEmpty) {
+      for (final MapEntry(key: field, value: text) in _autoFilled.entries) {
+        if (_fields[field]!.text == text) _fields[field]!.clear();
+      }
+      _autoFilled.clear();
     }
     if (mounted) setState(() {});
+  }
+
+  void _fill(AddressField field, String? value) {
+    final text = value ?? '';
+    _fields[field]!.text = text;
+    _autoFilled[field] = text;
   }
 
   /// P1-05 permission flow: explain → request → (denied forever / GPS off)

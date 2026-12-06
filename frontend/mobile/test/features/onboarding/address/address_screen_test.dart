@@ -121,6 +121,8 @@ void main() {
   Future<void> tapSave(WidgetTester tester) async {
     final form = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
     await tester.scrollUntilVisible(find.byKey(const Key('address.save')), 200, scrollable: form);
+    await tester.ensureVisible(find.byKey(const Key('address.save')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('address.save')));
     await settle(tester);
   }
@@ -170,6 +172,68 @@ void main() {
     await tapSave(tester);
     expect(api.bodies.last['governorate'], 'Giza');
     expect(api.bodies.last['apartment'], isNull);
+  });
+
+  String text(WidgetTester tester, String field) => tester.widget<TextField>(find.byKey(Key('address.$field'))).controller!.text;
+
+  String? errorOf(WidgetTester tester, String field) => tester.widget<TextField>(find.byKey(Key('address.$field'))).decoration!.errorText;
+
+  testWidgets('row 8: 200 fills, pin moves, 503 → the auto-filled fields are cleared and required, nothing sent', (tester) async {
+    await pump(tester);
+    await cameraIdle(tester, (lat: 30.0444, lng: 31.2357));
+    expect(text(tester, 'governorate'), 'Cairo');
+    expect(text(tester, 'district'), 'Downtown');
+    expect(text(tester, 'street'), 'Talaat Harb');
+    await tester.enterText(find.byKey(const Key('address.building')), '12');
+    await tester.enterText(find.byKey(const Key('address.floor')), '3');
+
+    api.lookupReply = FakeReply.problem(503, 'GEOCODING_UNAVAILABLE', retryable: true, headers: {'Retry-After': '30'});
+    await cameraIdle(tester, (lat: 29.9602, lng: 31.2569)); // Maadi
+    expect(api.lookupCalls, 2);
+    expect(find.text("Couldn't find the address — type it in"), findsOneWidget);
+    expect(text(tester, 'governorate'), isEmpty);
+    expect(text(tester, 'district'), isEmpty);
+    expect(text(tester, 'street'), isEmpty);
+    expect(text(tester, 'building'), '12', reason: 'never touched');
+    expect(text(tester, 'floor'), '3', reason: 'never touched');
+
+    await tapSave(tester);
+    for (final f in ['governorate', 'district', 'street']) {
+      expect(errorOf(tester, f), 'Required', reason: f);
+    }
+    expect(errorOf(tester, 'building'), isNull);
+    expect(api.paths.where((p) => p == '/api/identity/me/address'), isEmpty);
+
+    await tester.enterText(find.byKey(const Key('address.governorate')), 'Cairo');
+    await tester.enterText(find.byKey(const Key('address.district')), 'Maadi');
+    await tester.enterText(find.byKey(const Key('address.street')), 'Road 9');
+    await tapSave(tester);
+    expect(api.bodies.last['home'], {'lat': 29.9602, 'lng': 31.2569});
+    expect(api.bodies.last['district'], 'Maadi');
+    expect(api.bodies.last['street'], 'Road 9');
+    expect(api.bodies.last['building'], '12');
+  });
+
+  testWidgets('row 8: 200 fills, user edits Street, pin moves, 503 → Street keeps the typed text, the other two are cleared', (
+    tester,
+  ) async {
+    await pump(tester);
+    await cameraIdle(tester, (lat: 30.0444, lng: 31.2357));
+    await tester.enterText(find.byKey(const Key('address.street')), 'Road 9');
+
+    api.lookupReply = FakeReply.problem(503, 'GEOCODING_UNAVAILABLE', retryable: true);
+    await cameraIdle(tester, (lat: 29.9602, lng: 31.2569));
+    expect(find.text("Couldn't find the address — type it in"), findsOneWidget);
+    expect(text(tester, 'street'), 'Road 9');
+    expect(text(tester, 'governorate'), isEmpty);
+    expect(text(tester, 'district'), isEmpty);
+
+    // A later successful lookup fills the fields as before.
+    api.lookupReply = null;
+    await cameraIdle(tester, (lat: 30.0444, lng: 31.2357));
+    expect(text(tester, 'governorate'), 'Cairo');
+    expect(text(tester, 'district'), 'Downtown');
+    expect(text(tester, 'street'), 'Talaat Harb');
   });
 
   testWidgets('GPS fix (even a mocked one) moves the pin there; the PUT sends that point', (tester) async {
