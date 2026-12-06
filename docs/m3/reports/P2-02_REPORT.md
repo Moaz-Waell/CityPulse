@@ -46,7 +46,7 @@
 ### Out-of-scope edits (files not listed in the Task Prompt)
 | Path | Why it was necessary |
 |---|---|
-| `backend/pyproject.toml` | `cv` pytest marker; mypy `ignore_missing_imports` for `cv2`, `numpy`, `face_recognition`, `pytesseract` (approved) **plus `PIL` and `face_recognition_models`** (same situation: `cv` extra only, imported lazily); dev dependency `types-boto3[s3]` (boto3 stays type-checked — the stubs work on 3.15, no fallback ignore needed) |
+| `backend/pyproject.toml` | `cv` pytest marker; mypy `ignore_missing_imports` for `cv2`, `numpy`, `face_recognition`, `pytesseract` (approved) **plus `PIL`** (Pillow: `cv` extra only, imported lazily in `face.py`/`card.py`/`train_digits.py`; **needs the member's OK**). `face_recognition_models` needs no entry (loaded with `importlib.import_module`). Dev dependency `types-boto3[s3]` (boto3 stays type-checked: the stubs work on 3.15, so no fallback ignore was needed) |
 | `backend/uv.lock` | `boto3` in common, `types-boto3[s3]` |
 | `backend/packages/common/pyproject.toml` | `boto3` for `presign` |
 | `backend/packages/worker/tests/test_registry.py`, `test_worker_lifecycle.py` | asserted "no consumers" (P1-04 §10 said they change with the first consumer); now assert the KYC consumer and give the test the secret files it needs |
@@ -132,12 +132,28 @@ Not needed (Moaz runs the stack on his own laptop). Open live rows are in §3 (A
 | 7 | `notify.outbound` group not created yet | pushes queue up until P2-03's consumer starts | P2-03 |
 
 ## 7. Manual human steps needed
-- [ ] **Finish AC3/AC5/AC6 live (Moaz):** put two photos of yourself in the gitignored `local/kyc-demo/` (`me.jpg` for the card, `selfie.jpg`). Make the demo card (see §10). Then with `COMPOSE_PROJECT_NAME=citypulse-p202`:
-  1. silhouette card + `selfie.jpg` → expect `FACE_MISMATCH`, `liveness_passed=true`, number read;
-  2. demo card + `selfie.jpg` → `VERIFIED`; refresh → `kyc_status=VERIFIED`;
-  3. a second citizen with the same demo card → `DUPLICATE_IDENTITY`;
-  4. `psql` the three records (opaque bytes, 32-byte HMAC); note the face distances from the `kyc verdict` log lines in §10.
-- [ ] **Old local stack:** the `citypulse` project is stopped, with its `pgdata` volume intact but holding old passwords. Run `make reset` yourself if you want to go back to the default project name (it deletes local data and asks first).
+- [ ] **Finish AC3/AC5/AC6 live (Moaz):** put two photos of yourself in the gitignored `local/kyc-demo/`: `me.jpg` for the card and `selfie.jpg`, a different shot with exactly one face. Make the demo card (§10). The live script `local/kyc-demo/kyc_live.py` (gitignored) prints ids, statuses and codes only. From the repo root in Git Bash:
+  ```bash
+  export COMPOSE_PROJECT_NAME=citypulse-p202
+  S=infra/seed/sample-images; D=local/kyc-demo; L="uv run --no-project python $D/kyc_live.py"
+  # 1. silhouette card + real selfie → REJECTED FACE_MISMATCH (liveness ok, number read)
+  $L 01000000010 $S/synthetic_id_front_1.png $S/synthetic_id_back_1.png $D/selfie.jpg
+  # 2. demo card + selfie, same citizen (Ali) → VERIFIED; the script's refresh shows kyc_status VERIFIED
+  $L 01000000010 $D/demo_front.png $D/demo_back.png $D/selfie.jpg
+  # 3. second account: seed user Sara (+201000000009) is VERIFIED without a KYC record; make her
+  #    UNVERIFIED (the next `up` re-seeds her), then submit the SAME demo card → DUPLICATE_IDENTITY
+  docker compose exec -T postgres psql -U postgres -d identity_db -c \
+    "UPDATE users SET kyc_status='UNVERIFIED' WHERE phone_number='+201000000009'"
+  $L 01000000009 $D/demo_front.png $D/demo_back.png $D/selfie.jpg
+  # 4. AC5: ciphertext only, 32-byte HMAC on the VERIFIED row, no plaintext
+  docker compose exec -T postgres psql -U postgres -d identity_db -c \
+    "SELECT id, status, rejection_reason, liveness_passed, face_match_score,
+            length(national_id_encrypted) enc_len, length(national_id_hmac) hmac_len,
+            length(ocr_fields_encrypted) ocr_len FROM kyc_records ORDER BY submitted_at DESC LIMIT 3"
+  docker compose logs worker | grep '"kyc verdict"'   # face_distance per record → §10
+  ```
+  Paste the ids, statuses and distances (never numbers or names) into §3 and §10.
+- [ ] **Local Docker state left by this task:** in the default `citypulse` project, `minio` and `gateway` were force-recreated from this checkout (their old source folder `CityPulse-g2` no longer exists), then the whole project was **stopped** (nothing removed). Its `pgdata` volume is intact but holds older passwords than `infra/secrets`. The fresh project `citypulse-p202` is **still running** on ports 8080/9000. Use `docker compose -p citypulse-p202 down` when finished. Run `make reset` yourself to return to the default project name (it deletes local data and asks first).
 - [ ] After P2-01 merges: rebase, wire its `Jobs`, re-run §4, `make openapi`.
 
 ## 8. Contract & architecture checks
@@ -197,5 +213,6 @@ MSYS_NO_PATHCONV=1 docker run --rm --network none \
   cp-cv-315 python /work/worker/tools/make_demo_card.py --face /work/local/kyc-demo/me.jpg --out /work/local/kyc-demo
 # → local/kyc-demo/demo_front.png, demo_back.png; upload them as id_front / id_back, plus a selfie.
 ```
+Checked on this laptop: the spike image built (654 s), the tool wrote both sides from a no-face placeholder photo (centre-crop path), and it refuses `--out` outside `local/`. The worker's `CvVision` read both sides at confidence 1.00 and `national_id.accept` passed. The throwaway output was deleted.
 
 **Worker settings:** `aes_key` and `hmac_key` (base64 of 32 bytes, from `make keys`) and the storage secrets are read at start; a missing one stops the worker with a message that names the file. The digit model and the CV packages load on the first job.
