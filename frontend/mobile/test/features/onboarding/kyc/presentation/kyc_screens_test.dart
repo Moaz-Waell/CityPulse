@@ -178,6 +178,36 @@ void main() {
       expect(app.harness.container.read(kycCaptureControllerProvider).blinkCompletedAt, _at(500));
     });
 
+    testWidgets('no blink within 10 s → clear hint + Try again; shutter stays off; Try again restarts the blink check', (tester) async {
+      final app = KycTestApp();
+      await app.pump(tester, KycRoutes.selfie);
+      await tester.pump();
+      final cam = app.camera;
+      await cam.emit(Fixtures.sharp(), _at(0));
+      await cam.emit(Fixtures.sharp(), _at(10001));
+      await app.settle(tester);
+      expect(find.text("We didn't see a blink. Blink slowly, once."), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(cam.streaming, isFalse, reason: 'analysis paused while waiting for the user');
+      expect(find.bySemanticsLabel('Take photo'), findsNothing);
+      expect(cam.pictures, 0);
+
+      await tester.tap(find.text('Try again'));
+      await app.settle(tester);
+      expect(cam.streaming, isTrue);
+      expect(find.text('Blink slowly'), findsOneWidget);
+      expect(tester.widget<Semantics>(find.bySemanticsLabel('Take photo').first).properties.enabled, isFalse);
+
+      // A blink in the new window is still accepted.
+      for (final (ms, eye) in [(20000, 0.9), (20200, 0.1), (20400, 0.9), (21500, 0.9)]) {
+        app.faces.next = [FaceSample(leftEyeOpen: eye, rightEyeOpen: eye)];
+        await cam.emit(Fixtures.sharp(), _at(ms));
+      }
+      await app.settle(tester);
+      expect(cam.pictures, 1);
+      expect(app.location, KycRoutes.review);
+    });
+
     testWidgets('two faces → hint to keep only one face', (tester) async {
       final app = KycTestApp();
       await app.pump(tester, KycRoutes.selfie);

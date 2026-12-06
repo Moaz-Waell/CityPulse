@@ -112,10 +112,13 @@ mixin KycCameraHost<T extends ConsumerStatefulWidget> on ConsumerState<T>, Widge
 
 /// Full-screen "Retake" panel after a still failed the R3 check.
 class KycRetakePanel extends StatelessWidget {
-  const new({required this.reason, required this.onRetake, super.key});
+  const new({required this.reason, required this.onRetake, super.key, this.actionLabel});
 
   final String reason;
   final VoidCallback onRetake;
+
+  /// Button text; defaults to "Retake".
+  final String? actionLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +137,11 @@ class KycRetakePanel extends StatelessWidget {
               style: CpText.of(CpType.bodyLg).copyWith(color: c.text),
             ),
             const SizedBox(height: CpSpace.s4),
-            CpButton(label: AppLocalizations.of(context).kycRetake, icon: PhosphorIconsRegular.arrowCounterClockwise, onPressed: onRetake),
+            CpButton(
+              label: actionLabel ?? AppLocalizations.of(context).kycRetake,
+              icon: PhosphorIconsRegular.arrowCounterClockwise,
+              onPressed: onRetake,
+            ),
           ],
         ),
       ),

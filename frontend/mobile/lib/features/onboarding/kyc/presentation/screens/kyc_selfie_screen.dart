@@ -51,11 +51,17 @@ class _KycSelfieScreenState extends ConsumerState<KycSelfieScreen> with WidgetsB
     final faces = await ref.read(faceAnalyzerProvider).analyze(frame);
     if (!mounted || _capturing) return;
     final state = _detector.onFrame(FaceFrame(faces, frame.at));
-    setState(() {
-      _blink = state;
-      if (state.timedOut) _timedOut = true;
-      if (state.phase != BlinkPhase.waitingForClose) _timedOut = false;
-    });
+    if (state.timedOut) {
+      // No blink in 10 s: pause the analysis and let the user start again.
+      await camera?.stopFrames();
+      if (!mounted) return;
+      setState(() {
+        _blink = state;
+        _timedOut = true;
+      });
+      return;
+    }
+    setState(() => _blink = state);
     if (state.readyToCapture) unawaited(_capture(state.completedAt!));
   }
 
@@ -92,6 +98,7 @@ class _KycSelfieScreenState extends ConsumerState<KycSelfieScreen> with WidgetsB
       setState(() {
         _capturing = false;
         _retakeReason = null;
+        _timedOut = false;
         _blink = null;
       });
     }
@@ -106,7 +113,6 @@ class _KycSelfieScreenState extends ConsumerState<KycSelfieScreen> with WidgetsB
 
   String _hint(AppLocalizations l10n) {
     if (_failed) return l10n.kycPhotoFailed;
-    if (_timedOut) return l10n.kycBlinkTimeout;
     final blink = _blink;
     return blink == null ? l10n.kycHintBlink : l10n.kycBlinkHint(blink.hint);
   }
@@ -119,6 +125,8 @@ class _KycSelfieScreenState extends ConsumerState<KycSelfieScreen> with WidgetsB
     final Widget body;
     if (problem != null) {
       body = problem;
+    } else if (_timedOut) {
+      body = KycRetakePanel(reason: l10n.kycBlinkTimeout, actionLabel: l10n.kycTryAgain, onRetake: () => unawaited(_restart()));
     } else if (reason != null) {
       body = KycRetakePanel(reason: l10n.kycRetakeReason(reason), onRetake: () => unawaited(_restart()));
     } else {
