@@ -75,8 +75,9 @@ HEALTHCHECK --interval=15s --timeout=5s --retries=3 CMD ["python", "-m", "worker
 CMD ["python", "-m", "worker.main"]
 
 # ---------------------------------------------------------------- cv-test stage (P2-02 AC2)
-# Runtime + pytest for the `cv`-marked regression on the synthetic cards. Never deployed (compose
-# builds the default `runtime` target). Tests and sample images are bind-mounted read-only:
+# Runtime + pytest for the `cv`-marked regression on the synthetic cards (only that file: other
+# worker tests need dev-only packages such as respx). Never deployed: compose builds the
+# `runtime` target. Tests and sample images are bind-mounted read-only:
 #   docker build --target cv-test -t citypulse-worker-cv-test -f backend/packages/worker/Dockerfile backend
 #   docker run --rm -v "$PWD/backend/packages/worker:/src/worker:ro" \
 #     -v "$PWD/infra/seed/sample-images:/samples:ro" citypulse-worker-cv-test
@@ -86,4 +87,5 @@ USER root
 RUN uv pip install --python /app/.venv/bin/python --no-cache pytest
 USER app
 ENV KYC_SAMPLE_IMAGES=/samples
-CMD ["python", "-m", "pytest", "-m", "cv", "-q", "-s", "-p", "no:cacheprovider",      "-o", "markers=cv: needs the cv extra", "/src/worker/tests"]
+CMD ["python", "-m", "pytest", "-m", "cv", "-q", "-s", "-p", "no:cacheprovider", \
+     "-o", "markers=cv: needs the cv extra", "/src/worker/tests/test_kyc_cv_regression.py"]
