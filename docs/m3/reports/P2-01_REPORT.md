@@ -5,10 +5,10 @@
 | Task | P2-01 — Identity onboarding API: OTP, sign-up, password reset, address + Nominatim, profile, devices, staff, Job Publisher |
 | Member | Shahd Osama (`shahd-soud`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | `feat/P2-01-onboarding-api`: 4 commits on `7a5f512` (feat, docs, fix, docs); final SHA in the PR |
+| Branch | `feat/P2-01-onboarding-api`: 7 commits on `7a5f512` (feat, docs, fix, docs, test, fix, docs); final SHA in the PR |
 | PR | not opened yet |
 | Rebased on `origin/dev` at | `7a5f512` |
-| Overall status | ⚠️ Complete with open issues (AC4 live Nominatim lookup needs the team contact email; AC7 needs the PR) |
+| Overall status | ⚠️ Complete; only AC7 (PR CI) is open until the PR is opened |
 
 ## 1. Summary
 - **OTP request.** `POST /otp/request` issues 6-digit codes stored as Argon2id hashes, valid 300 s.
@@ -57,7 +57,8 @@ All paths under `backend/packages/identity/` unless shown otherwise.
 | `src/identity/config.py` | edited | `nominatim_base_url` (default `https://nominatim.openstreetmap.org`), geocoder timeout/retries/breaker settings |
 | `src/identity/main.py` | edited | Wiring (Redis client, httpx client, new services; new `IdentityServices` fields default `None`, `jobs` exposed for P2-02); engine `hide_parameters=True`; `DeviceTokenPathFilter` on `uvicorn.access` + `citypulse.problems` |
 | `tests/conftest.py` | edited | Fakes for the new ports, `bearer` fixture; `ScanningClient` allows `phone_number` in `/staff` 2xx bodies and as a field name in 4xx `errors[]` |
-| `tests/test_onboarding_api.py`, `test_address_api.py`, `test_devices_staff_api.py`, `test_geocoder_nominatim.py`, `test_job_publisher.py`, `test_no_pii_logs.py`, `test_redis_adapters.py`, `test_onboarding_repos_pg.py`, `tests/fixtures/nominatim_reverse_tahrir.json` | created | R10 |
+| `tests/test_onboarding_api.py`, `test_address_api.py`, `test_devices_staff_api.py`, `test_geocoder_nominatim.py`, `test_job_publisher.py`, `test_no_pii_logs.py`, `test_redis_adapters.py`, `test_onboarding_repos_pg.py`, `tests/fixtures/nominatim_reverse_tahrir.json` | created | R10. The fixture is now a real recorded Nominatim response for Tahrir (30.0444, 31.2357), and the expectations match it |
+| `tests/test_session_api.py` | edited | `errors[].field` expectation `body.password` → `password` (field convention) |
 | `docs/api/openapi-identity.json` | regenerated | `make openapi` |
 | `docs/m3/reports/P2-01_REPORT.md` | created | this report |
 
@@ -66,15 +67,16 @@ All paths under `backend/packages/identity/` unless shown otherwise.
 |---|---|
 | `backend/packages/identity/src/identity/domain/session.py` | Added a public `issue_tokens(user)` that wraps the private `_issue`, so sign-up issues tokens "through the existing SessionService path" (R2) |
 | `backend/packages/identity/src/identity/api/deps.py` | Getters for the new services, plus `client_ip` and `validation_problem` helpers |
+| `backend/packages/common/src/citypulse_common/problems.py` + `packages/common/tests/test_problems.py` | Approved in the architect review. Field convention: `errors[].field` is the bare field path; FastAPI's leading `body`/`query`/`path`/`header`/`cookie` segment is dropped and nested parts are joined with `.` (`field_path()`). A missing body keeps `body`. Tests updated in common and identity; civic and emergency had no `body.` expectations (all package tests: 502 passed) |
 | `infra/nginx/nginx.conf` | `map $uri $cp_log_uri` masks `/api/identity/me/devices/<token>` in the gateway access log (the FCM token is a path segment). `nginx -t` passes, and the gateway ran healthy in the live stack |
 
 ## 3. Acceptance Criteria check
 | AC | Status | Evidence |
 |---|---|---|
-| AC1 | ✅ | §4: ruff, format, mypy (137 files) clean; `mypy --strict packages/identity/src` clean (40 files, the whole service, not only the domain); `lint-imports` "9 kept, 0 broken"; identity + common 395 passed; integration 19 passed |
+| AC1 | ✅ | §4: ruff, format, mypy (137 files) clean; `mypy --strict packages/identity/src` clean (40 files, the whole service, not only the domain); `lint-imports` "9 kept, 0 broken"; identity + common 403 passed; all packages (incl. civic, emergency, worker) 502 passed; integration 19 passed |
 | AC2 | ✅ | §8 route table; `docs/api/openapi-identity.json` regenerated after confirming `origin/dev` had no new commits |
 | AC3 | ✅ | §4 live block: OTP 202 → code read from `XRANGE notify.outbound` → signup 201 → `GET /me` 200 CITIZEN/UNVERIFIED; same phone within 60 s → 429 `OTP_LIMIT` + `Retry-After`; 4th `/otp/request` in a minute → gateway 429 `RATE_LIMITED` problem+json |
-| AC4 | ⚠️ | Stack without the email → 503 `GEOCODING_UNAVAILABLE` (§4). **The live Tahrir lookup is pending:** no `NOMINATIM_CONTACT_EMAIL` is set in `.env`, and the agent did not add a contact email itself (§7). Mapping, cache hit and throttle are covered by `test_geocoder_nominatim.py` and `test_redis_adapters.py` |
+| AC4 | ✅ | Live with `GEOCODER_PROVIDER=nominatim` and the team contact email (run by Shahd): lookup 1 → 200 القاهرة / باب اللوق / ميدان التحرير, `cache_hit=false`, 816.9 ms; lookup 2 → 200, same body, `cache_hit=true`, 0.6 ms. Stack without the email → 503 `GEOCODING_UNAVAILABLE` (§4) |
 | AC5 | ✅ | §4 live block |
 | AC6 | ✅ | §4 grep block |
 | AC7 | ⚠️ | PR not opened (the member opens it). The report is written; CI results go into §4 after the PR is opened |
@@ -91,7 +93,9 @@ $ uv run mypy --strict packages/identity/src
 Success: no issues found in 40 source files
 
 $ uv run pytest packages/identity/tests packages/common/tests -q
-395 passed            (includes the identity PostgreSQL and Redis testcontainers tests)
+403 passed            (includes the identity PostgreSQL and Redis testcontainers tests)
+$ uv run pytest packages -q        (extra: civic + emergency + worker after the field-path change)
+502 passed
 
 $ uv run pytest tests/integration -q
 19 passed
@@ -102,7 +106,8 @@ wrote docs/api/openapi-identity.json / openapi-civic.json / openapi-emergency.js
  1 file changed, 1447 insertions(+), 70 deletions(-)
 
 $ docker compose up -d --build identity gateway && SMOKE_STRICT=1 make smoke
-(run under COMPOSE_PROJECT_NAME=citypulse-p201, see §5 #1; full stack up; rerun on the final tree after the fix commit)
+(run under COMPOSE_PROJECT_NAME=citypulse-p201, see §5 #1; full stack up; rerun on the final tree after the architect-review commits; all images rebuilt;
+ live spot check: POST /otp/request purpose=LOGIN → 422 errors[].field = ['purpose'])
 containers: civic, emergency, gateway, identity, minio, postgres, redis, worker healthy; all jobs exited 0
 GET /healthz -> 200 · /api/{identity,civic,emergency}/openapi.json -> 200 · jwks -> 200
 web console 200 · /api/nope -> 404 · /api/emergency/nope -> 404 · worker started
@@ -145,8 +150,19 @@ provider=nominatim
 GET /address/lookup?lat=30.0444&lng=31.2357 → 503 GEOCODING_UNAVAILABLE retryable= True Retry-After= 30
 identity log: {"msg": "reverse geocode", "provider": "nominatim", "cache_hit": false, "latency_ms": 3.5, "outcome": "unavailable"}
 (no request left the container: no email → never called)
-Live Tahrir lookup with the team email + cache-hit line: pending, see §6 #1 / §7
 ```
+
+Live AC4 with the team contact email (run by Shahd; the email and `.env` contents are not reproduced):
+```text
+GEOCODER_PROVIDER=nominatim            (printenv in the identity container)
+citizen +20********10
+lookup 1: 200 {"governorate":"القاهرة","district":"باب اللوق","street":"ميدان التحرير"}
+lookup 2: 200, same body
+log: provider=nominatim cache_hit=false latency_ms=816.9 outcome=ok
+log: provider=nominatim cache_hit=true  latency_ms=0.6   outcome=ok
+```
+
+Recorded response check: in the real answer the `address` object has no `city_district`; the district is under `suburb` (باب اللوق), which R4's order `city_district|suburb|city|town` already picks. No mapping change was needed.
 
 Live AC6 (`docker compose logs identity gateway` after AC3–AC5):
 ```text
@@ -172,20 +188,18 @@ devices path lines:
 | 4 | Live AC5's first run got 429 on `/otp/request` | The gateway's 3 req/min bucket was still drained from AC3 | Reran after a minute. This is the AC3 limit working as designed |
 | 5 | Review found two error-path leaks the success-path tests missed: (a) the 500 handler logs `path`, which held the FCM token; (b) SQLAlchemy errors print bound parameters | The filter sat only on `uvicorn.access`; the engine showed parameters by default | (a) The filter also rewrites `record.path` and is attached to `citypulse.problems`. (b) `hide_parameters=True`, confirmed in the SQLAlchemy docs. New test `test_unhandled_error_on_device_path_logs_no_token` forces a 500, and a mutation check showed it fails without the fix |
 | 6 | The first no-PII flow test inspected 0 service records, so it proved nothing | With fakes, the service logged nothing on those paths | The flow test now routes the lookup through the real `CachedGeocoder` (which logs provider, cache hit and latency) and asserts those records exist |
+| 7 | AC4 live Nominatim lookup not run, and the fixture was hand-written (was §6 #1) | No team contact email was configured on the agent's run | Shahd ran AC4 live (§4) and recorded the real Tahrir response as the fixture. `test_geocoder_nominatim.py` now expects القاهرة / باب اللوق / ميدان التحرير; the mapping rules are unchanged |
+| 8 | Field paths in `errors[]` differed by origin (was §6 #2) | Pydantic errors used `body.<field>`, domain errors the bare name | Architect decision: bare field path. `citypulse_common.problems.field_path()` drops the location segment; tests in common and identity updated |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
 |---|---|---|---|
-| 1 | AC4 live Nominatim lookup not run | Real Nominatim is not yet proven against the stack. Shape, mapping, throttle, retry, breaker and cache are tested with respx and a hand-written fixture in Nominatim's documented `jsonv2` shape (not a recorded response) | Shahd: put `NOMINATIM_CONTACT_EMAIL=<team email>` and `GEOCODER_PROVIDER=nominatim` in `.env`, then `docker compose up -d identity`. Look up (30.0444, 31.2357) twice: the second call logs `"cache_hit": true`. Paste the result into §4 |
-| 2 | Field paths in `errors[]` differ by origin | Pydantic errors use `body.<field>` (existing handler); domain errors (`password`, `new_password`, `full_name`, `phone_number`, self-change `role`/`is_active`) use the bare name, as R2 requires for `password` | Proposed in §9: decide one convention |
-| 3 | FCM token in the `DELETE` path | Masked in the uvicorn access log and the nginx access log by this PR. Any other proxy, e.g. the Cloudflare tunnel, would still see it | The SAD path is fixed; acceptable for M3 |
-| 4 | Error-path timing | `SIGNUP` for a registered phone returns 409 before any hashing (the contract requires the 409). The `RESET` paths for known and unknown phones both run one Argon2 hash, one locked insert and the limit queries; only the `XADD` differs | None needed |
-| 5 | Wrong-code counting | Each try reserves an attempt **before** the verify. So `attempt_count` counts tries, including the successful one, and 4 wrong codes plus a right one still succeeds. 5 wrong codes → the 5th returns 429 `OTP_ATTEMPTS_EXCEEDED`, and so does every later try | Documented in `domain/otp.py`; flag if the architect wants "wrong only" counting (it is race-unsafe) |
-| 6 | problem+json `instance` echoes the request path | On `/me/devices/{fcm_token}` errors (401, 500) the body's `instance` contains the token. It goes back only to the caller who sent it; it is not a log, and R9 names `detail` only | `citypulse_common.problems` (out of scope) could mask path segments in `instance`; architect decides |
+| 1 | FCM token in the `DELETE` path | Masked in the uvicorn access log and the nginx access log by this PR. Any other proxy, e.g. the Cloudflare tunnel, would still see it | The SAD path is fixed; acceptable for M3 |
+| 2 | Error-path timing | `SIGNUP` for a registered phone returns 409 before any hashing (the contract requires the 409). The `RESET` paths for known and unknown phones both run one Argon2 hash, one locked insert and the limit queries; only the `XADD` differs | None needed |
+| 3 | Wrong-code counting | Each try reserves an attempt **before** the verify. So `attempt_count` counts tries, including the successful one, and 4 wrong codes plus a right one still succeeds. 5 wrong codes → the 5th returns 429 `OTP_ATTEMPTS_EXCEEDED`, and so does every later try | Documented in `domain/otp.py`; flag if the architect wants "wrong only" counting (it is race-unsafe) |
+| 4 | problem+json `instance` echoes the request path | On `/me/devices/{fcm_token}` errors (401, 500) the body's `instance` contains the token. It goes back only to the caller who sent it; it is not a log, and R9 names `detail` only | `citypulse_common.problems` (out of scope) could mask path segments in `instance`; architect decides |
 
 ## 7. Manual human steps needed
-- [ ] AC4: set `NOMINATIM_CONTACT_EMAIL` (team contact) and `GEOCODER_PROVIDER=nominatim` in your local `.env`, run one Tahrir lookup twice, and paste the result into §4.
-- [ ] While doing AC4, save the real response as `backend/packages/identity/tests/fixtures/nominatim_reverse_tahrir.json`, so the hand-written fixture becomes the recorded one R10 asks for. The test expects `state` → القاهرة, the district from `city_district`, `road` → ميدان التحرير; adjust the expectation if OSM differs.
 - [ ] The `citypulse` compose project on this laptop was created from `CityPulse-g2`. To go back to it, run `docker compose up -d` from that folder. To drop the P2-01 check stack: `docker compose -p citypulse-p201 down -v` (only its own volumes).
 - [ ] Open the PR, then paste the CI checks into §4.
 
@@ -218,7 +232,7 @@ devices path lines:
 |---|---|---|
 | **R1 change (decided by the member):** `RESET` for an unknown phone **stores a normal `otp_attempts` row** (purpose RESET, Argon2 hash of a random code that is never sent) and applies the same 60 s / 5-per-hour limits; no `notify.sms`; same 202. `/auth/password-reset` with that `otp_id` → 422 `OTP_INVALID` | Without a row, the limits never fire for unknown phones, so a 2nd request within 60 s (429 vs 202) would reveal which numbers are registered. The row closes that gap with no new Redis key | architecture.md §15 "OTP" paragraph ("RESET for an unknown phone returns the same 202 shape and sends nothing" → add "stores a row and applies the same limits") |
 | OTP attempts are reserved before verification (try-counting) | Atomic reservation is the only race-safe way to cap parallel guesses at 5 | architecture.md §15 |
-| One convention for `errors[].field` (`body.x` vs `x`) | §6 #2 | SAD §4.7 / CLAUDE.md §5 |
+| ~~One convention for `errors[].field`~~ **Decided** (architect review): bare field path, no location prefix, nested parts joined with `.` (e.g. `password`, `home.lat`). Implemented in `citypulse_common.problems` in this PR | Records the decision | SAD §4.7 / CLAUDE.md §5 (`errors: [{field, code, message}]` note) |
 | Staff `{user}` in `POST`/`PATCH /staff` = the staff item shape `{id, full_name, phone_number, role, is_active, created_at}` | Table 4.3 leaves the body unnamed; the manager needs the number | SAD Table 4.3 note |
 
 ## 10. Notes for the next task / reviewer (P2-02, P2-03, P2-04)
