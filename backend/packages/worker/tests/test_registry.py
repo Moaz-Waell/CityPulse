@@ -1,4 +1,5 @@
-"""Registration: modules register nothing yet; duplicates are refused."""
+"""Registration: identity registers notify.outbound, the others nothing yet; duplicates are
+refused."""
 
 from __future__ import annotations
 
@@ -24,11 +25,21 @@ def registry(module: str = "civic") -> Registry:
     return Registry(module, engine=anything, redis=anything)
 
 
-@pytest.mark.parametrize("module", ["civic", "identity", "emergency"])
+@pytest.mark.parametrize("module", ["civic", "emergency"])
 def test_modules_register_nothing_yet(module: str) -> None:
     reg = registry(module)
     MODULES[module](reg, BaseServiceSettings(service_name="worker"))
     assert reg.consumers == []
+    assert reg.timers == []
+
+
+def test_identity_registers_the_notify_consumer() -> None:
+    reg = registry("identity")
+    MODULES["identity"](reg, BaseServiceSettings(service_name="worker"))
+    assert [(c.stream, c.group, c.concurrency) for c in reg.consumers] == [
+        ("notify.outbound", "notify-workers", 4)
+    ]
+    assert reg.consumers[0].scrub is not None
     assert reg.timers == []
 
 
