@@ -14,8 +14,15 @@ FROM ${PYTHON_IMAGE} AS builder
 COPY --from=uv /uv /uvx /bin/
 # dlib is source-only: the compiler toolchain lives in this stage only. dlib's setup.py turns
 # CMAKE_BUILD_PARALLEL_LEVEL into `make -j2` (keeps cc1plus within a ~4 GB Docker VM).
+# Arabic fonts for the build-time digit-classifier training (ADR-014 §2): builder stage only, the
+# runtime image gets the trained model, never the fonts. Noto Naskh (the synthetic test cards'
+# font, part of fonts-noto-core) is excluded by train_digits.py itself.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential cmake \
+        fonts-hosny-amiri fonts-sil-lateef fonts-sil-scheherazade fonts-dejavu-core \
+        fonts-freefont-ttf fonts-noto-core fonts-arabeyes \
+    && dpkg -s fonts-hosny-amiri fonts-sil-lateef fonts-sil-scheherazade fonts-dejavu-core \
+        fonts-freefont-ttf fonts-noto-core fonts-arabeyes >/dev/null \
     && rm -rf /var/lib/apt/lists/*
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -44,6 +51,10 @@ COPY packages/worker/src packages/worker/src
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-editable --package citypulse-worker --extra cv
 
+# 3) Train the National ID digit classifier (ADR-014 §2; fixed seed, ~15 s). No model file is
+#    committed: every image build writes its own.
+RUN /app/.venv/bin/python -m worker.identity.kyc.train_digits --out /opt/citypulse/models/digits.yml
+
 # ---------------------------------------------------------------- runtime stage
 FROM ${PYTHON_IMAGE} AS runtime
 # Tesseract + Arabic/English data for e-KYC OCR; libstdc++/libgomp for the compiled dlib module.
@@ -54,6 +65,7 @@ RUN apt-get update \
     && groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
+COPY --from=builder --chown=app:app /opt/citypulse/models /opt/citypulse/models
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
@@ -61,3 +73,17 @@ WORKDIR /app
 USER app
 HEALTHCHECK --interval=15s --timeout=5s --retries=3 CMD ["python", "-m", "worker.healthcheck"]
 CMD ["python", "-m", "worker.main"]
+
+# ---------------------------------------------------------------- cv-test stage (P2-02 AC2)
+# Runtime + pytest for the `cv`-marked regression on the synthetic cards. Never deployed (compose
+# builds the default `runtime` target). Tests and sample images are bind-mounted read-only:
+#   docker build --target cv-test -t citypulse-worker-cv-test -f backend/packages/worker/Dockerfile backend
+#   docker run --rm -v "$PWD/backend/packages/worker:/src/worker:ro" \
+#     -v "$PWD/infra/seed/sample-images:/samples:ro" citypulse-worker-cv-test
+FROM runtime AS cv-test
+COPY --from=uv /uv /bin/
+USER root
+RUN uv pip install --python /app/.venv/bin/python --no-cache pytest
+USER app
+ENV KYC_SAMPLE_IMAGES=/samples
+CMD ["python", "-m", "pytest", "-m", "cv", "-q", "-s", "-p", "no:cacheprovider",      "-o", "markers=cv: needs the cv extra", "/src/worker/tests"]
