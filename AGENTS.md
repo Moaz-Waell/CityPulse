@@ -4,7 +4,7 @@
 > `AGENTS.md` is an exact copy of this file (`make sync-agent-docs`; CI fails if they differ). Cursor also loads `.cursor/rules/00-citypulse.mdc`, which only says "Follow CLAUDE.md".
 > **Source of truth order** (higher wins): your **Task Prompt** → this file → `docs/adr/ADR-0xx` (M3 design changes) → `docs/project/architecture.md` → `docs/project/SAD.md` (M2 final text) → `docs/project/project_overview.md` → `docs/design/DESIGN_SYSTEM.md`.
 > If two sources disagree, **stop and report it** in your `<TASK_ID>_REPORT.md` instead of guessing.
-> Last revised: 2026-12-06 — Phase 1 wrap-up (P1-06): §11 local setup notes. 2026-12-05 — Phase 1 kickoff: §10 git/commit/PR rules incl. **no AI attribution** (D-M3-17), shared auth codes (D-M3-18), migrations/seed as default-profile compose jobs. 2026-12-04 — Phase 0 wrap-up: as-built pins (MinIO `pgsty`, Python 3.15 everywhere, client packages), shared problem codes, ADR-014 (National ID digit recognizer), protected-docs CI check. Earlier: zero-cost provider stack (ADR-011, ADR-012, ADR-013); ADR-010 is superseded.
+> Last revised: 2026-12-06 (Phase 2 kickoff) — §11 8 GB live-check rule (D-M3-22), §12 Phase 2 notes (presign, identity Redis keys, KYC record life, templates), `STORAGE_ENDPOINT`, consumer groups start at `0`. 2026-12-06 — Phase 1 wrap-up (P1-06): §11 local setup notes. 2026-12-05 — Phase 1 kickoff: §10 git/commit/PR rules incl. **no AI attribution** (D-M3-17), shared auth codes (D-M3-18), migrations/seed as default-profile compose jobs. 2026-12-04 — Phase 0 wrap-up: as-built pins (MinIO `pgsty`, Python 3.15 everywhere, client packages), shared problem codes, ADR-014 (National ID digit recognizer), protected-docs CI check. Earlier: zero-cost provider stack (ADR-011, ADR-012, ADR-013); ADR-010 is superseded.
 
 ---
 
@@ -128,7 +128,7 @@ Run: `cd backend && uv run lint-imports`. The 6 rules above are enforced as **9 
 | `identity_db` | identity service + `worker.identity` | `identity_svc` | No PostGIS. KYC fields AES-256-GCM encrypted by the worker only |
 | `citypulse_db.civic` | civic service + `worker.civic` | `civic_svc` | PostGIS `geography(Point/Polygon, 4326)` |
 | `citypulse_db.emergency` | emergency service (read) + `worker.emergency` (write) | `emergency_svc` = **SELECT only**; `emergency_archive` = read/write, **only** for the archive consumer and the 90-day purge timer | **The emergency service never writes PostgreSQL** (D4-6) |
-| Redis keys/streams | per SAD Table 3.18 | one password | Key prefixes `civic:*`, `emergency:*`, `identity:geo:*` (Nominatim cache); streams `civic.intake`, `kyc.verify`, `emergency.archive`, `notify.outbound` (+ `.dlq`) |
+| Redis keys/streams | per SAD Table 3.18 | one password | Key prefixes `civic:*`, `emergency:*`, `identity:geo:*` (Nominatim cache + 1 req/s bucket), `identity:notify:*` (notify dedupe, 24 h); streams `civic.intake`, `kyc.verify`, `emergency.archive`, `notify.outbound` (+ `.dlq`) |
 | Bucket `kyc-private` | identity | — | Keys `{user_id}/{kyc_record_id}/id_front.jpg` etc. |
 | Bucket `media` | civic (`civic-media/`), emergency (`emergency-media/`) | — | Keys embed uploader/alert id |
 
@@ -144,7 +144,7 @@ Cross-store user references are **logical** (UUID from JWT `sub`), never foreign
 ### 4.5 Streams & events
 - Envelope fields: `type`, `v`, `producer`, `trace_id`, `occurred_at`, `data` (JSON). Use `citypulse_common.streams`.
 - Consumers are **idempotent** and `XACK` **only after the DB commit**. After 5 failed deliveries → move to `<stream>.dlq` (7 days, `MAXLEN ~10000`). Use `XAUTOCLAIM` for stuck messages.
-- Consumer groups are created idempotently at worker start (`XGROUP CREATE … MKSTREAM`, ignore `BUSYGROUP`).
+- Consumer groups are created idempotently at worker start (`XGROUP CREATE … 0 MKSTREAM`, start id `0`, ignore `BUSYGROUP`) — D-M3-24.
 - Emergency archive events always carry `seq` + alert snapshot; upsert parent with `WHERE last_event_seq < :seq` (D4-6). `CALL_REQUESTED` / `CALL_STATUS` keep the SAD payloads; WebRTC adds nothing to the archive except `details.reason` on `NO_ANSWER`/`FAILED`.
 - SOS intake writes in **one `MULTI … EXEC`** (D7-1).
 
@@ -249,6 +249,7 @@ Write tests in the same PR as the code. Do not delete or skip failing tests to g
 | `PUSH_PROVIDER` | `log` \| `fcm` | `log` | `fcm` | `fcm` reads `/run/secrets/fcm_service_account` |
 | `GEOCODER_PROVIDER` | `fake` \| `nominatim` | `fake` (CI) · `nominatim` locally if `NOMINATIM_CONTACT_EMAIL` is set | `nominatim` | 2 s timeout, 1 retry, breaker, 1 req/s bucket, Redis cache 7 days |
 | `MAP_STYLE_URL` / `VITE_MAP_STYLE_URL` | URL | `https://tiles.openfreemap.org/styles/liberty` | same | Public, not a secret |
+| `STORAGE_ENDPOINT` | `http://minio:9000` | `http://minio:9000` | same | Internal endpoint for **server-side** object reads (worker `kyc.verify`, later civic/emergency checks). Never put it in a URL given to a client |
 | `STORAGE_PUBLIC_ENDPOINT` | e.g. `http://localhost:9000` | `http://localhost:9000` | laptop LAN IP or tunnel URL | Use `adb reverse tcp:9000 tcp:9000` for Android |
 | `PUBLIC_BASE_URL` | tunnel URL | empty | set only when the `tunnel` profile is used | Cloudflare Quick Tunnel (ADR-013) |
 | `POSTGRES_HOST_PORT` / `REDIS_HOST_PORT` | port | `5432` / `6379` | not published | Dev override only, bound to `127.0.0.1`. Set in your local `.env` if a native PostgreSQL/Redis already uses the port (e.g. `55432`) |
@@ -273,5 +274,16 @@ Never call a live external service from automated tests. Use fakes, `respx`/`htt
 - **Secrets first.** Run `make keys` **before the first** `docker compose up`. If `compose up` ran first, Docker created **directories** at the missing secret paths in `infra/secrets/`; re-run `make keys` (it now removes empty ones, and stops on a non-empty one). `make up` refuses to start while a secret named in `compose.yaml` is missing, empty or a directory.
 - **Mobile generated code.** `lib/core/l10n/gen/` and `*.g.dart` are gitignored: run `flutter pub get && dart run build_runner build` in `frontend/mobile` after every pull.
 - **WebSocket frames and close codes** are in SAD **Table 4.6** (tracking channel `/ws/emergency/{id}/track`, with the close codes) and **Table 4.7** (dispatcher feed `/ws/emergency/console`). Table 4.10 holds only the REST problem-code families.
-- **Hardware.** The Docker stack plus an Android emulator needs about **16 GB RAM**. On 8 GB laptops use a USB phone with `adb reverse tcp:8080 tcp:8080` and `adb reverse tcp:9000 tcp:9000`, or run the stack and the emulator on two machines.
+- **Hardware (D-M3-22).** The Docker stack plus an Android emulator needs about **16 GB RAM**. On an 8 GB laptop (David) **never run both at once**: the agent verifies with unit/widget tests on fakes, `dart format`, `flutter analyze`, `dart run build_runner build` and `bash tool/check_layers.sh`, and writes the live checklist into report §4b as **"pending — live check by Shahd"**. Shahd checks out the PR branch on her laptop, runs the stack + emulator steps, and pastes the results into §4b (a follow-up commit by David, or a PR comment that David copies in) before the PR is merged. A USB phone with `adb reverse tcp:8080 tcp:8080` and `adb reverse tcp:9000 tcp:9000` is the fallback for anyone else short on RAM.
 - **Redis unhealthy with "cannot create /tmp/redis.conf"** (checkouts before P1-06): run `docker compose down && docker compose up -d`. P1-06 gives the redis service a fresh `tmpfs` `/tmp` on every start, so restarts no longer hit this.
+
+---
+
+## 12. Phase 2 notes (kickoff, 2026-12-06)
+
+- **Presigned URLs:** `citypulse_common.presign` is implemented in **P2-02** (local SigV4, 15 min, `STORAGE_PUBLIC_ENDPOINT`). Civic (P3-01) and emergency (P4-01) reuse it; do not write a second signer.
+- **Identity contract clarifications** (OTP limits and hashing, `RESET` for unknown phones, staff passwords via OTP `RESET`, KYC record life, `kyc.verify` check order, dead-lettered KYC → `ID_UNREADABLE`, notify templates, identity Redis keys) are in `docs/project/architecture.md` **§15** (D-M3-25). Treat §15 as part of the contract.
+- **Presigned uploads from clients:** the `PUT` to storage goes **without** the `Authorization` header (use a plain HTTP client, not the API client with the auth interceptor), with exactly the `headers` the service returned.
+- **Notify jobs:** producers only name a template and its params (`notify.sms` / `notify.push` v1, SAD Table 4.8). The worker renders the text. Never put a phone number in `params`, and never log `params` of an OTP message.
+- **Real ID cards never enter the repo, tests, fixtures, screenshots or chat.** Tests use the synthetic cards in `infra/seed/sample-images/`; live face-match demos use a demo card made with the P2-02 tool from a consenting teammate's own photo, written to the gitignored `local/` folder.
+
