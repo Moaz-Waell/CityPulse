@@ -135,6 +135,9 @@ services:
       # One pool per module (P1): identity_svc -> identity_db, civic_svc -> civic schema,
       # emergency_archive -> emergency schema. The worker reads those secret files by name.
       SMS_GATEWAY_URL: ${SMS_GATEWAY_URL:-}
+      # Used only with SMS_PROVIDER=android_gateway (P2-03, ADR-012); worker only (CLAUDE.md §6).
+      SMS_GATEWAY_USERNAME: ${SMS_GATEWAY_USERNAME:-}
+      SMS_GATEWAY_PASSWORD: ${SMS_GATEWAY_PASSWORD:-}
     secrets:
       - identity_svc_password
       - civic_svc_password

@@ -75,7 +75,7 @@ def test_worker_starts_and_stops_on_signal(tmp_path: Path) -> None:
         record = json.loads(started[-1])
         assert record["service"] == "worker"
         assert record["modules"] == ["civic", "identity", "emergency"]
-        assert record["consumers"] == 0
+        assert record["consumers"] == 1  # identity: notify.outbound (P2-03)
         assert record["timers"] == ["dlq-trim"]
 
         time.sleep(0.5)

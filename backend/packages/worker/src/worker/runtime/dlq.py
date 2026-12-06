@@ -44,8 +44,12 @@ async def dead_letter(
     fields: Mapping[str, str],
     error: str,
     deliveries: int,
+    delete_source: bool = False,
 ) -> None:
-    """Copy the entry to ``<stream>.dlq`` and ACK the original, in one transaction."""
+    """Copy the entry to ``<stream>.dlq`` and ACK the original, in one transaction.
+
+    ``delete_source`` also ``XDEL``s the original in the same ``MULTI``: used when the copy was
+    redacted, so the unredacted entry does not stay in the stream."""
     dead: dict[Any, Any] = {
         **fields,
         "failed_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
@@ -56,6 +60,8 @@ async def dead_letter(
     async with redis.pipeline(transaction=True) as pipe:
         pipe.xadd(dlq(stream), dead, maxlen=DLQ_MAXLEN, approximate=True)
         pipe.xack(stream, group, entry_id)
+        if delete_source:
+            pipe.xdel(stream, entry_id)
         await pipe.execute()
 
 
