@@ -1039,6 +1039,229 @@
           }
         }
       }
+    },
+    "/api/identity/kyc/upload-urls": {
+      "post": {
+        "tags": [
+          "Onboarding"
+        ],
+        "summary": "Start an e-KYC attempt: presigned upload URLs for ID front, ID back and selfie",
+        "description": "Returns a new ``kyc_record_id`` and three 15-minute PUT URLs under\n``kyc-private/{user_id}/{kyc_record_id}/``. Creates no row. 409 ``KYC_ALREADY_VERIFIED`` /\n``KYC_IN_PROGRESS``.",
+        "operationId": "upload_urls_api_identity_kyc_upload_urls_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KycUploadUrlsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ]
+      }
+    },
+    "/api/identity/kyc": {
+      "post": {
+        "tags": [
+          "Onboarding"
+        ],
+        "summary": "Submit the uploaded ID and selfie for background verification",
+        "description": "Records the attempt as PENDING and queues ``kyc.verify``; the object keys are rebuilt from\nthe token's ``sub``. 403 ``KYC_KEY_NOT_OWNED``, 409 ``KYC_IN_PROGRESS`` /\n``KYC_ALREADY_VERIFIED``, 422 ``VALIDATION_FAILED``, 503 ``SERVICE_UNAVAILABLE`` (retryable,\nnothing saved).",
+        "operationId": "submit_api_identity_kyc_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KycSubmitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KycSubmitResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ]
+      }
+    },
+    "/api/identity/kyc/status": {
+      "get": {
+        "tags": [
+          "Onboarding"
+        ],
+        "summary": "The caller's e-KYC status (poll after submitting)",
+        "description": "``rejection_code`` only when ``status`` is REJECTED. After VERIFIED the app refreshes its\ntokens to get the new ``kyc_status`` claim (D7-2).",
+        "operationId": "kyc_status_api_identity_kyc_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KycStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1367,6 +1590,150 @@
         ],
         "title": "JwksResponse"
       },
+      "KycStatusResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNVERIFIED",
+              "PENDING",
+              "VERIFIED",
+              "REJECTED"
+            ],
+            "title": "Status"
+          },
+          "rejection_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "UPLOAD_MISSING",
+                  "LIVENESS_FAILED",
+                  "ID_UNREADABLE",
+                  "FACE_MISMATCH",
+                  "DUPLICATE_IDENTITY"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Code",
+            "description": "Only when status is REJECTED (SAD Table 4.11)"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "updated_at"
+        ],
+        "title": "KycStatusResponse"
+      },
+      "KycSubmitRequest": {
+        "properties": {
+          "kyc_record_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kyc Record Id",
+            "description": "The id returned by POST /kyc/upload-urls"
+          },
+          "liveness": {
+            "$ref": "#/components/schemas/LivenessIn"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kyc_record_id",
+          "liveness"
+        ],
+        "title": "KycSubmitRequest"
+      },
+      "KycSubmitResponse": {
+        "properties": {
+          "kyc_record_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kyc Record Id"
+          },
+          "status": {
+            "type": "string",
+            "const": "PENDING",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kyc_record_id",
+          "status"
+        ],
+        "title": "KycSubmitResponse"
+      },
+      "KycUploadUrlsResponse": {
+        "properties": {
+          "kyc_record_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kyc Record Id"
+          },
+          "uploads": {
+            "$ref": "#/components/schemas/KycUploads"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kyc_record_id",
+          "uploads"
+        ],
+        "title": "KycUploadUrlsResponse"
+      },
+      "KycUploads": {
+        "properties": {
+          "id_front": {
+            "$ref": "#/components/schemas/PresignedUploadOut"
+          },
+          "id_back": {
+            "$ref": "#/components/schemas/PresignedUploadOut"
+          },
+          "selfie": {
+            "$ref": "#/components/schemas/PresignedUploadOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_front",
+          "id_back",
+          "selfie"
+        ],
+        "title": "KycUploads"
+      },
+      "LivenessIn": {
+        "properties": {
+          "challenge": {
+            "type": "string",
+            "const": "BLINK",
+            "title": "Challenge"
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Completed At",
+            "description": "UTC time the blink challenge was completed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "challenge",
+          "completed_at"
+        ],
+        "title": "LivenessIn"
+      },
       "LoginRequest": {
         "properties": {
           "phone_number": {
@@ -1582,6 +1949,47 @@
           "new_password"
         ],
         "title": "PasswordResetRequest"
+      },
+      "PresignedUploadOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Presigned PUT URL, valid 15 minutes. Send no Authorization."
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Object key in kyc-private: {user_id}/{kyc_record_id}/<doc>.jpg"
+          },
+          "method": {
+            "type": "string",
+            "const": "PUT",
+            "title": "Method"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Headers",
+            "description": "Send exactly these headers with the PUT"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "key",
+          "method",
+          "headers",
+          "expires_at"
+        ],
+        "title": "PresignedUploadOut"
       },
       "Problem": {
         "properties": {
