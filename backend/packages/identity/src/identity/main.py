@@ -30,11 +30,13 @@ from identity.adapters.geocode_cache import CachedGeocoder
 from identity.adapters.geocoder_fake import FakeGeocoder
 from identity.adapters.geocoder_nominatim import CircuitBreaker, NominatimGeocoder
 from identity.adapters.job_publisher import RedisJobPublisher
+from identity.adapters.kyc_repository import SqlKycRepository
+from identity.adapters.kyc_signer import PresignUploadSigner
 from identity.adapters.otp_repository import SqlOtpRepository
 from identity.adapters.password_hasher import Argon2PasswordHasher
 from identity.adapters.token_signer import RsaTokenSigner
 from identity.adapters.user_repository import SqlRefreshTokenRepository, SqlUserRepository
-from identity.api import address, health, onboarding, profile, session
+from identity.api import address, health, kyc, onboarding, profile, session
 from identity.api.deps import (
     ADDRESS_SERVICE_ATTR,
     DEVICE_SERVICE_ATTR,
@@ -47,6 +49,7 @@ from identity.config import Settings, get_settings
 from identity.domain.address import AddressService, ReverseGeocoder
 from identity.domain.devices import DeviceService
 from identity.domain.jobs import Jobs
+from identity.domain.kyc import KycService
 from identity.domain.otp import OtpService
 from identity.domain.session import SessionService
 from identity.domain.signup import SignupService
@@ -77,6 +80,8 @@ class IdentityServices:
     staff: StaffService | None = None
     #: Job Publisher (notify.outbound, kyc.verify): reused by P2-02's KYC submit.
     jobs: Jobs | None = None
+    #: P2-02 e-KYC; ``None`` → the /kyc routes answer 503.
+    kyc: KycService | None = None
 
 
 def build_geocoder(
@@ -160,6 +165,12 @@ async def build_services(settings: Settings) -> IdentityServices:
         devices=DeviceService(DeviceTokenRepository(sessions)),
         staff=StaffService(staff=users, refresh_tokens=refresh_tokens, audit=audit, clock=clock),
         jobs=jobs,
+        kyc=KycService(
+            repository=SqlKycRepository(sessions),
+            signer=PresignUploadSigner(settings),
+            jobs=jobs,
+            clock=clock,
+        ),
     )
 
 
@@ -247,6 +258,7 @@ def create_app(
         setattr(app.state, ADDRESS_SERVICE_ATTR, wired.address)
         setattr(app.state, DEVICE_SERVICE_ATTR, wired.devices)
         setattr(app.state, STAFF_SERVICE_ATTR, wired.staff)
+        setattr(app.state, kyc.KYC_SERVICE_ATTR, wired.kyc)
         set_key_source(app, wired.keys)
         try:
             yield
@@ -270,6 +282,7 @@ def create_app(
     app.include_router(address.router, prefix=API_PREFIX)
     app.include_router(session.router, prefix=API_PREFIX)
     app.include_router(profile.router, prefix=API_PREFIX)
+    app.include_router(kyc.router, prefix=API_PREFIX)
     return app
 
 

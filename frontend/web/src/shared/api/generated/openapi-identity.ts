@@ -311,6 +311,72 @@ export interface paths {
         patch: operations["update_staff_api_identity_staff__user_id__patch"];
         trace?: never;
     };
+    "/api/identity/kyc/upload-urls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an e-KYC attempt: presigned upload URLs for ID front, ID back and selfie
+         * @description Returns a new ``kyc_record_id`` and three 15-minute PUT URLs under
+         *     ``kyc-private/{user_id}/{kyc_record_id}/``. Creates no row. 409 ``KYC_ALREADY_VERIFIED`` /
+         *     ``KYC_IN_PROGRESS``.
+         */
+        post: operations["upload_urls_api_identity_kyc_upload_urls_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/identity/kyc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit the uploaded ID and selfie for background verification
+         * @description Records the attempt as PENDING and queues ``kyc.verify``; the object keys are rebuilt from
+         *     the token's ``sub``. 403 ``KYC_KEY_NOT_OWNED``, 409 ``KYC_IN_PROGRESS`` /
+         *     ``KYC_ALREADY_VERIFIED``, 422 ``VALIDATION_FAILED``, 503 ``SERVICE_UNAVAILABLE`` (retryable,
+         *     nothing saved).
+         */
+        post: operations["submit_api_identity_kyc_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/identity/kyc/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's e-KYC status (poll after submitting)
+         * @description ``rejection_code`` only when ``status`` is REJECTED. After VERIFIED the app refreshes its
+         *     tokens to get the new ``kyc_status`` claim (D7-2).
+         */
+        get: operations["kyc_status_api_identity_kyc_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -439,6 +505,76 @@ export interface components {
              */
             keys: components["schemas"]["Jwk"][];
         };
+        /** KycStatusResponse */
+        KycStatusResponse: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "UNVERIFIED" | "PENDING" | "VERIFIED" | "REJECTED";
+            /**
+             * Rejection Code
+             * @description Only when status is REJECTED (SAD Table 4.11)
+             */
+            rejection_code?: ("UPLOAD_MISSING" | "LIVENESS_FAILED" | "ID_UNREADABLE" | "FACE_MISMATCH" | "DUPLICATE_IDENTITY") | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** KycSubmitRequest */
+        KycSubmitRequest: {
+            /**
+             * Kyc Record Id
+             * Format: uuid
+             * @description The id returned by POST /kyc/upload-urls
+             */
+            kyc_record_id: string;
+            liveness: components["schemas"]["LivenessIn"];
+        };
+        /** KycSubmitResponse */
+        KycSubmitResponse: {
+            /**
+             * Kyc Record Id
+             * Format: uuid
+             */
+            kyc_record_id: string;
+            /**
+             * Status
+             * @constant
+             */
+            status: "PENDING";
+        };
+        /** KycUploadUrlsResponse */
+        KycUploadUrlsResponse: {
+            /**
+             * Kyc Record Id
+             * Format: uuid
+             */
+            kyc_record_id: string;
+            uploads: components["schemas"]["KycUploads"];
+        };
+        /** KycUploads */
+        KycUploads: {
+            id_front: components["schemas"]["PresignedUploadOut"];
+            id_back: components["schemas"]["PresignedUploadOut"];
+            selfie: components["schemas"]["PresignedUploadOut"];
+        };
+        /** LivenessIn */
+        LivenessIn: {
+            /**
+             * Challenge
+             * @constant
+             */
+            challenge: "BLINK";
+            /**
+             * Completed At
+             * Format: date-time
+             * @description UTC time the blink challenge was completed
+             */
+            completed_at: string;
+        };
         /** LoginRequest */
         LoginRequest: {
             /**
@@ -549,6 +685,36 @@ export interface components {
              * @description 8-128 characters with at least one letter and one digit.
              */
             new_password: string;
+        };
+        /** PresignedUploadOut */
+        PresignedUploadOut: {
+            /**
+             * Url
+             * @description Presigned PUT URL, valid 15 minutes. Send no Authorization.
+             */
+            url: string;
+            /**
+             * Key
+             * @description Object key in kyc-private: {user_id}/{kyc_record_id}/<doc>.jpg
+             */
+            key: string;
+            /**
+             * Method
+             * @constant
+             */
+            method: "PUT";
+            /**
+             * Headers
+             * @description Send exactly these headers with the PUT
+             */
+            headers: {
+                [key: string]: string;
+            };
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
         };
         /**
          * Problem
@@ -1526,6 +1692,190 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    upload_urls_api_identity_kyc_upload_urls_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KycUploadUrlsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    submit_api_identity_kyc_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KycSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KycSubmitResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kyc_status_api_identity_kyc_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KycStatusResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
