@@ -11,8 +11,9 @@ import 'package:citypulse_mobile/features/civic_report/presentation/screens/citi
 import 'package:citypulse_mobile/features/crew_work_orders/presentation/screens/crew_home_screen.dart';
 import 'package:citypulse_mobile/features/onboarding/account/presentation/screens/signup_screens.dart';
 import 'package:citypulse_mobile/features/onboarding/address/presentation/screens/address_screen.dart';
-import 'package:citypulse_mobile/features/onboarding/hub/presentation/kyc_placeholder_screen.dart';
 import 'package:citypulse_mobile/features/onboarding/hub/presentation/onboarding_hub_screen.dart';
+import 'package:citypulse_mobile/features/onboarding/kyc/presentation/kyc_routes.dart';
+import 'package:citypulse_mobile/features/onboarding/kyc/presentation/screens/kyc_intro_screen.dart';
 import 'package:citypulse_mobile/features/sos/presentation/screens/sos_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
@@ -64,8 +65,7 @@ GoRouter appRouter(Ref ref) {
         builder: (context, state) => const OnboardingHubScreen(),
         routes: [
           GoRoute(path: _child(Routes.onboardingAddress), builder: (context, state) => const AddressScreen()),
-          // P2-05 replaces this builder with the e-KYC flow.
-          GoRoute(path: _child(Routes.onboardingKyc), builder: (context, state) => const KycPlaceholderScreen()),
+          GoRoute(path: _child(Routes.onboardingKyc), builder: (context, state) => const KycIntroScreen(), routes: kycChildRoutes),
         ],
       ),
       GoRoute(path: Routes.home, builder: (context, state) => const CitizenHomeScreen()),

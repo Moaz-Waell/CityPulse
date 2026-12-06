@@ -6,6 +6,7 @@ import 'package:citypulse_mobile/core/design_system/components/cp_branch_tag.dar
 import 'package:citypulse_mobile/core/design_system/components/cp_button.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_empty_state.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_error_state.dart';
+import 'package:citypulse_mobile/core/design_system/components/cp_guided_camera_overlay.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_map.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_map_pin.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_panic_button.dart';
@@ -110,6 +111,22 @@ class DevKitScreen extends ConsumerWidget {
                   actionLabel: l10n.emptyTicketsAction,
                   onAction: () {},
                 ),
+                _Section(l10n.kycDevKitOverlay),
+                for (final guide in CpCameraGuide.values) ...[
+                  SizedBox(
+                    height: CpSpace.s20 * 5,
+                    child: CpGuidedCameraOverlay(
+                      guide: guide,
+                      preview: const SizedBox.expand(),
+                      instruction: guide == CpCameraGuide.idCard ? l10n.kycStepFront : l10n.kycStepSelfie,
+                      hint: guide == CpCameraGuide.idCard ? l10n.kycHintReady : l10n.kycHintBlink,
+                      aligned: guide == CpCameraGuide.idCard,
+                      shutterLabel: l10n.kycShutter,
+                      onShutter: () {},
+                    ),
+                  ),
+                  const SizedBox(height: CpSpace.s3),
+                ],
                 _Section(l10n.devKitError),
                 CpErrorState(title: l10n.errorOffline, help: l10n.errorServiceUnavailable, retryable: true, onRetry: () {}),
                 _Section(l10n.devKitToast),
