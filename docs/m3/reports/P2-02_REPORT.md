@@ -8,7 +8,7 @@
 | Branch | `feat/P2-02-kyc-verify` @ see `git log -1` (after the architect-review changes) |
 | PR | not opened yet (by instruction) |
 | Rebased on `origin/dev` at | `27c98e8` (P2-01 merged; P2-03 not merged yet) |
-| Overall status | ⚠️ Complete with open issues (live face-match steps of AC3/AC5/AC6 are the member's, §7; PR CI pending) |
+| Overall status | ⚠️ Complete with open issues (PR CI below; §6 #9 redelivery latency) |
 
 ## 1. Summary
 - `citypulse_common.presign`: local SigV4 `presign_put` / `presign_get` (path-style, `us-east-1`, public endpoint, ≤ 15 min), `key_belongs_to`, and `storage_client()` on the internal `STORAGE_ENDPOINT`. Verified live: MinIO accepts the signed PUTs.
@@ -59,10 +59,10 @@
 |---|---|---|
 | AC1 | ✅ | after the rebase on `27c98e8`: ruff/format/mypy clean, `lint-imports` **9 kept**, common + identity **450**, worker **98** (+1 cv skip), integration **19** pass without the `cv` extra (§4) |
 | AC2 | ✅ | `cv-test` image: **6/6 exact**, per-side confidence min **1.00** / max **1.00** (§4) |
-| AC3 | ⚠️ partial | Live with citizen `01000000010` (Ali): upload-urls → PUT ×3 via presigned URLs → `POST /kyc` 202 → `REJECTED/UPLOAD_MISSING` (`e084dadf-…`), `REJECTED/LIVENESS_FAILED` (`35525faa-…`); `GET /kyc/status` matched each time. **Pending — needs the member's own photos:** silhouette card + real selfie → `FACE_MISMATCH` with `liveness_passed=true` and the number read; demo card + selfie → `VERIFIED`; second account → `DUPLICATE_IDENTITY` (§7). All three paths are covered by handler tests and the PG tests. |
+| AC3 | ✅ | Live (`citypulse-p202`, member's photos `me.jpeg`/`selfie.jpeg` in gitignored `local/kyc-demo/`): **1.** Ali, silhouette card + selfie → `REJECTED/FACE_MISMATCH`, `liveness_passed=true`, number read (ciphertext 42 B, digit confidence 1.00), `face_distance` null (no face on the silhouette) — `539b5565`. **2.** Ali, demo card + selfie → `VERIFIED`, `face_distance` **0.474** (score 0.526) — `05747e18`. **3.** Sara (reset to `UNVERIFIED`), same demo card + selfie → `REJECTED/DUPLICATE_IDENTITY` — `37eedfe5`. **Extra (selfie-copy guard):** fresh citizen from OTP sign-up (201 `UNVERIFIED`), demo card + `me.jpeg` as the selfie → `REJECTED/LIVENESS_FAILED`, `liveness_passed=false`, `face_distance` **0.046**, stopped before the number (no ciphertext) — `de71a614`. Earlier: `UPLOAD_MISSING` (`e084dadf`, `0017d1ed`), `LIVENESS_FAILED` no-face selfie (`35525faa`). `GET /kyc/status` matched every verdict |
 | AC4 | ✅ | `UPLOAD_MISSING` live (above). Worker SIGKILLed right after submit, restarted: record `b31b2606-…` finished once after 67 s (XAUTOCLAIM after `min_idle`), exactly **1** `notify.outbound` entry with `kyc:<id>:REJECTED`, audit `KYC_SUBMITTED 1 · KYC_REJECTED 1` |
-| AC5 | ⚠️ partial | `audit_log` rows ✅; logs grep ✅ (0 × `X-Amz`, `kyc-private`, `id_front.jpg`, `selfie.jpg`, `eyJ`, Arabic-Indic digit; the one 14-digit run is a hex `trace_id`). Opaque `national_id_encrypted` / `ocr_fields_encrypted` and 32-byte HMAC proven in `test_kyc_verdicts_pg.py` + `test_kyc_handler.py::test_verified`; the live `psql` look at a record whose number was read is **pending** the face-photo run |
-| AC6 | ⚠️ partial | `test_kyc_api.py::test_refresh_after_verified_carries_the_new_claim` ✅ (refresh reloads `kyc_status`; no fix needed). Live: refresh after `REJECTED` returned claim names `aud, exp, iat, iss, jti, kyc_status, phone, role, sub` with `kyc_status=REJECTED`; the VERIFIED case is **pending** the face-photo run |
+| AC5 | ✅ | `psql` (§7 step 4): `05747e18` VERIFIED → `enc_len` 42, `ocr_len` 102, `hmac_len` **32**; `37eedfe5` DUPLICATE_IDENTITY → 42 / 102 / no HMAC; `539b5565` FACE_MISMATCH → 42 / 122 / no HMAC. 42 B = 12 nonce + 14 + 16 tag (ciphertext only). `audit_log` has `KYC_SUBMITTED` + one `KYC_VERIFIED`/`KYC_REJECTED` per record. Logs (`worker` + `identity`) after all runs: 0 × `X-Amz`, `kyc-private`, `.jpg`, `.jpeg`, `eyJ`, citizen name; 0 × 14-digit runs outside `trace_id`s |
+| AC6 | ✅ | Live: after `05747e18` became `VERIFIED`, `POST /auth/refresh` returned an access token whose claims are `aud, exp, iat, iss, jti, kyc_status, phone, role, sub` with **`kyc_status = VERIFIED`** (claim names only). Unit test `test_refresh_after_verified_carries_the_new_claim` ✅ |
 | AC7 | ⚠️ | Worker runtime image **1.31 GB** (spike image 1.54 GB); `cv-test` 1.38 GB. Build 136 s with the dependency/dlib layers cached; digit training **15.5 s** in the build. Cold build not re-measured (P0-03: 442 s). PR CI pending (PR not opened by instruction) |
 
 ## 4. Verification commands — real results
@@ -176,9 +176,10 @@ Not needed (Moaz runs the stack on his own laptop). Open live rows are in §3 (A
 | 6 | Digit accuracy on real, worn cards is unknown | as ADR-014 says; synthetic layout boxes are the spike's | P7-03 first-try measurement; card layout boxes need real-card tuning |
 | 7 | `notify.outbound` group not created yet | pushes queue up until P2-03's consumer starts | P2-03 |
 | 8 | **Partly mitigated.** Liveness trusts the app: `BLINK` + timestamp + one face in one still selfie (SAD Table 4.3 / architecture §15), so a printed photo can still pass | a printed photo of the person can still pass; a selfie that is a copy of the ID photo is now caught | done: face distance ID photo ↔ selfie < `KYC_SELFIE_COPY_DISTANCE` (default 0.2) → `LIVENESS_FAILED`, checked in the liveness step before the number (tests: distance 0.1 → `LIVENESS_FAILED`, 0.45 → continues). A server-issued multi-frame challenge / anti-spoofing check is **out of M3 scope** |
+| 9 | Publish-before-commit race seen live: in 2 of 4 live submits (`05747e18`, `de71a614`) the worker read the job before the API's commit → `RecordNotReadyError` → no ack → redelivered after `min_idle` 60 s; verdicts correct but took **86 s / 76 s** instead of ~5–9 s | slower e-KYC result for some users (QA 5.4 targets sign-up < 3 min) | small worker fix: on a missing record, re-read a few times inside the handler (e.g. 5 × 0.5 s) before raising, so the normal case never waits for redelivery |
 
 ## 7. Manual human steps needed
-- [ ] **Finish AC3/AC5/AC6 live (Moaz):** put two photos of yourself in the gitignored `local/kyc-demo/`: `me.jpg` for the card and `selfie.jpg`, a different shot with exactly one face. Make the demo card (§10). The live script `local/kyc-demo/kyc_live.py` (gitignored) prints ids, statuses and codes only. From the repo root in Git Bash:
+- [x] **AC3/AC5/AC6 live — done** (results in §3; re-run the same way if needed): put two photos of yourself in the gitignored `local/kyc-demo/`: `me.jpg` for the card and `selfie.jpg`, a different shot with exactly one face. Make the demo card (§10). The live script `local/kyc-demo/kyc_live.py` (gitignored) prints ids, statuses and codes only. From the repo root in Git Bash:
   ```bash
   export COMPOSE_PROJECT_NAME=citypulse-p202
   S=infra/seed/sample-images; D=local/kyc-demo; L="uv run --no-project python $D/kyc_live.py"
@@ -199,8 +200,7 @@ Not needed (Moaz runs the stack on his own laptop). Open live rows are in §3 (A
   docker compose logs worker | grep '"kyc verdict"'   # face_distance per record → §10
   ```
   Paste the ids, statuses and distances (never numbers or names) into §3 and §10.
-- [ ] **Local Docker state left by this task:** in the default `citypulse` project, `minio` and `gateway` were force-recreated from this checkout (their old source folder `CityPulse-g2` no longer exists), then the whole project was **stopped** (nothing removed). Its `pgdata` volume is intact but holds older passwords than `infra/secrets`. The fresh project `citypulse-p202` is **still running** on ports 8080/9000. Use `docker compose -p citypulse-p202 down` when finished. Run `make reset` yourself to return to the default project name (it deletes local data and asks first).
-- [ ] After P2-01 merges: rebase, wire its `Jobs`, re-run §4, `make openapi`.
+- [ ] Old citypulse project removed; live checks ran in citypulse-p202 (`docker compose -p citypulse-p202 down -v` when done).
 
 ## 8. Contract & architecture checks
 - [x] Endpoints / fields / codes match SAD Table 4.3/4.11 + architecture §15. Routes: `POST /kyc/upload-urls` → 200 · 401 `AUTH_REQUIRED`/`TOKEN_*` · 403 `AUTH_ROLE_FORBIDDEN` · 409 `KYC_ALREADY_VERIFIED`, `KYC_IN_PROGRESS`. `POST /kyc` → 202 · 403 `KYC_KEY_NOT_OWNED` · 409 `KYC_IN_PROGRESS`, `KYC_ALREADY_VERIFIED` · 422 `VALIDATION_FAILED` (bad challenge/timestamp, extra fields such as client keys, or `errors:[{field:"kyc_record_id", code:"ALREADY_USED"}]` for the caller's own used id) · 503 `SERVICE_UNAVAILABLE` (retryable). `GET /kyc/status` → 200 · 401/403. Differences: the 503 (§6 #5) and the `ALREADY_USED` field code, both decided by the member.
@@ -247,7 +247,7 @@ Signing is local (no network), path-style, region `us-east-1`, host = `STORAGE_P
 ```
 `completed_at` must be within 10 min before and 30 s after the submit. On 503 from `POST /kyc`, retry with the same id. On 422 `VALIDATION_FAILED` with `errors[0] = {field: "kyc_record_id", code: "ALREADY_USED"}` (bare field path, as `citypulse_common.problems.field_path` since P2-01), call upload-urls again. After `VERIFIED`, refresh the tokens (D7-2). The push deep link is `citypulse://onboarding/kyc`.
 
-**Measured face distances:** none live yet (needs the member's photos, §7). P0-03 values: same person 0.459–0.538, different person ≥ 0.762; threshold 0.6 inclusive. The worker logs `face_distance` per verdict (`kyc verdict` lines), so add the live values here after the §7 run.
+**Measured face distances (live, `face_recognition` HOG, threshold 0.6):** member's live selfie ↔ demo-card photo **0.474** (score 0.526; P0-03 same-person range 0.459–0.538). The same photo used as card photo and selfie: **0.046** (caught by the selfie-copy guard, < 0.2). Silhouette card: no face → `null` → `FACE_MISMATCH`. P0-03 different-person ≥ 0.762. Distances are logged per verdict (`kyc verdict` lines, `face_distance`).
 
 **Digit classifier numbers (training in the image build):** 18 fonts (Amiri, Lateef, Scheherazade, DejaVu Sans, FreeSerif, Noto Sans/Kufi Arabic in regular + bold, `ae_AlArabiya`, `ae_Arab`, `ae_Furat`, `ae_Salem`); Noto Naskh is excluded. 822 numbers / 11,508 glyphs, seed `20261206`, 15.5 s, model 3.6 MB at `/opt/citypulse/models/digits.yml`. Held-out Noto Naskh (regular + bold, augmented): glyph error 0.0000 at threshold 0.85 (99.5 % of glyphs kept). Override with `KYC_DIGIT_MODEL` / `KYC_DIGIT_THRESHOLD`.
 
