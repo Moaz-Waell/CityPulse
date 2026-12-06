@@ -6,7 +6,7 @@
 | Member | Moaz Wael |
 | Agent / model | Claude Code — Opus 5.5 |
 | Branch | `feat/P2-02-kyc-verify` @ see `git log -1` (after the architect-review changes) |
-| PR | not opened yet (by instruction) |
+| PR | [#27](https://github.com/Moaz-Waell/CityPulse/pull/27) |
 | Rebased on `origin/dev` at | `27c98e8` (P2-01 merged; P2-03 not merged yet) |
 | Overall status | ⚠️ Complete with open issues (PR CI below; §6 #9 redelivery latency) |
 
@@ -63,7 +63,7 @@
 | AC4 | ✅ | `UPLOAD_MISSING` live (above). Worker SIGKILLed right after submit, restarted: record `b31b2606-…` finished once after 67 s (XAUTOCLAIM after `min_idle`), exactly **1** `notify.outbound` entry with `kyc:<id>:REJECTED`, audit `KYC_SUBMITTED 1 · KYC_REJECTED 1` |
 | AC5 | ✅ | `psql` (§7 step 4): `05747e18` VERIFIED → `enc_len` 42, `ocr_len` 102, `hmac_len` **32**; `37eedfe5` DUPLICATE_IDENTITY → 42 / 102 / no HMAC; `539b5565` FACE_MISMATCH → 42 / 122 / no HMAC. 42 B = 12 nonce + 14 + 16 tag (ciphertext only). `audit_log` has `KYC_SUBMITTED` + one `KYC_VERIFIED`/`KYC_REJECTED` per record. Logs (`worker` + `identity`) after all runs: 0 × `X-Amz`, `kyc-private`, `.jpg`, `.jpeg`, `eyJ`, citizen name; 0 × 14-digit runs outside `trace_id`s |
 | AC6 | ✅ | Live: after `05747e18` became `VERIFIED`, `POST /auth/refresh` returned an access token whose claims are `aud, exp, iat, iss, jti, kyc_status, phone, role, sub` with **`kyc_status = VERIFIED`** (claim names only). Unit test `test_refresh_after_verified_carries_the_new_claim` ✅ |
-| AC7 | ⚠️ | Worker runtime image **1.31 GB** (spike image 1.54 GB); `cv-test` 1.38 GB. Build 136 s with the dependency/dlib layers cached; digit training **15.5 s** in the build. Cold build not re-measured (P0-03: 442 s). PR CI pending (PR not opened by instruction) |
+| AC7 | ✅ | Worker runtime image **1.31 GB** (spike image 1.54 GB); `cv-test` 1.38 GB. Build 136 s with the dependency/dlib layers cached; digit training **15.5 s** in the build. Cold build not re-measured (P0-03: 442 s). PR #27 CI: `backend` ✅ (2m25s) · `web` ✅ (57s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅; report written |
 
 ## 4. Verification commands — real results
 ### 4a. Rerun after the rebase on `27c98e8` (P2-01) and the architect-review changes
@@ -146,7 +146,7 @@ $ for s in kyc.verify notify.outbound; do … XINFO GROUPS $s | head -4; done
 ```
 The task's `docker compose run --rm --no-deps worker python -m pytest -m cv …` cannot work as written: the runtime image has no pytest (by design). The `cv-test` Dockerfile stage replaces it (commands above).
 
-**PR CI:** pending — PR not opened (by instruction). To be filled after the PR is open.
+**PR CI** ([#27](https://github.com/Moaz-Waell/CityPulse/pull/27), after the push of the live-results commit): `backend` ✅ (2m25s) · `web` ✅ (57s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. `mobile` and `tokens` did not run (no files of theirs changed).
 
 ### 4b. Live verification by proxy
 Not needed (Moaz runs the stack on his own laptop). Open live rows are in §3 (AC3/AC5/AC6 face steps) and §7.
