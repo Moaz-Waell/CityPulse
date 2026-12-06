@@ -125,9 +125,10 @@ def free_slot(redis: MemoryRedis) -> None:
 
 # ------------------------------------------------------------------ mapping + request shape
 def test_field_mapping_from_recorded_fixture() -> None:
+    """Recorded Nominatim answer for Tahrir: no city_district, so suburb is the district."""
     result = map_nominatim(FIXTURE)
     assert result == AddressLookup(
-        governorate="القاهرة", district="قصر النيل", street="ميدان التحرير"
+        governorate="القاهرة", district="باب اللوق", street="ميدان التحرير"
     )
 
 
@@ -267,7 +268,7 @@ async def test_breaker_opens_after_5_failed_lookups_for_30_s() -> None:
     clock.t += 30  # half-open: one trial lookup, which succeeds and closes the breaker
     route.mock(side_effect=None, return_value=httpx.Response(200, json=FIXTURE))
     free_slot(redis)
-    assert (await geocoder.reverse(*TAHRIR)).district == "قصر النيل"
+    assert (await geocoder.reverse(*TAHRIR)).district == "باب اللوق"
 
 
 # ------------------------------------------------------------------ cache
