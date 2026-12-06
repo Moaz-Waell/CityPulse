@@ -52,18 +52,19 @@
 | `backend/packages/common/pyproject.toml` | `boto3` for `presign` |
 | `backend/packages/worker/tests/test_registry.py`, `test_worker_lifecycle.py` | asserted "no consumers" (P1-04 §10 said they change with the first consumer); now assert the KYC consumer and give the test the secret files it needs |
 | `frontend/web/src/shared/api/generated/openapi-identity.ts` | approved in the architect review: web CI fails on stale generated types |
+| `backend/packages/worker/Dockerfile` (`cv-test` stage `CMD`) | approved: after the P2-03 rebase the stage runs only `tests/test_kyc_cv_regression.py`, because P2-03's `test_notify_sms.py` imports `respx` (dev-only, not in the image) and broke collection |
 | `backend/packages/identity/src/identity/adapters/kyc_signer.py`, `kyc_verdicts.py` | inside the owned `adapters/kyc_*.py` pattern but not in the §3.1 table: the domain must not import `presign` (boto3, contract 4); worker SQL belongs in an identity adapter (§4.1) |
 
 ## 3. Acceptance Criteria check
 | AC | Status | Evidence |
 |---|---|---|
-| AC1 | ✅ | after the rebase on `27c98e8`: ruff/format/mypy clean, `lint-imports` **9 kept**, common + identity **450**, worker **98** (+1 cv skip), integration **19** pass without the `cv` extra (§4) |
+| AC1 | ✅ | after the rebase on `8f87a42`: ruff/format/mypy clean, `lint-imports` **9 kept**, common + identity + worker **644 passed + 1 skipped** (the cv regression), integration **21** pass without the `cv` extra (§4a) |
 | AC2 | ✅ | `cv-test` image: **6/6 exact**, per-side confidence min **1.00** / max **1.00** (§4) |
 | AC3 | ✅ | Live (`citypulse-p202`, member's photos `me.jpeg`/`selfie.jpeg` in gitignored `local/kyc-demo/`): **1.** Ali, silhouette card + selfie → `REJECTED/FACE_MISMATCH`, `liveness_passed=true`, number read (ciphertext 42 B, digit confidence 1.00), `face_distance` null (no face on the silhouette) — `539b5565`. **2.** Ali, demo card + selfie → `VERIFIED`, `face_distance` **0.474** (score 0.526) — `05747e18`. **3.** Sara (reset to `UNVERIFIED`), same demo card + selfie → `REJECTED/DUPLICATE_IDENTITY` — `37eedfe5`. **Extra (selfie-copy guard):** fresh citizen from OTP sign-up (201 `UNVERIFIED`), demo card + `me.jpeg` as the selfie → `REJECTED/LIVENESS_FAILED`, `liveness_passed=false`, `face_distance` **0.046**, stopped before the number (no ciphertext) — `de71a614`. Earlier: `UPLOAD_MISSING` (`e084dadf`, `0017d1ed`), `LIVENESS_FAILED` no-face selfie (`35525faa`). `GET /kyc/status` matched every verdict |
 | AC4 | ✅ | `UPLOAD_MISSING` live (above). Worker SIGKILLed right after submit, restarted: record `b31b2606-…` finished once after 67 s (XAUTOCLAIM after `min_idle`), exactly **1** `notify.outbound` entry with `kyc:<id>:REJECTED`, audit `KYC_SUBMITTED 1 · KYC_REJECTED 1` |
 | AC5 | ✅ | `psql` (§7 step 4): `05747e18` VERIFIED → `enc_len` 42, `ocr_len` 102, `hmac_len` **32**; `37eedfe5` DUPLICATE_IDENTITY → 42 / 102 / no HMAC; `539b5565` FACE_MISMATCH → 42 / 122 / no HMAC. 42 B = 12 nonce + 14 + 16 tag (ciphertext only). `audit_log` has `KYC_SUBMITTED` + one `KYC_VERIFIED`/`KYC_REJECTED` per record. Logs (`worker` + `identity`) after all runs: 0 × `X-Amz`, `kyc-private`, `.jpg`, `.jpeg`, `eyJ`, citizen name; 0 × 14-digit runs outside `trace_id`s |
 | AC6 | ✅ | Live: after `05747e18` became `VERIFIED`, `POST /auth/refresh` returned an access token whose claims are `aud, exp, iat, iss, jti, kyc_status, phone, role, sub` with **`kyc_status = VERIFIED`** (claim names only). Unit test `test_refresh_after_verified_carries_the_new_claim` ✅ |
-| AC7 | ✅ | Worker runtime image **1.31 GB** (spike image 1.54 GB); `cv-test` 1.38 GB. Build 136 s with the dependency/dlib layers cached; digit training **15.5 s** in the build. Cold build not re-measured (P0-03: 442 s). PR #27 CI: `backend` ✅ (2m25s) · `web` ✅ (57s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅; report written |
+| AC7 | ✅ | Worker runtime image **1.31 GB** (spike image 1.54 GB); `cv-test` 1.38 GB. Build 136 s with the dependency/dlib layers cached; digit training **15.5 s** in the build. Cold build not re-measured (P0-03: 442 s). PR #27 CI (head `71810c7`): `backend` ✅ (2m36s) · `web` ✅ (41s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅; report written |
 
 ## 4. Verification commands — real results
 ### 4a. Rerun after the rebase on `8f87a42` (P2-03) and the §6 #9 fix
@@ -173,7 +174,7 @@ $ for s in kyc.verify notify.outbound; do … XINFO GROUPS $s | head -4; done
 ```
 The task's `docker compose run --rm --no-deps worker python -m pytest -m cv …` cannot work as written: the runtime image has no pytest (by design). The `cv-test` Dockerfile stage replaces it (commands above).
 
-**PR CI** ([#27](https://github.com/Moaz-Waell/CityPulse/pull/27), after the push of the live-results commit): `backend` ✅ (2m25s) · `web` ✅ (57s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. `mobile` and `tokens` did not run (no files of theirs changed).
+**PR CI** ([#27](https://github.com/Moaz-Waell/CityPulse/pull/27), head `71810c7` after the rebase on `8f87a42`): `backend` ✅ (2m36s) · `web` ✅ (41s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. `mobile` and `tokens` did not run (no files of theirs changed).
 
 ### 4b. Live verification by proxy
 Not needed (Moaz runs the stack on his own laptop). Open live rows are in §3 (AC3/AC5/AC6 face steps) and §7.
@@ -191,6 +192,7 @@ Not needed (Moaz runs the stack on his own laptop). Open live rows are in §3 (A
 | 8 | PK clash not detected | constraint is `pk_kyc_records` (naming convention), not `kyc_records_pkey` | fixed name; PG test covers it |
 | 9 | Rebase on P2-01: conflict in `identity/main.py` and `docs/api/openapi-identity.json` | both tasks wire into the composition root | kept both wirings (P2-01 services + `kyc`), took dev's OpenAPI and regenerated; `KycJobs` retyped with P2-01's `KycKeys`/`Liveness` TypedDicts so `RedisJobPublisher` satisfies it under mypy |
 | 10 | Local `uv sync` removed the workspace packages | the root project is virtual | `uv sync --all-packages --frozen` (as CI does) |
+| 11 | `cv-test` run failed after the P2-03 rebase (`ModuleNotFoundError: respx` while collecting `test_notify_sms.py`) | the stage collected every worker test; P2-03's tests need dev-only packages | approved out-of-scope edit: the stage's `CMD` runs only `test_kyc_cv_regression.py` → 12 passed, 6/6 exact |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
@@ -227,7 +229,7 @@ Not needed (Moaz runs the stack on his own laptop). Open live rows are in §3 (A
   docker compose logs worker | grep '"kyc verdict"'   # face_distance per record → §10
   ```
   Paste the ids, statuses and distances (never numbers or names) into §3 and §10. Extra check: `local/kyc-demo/signup_citizen.py` creates a fresh UNVERIFIED citizen through OTP sign-up (the code comes from the worker's console SMS log line `OTP for +20…NN`, since P2-03 deletes OTP entries after sending; it is never printed) and prints the phone for `kyc_live.py`.
-- [ ] Old citypulse project removed; live checks ran in citypulse-p202 (`docker compose -p citypulse-p202 down -v` when done).
+- [x] Old citypulse project removed; live checks ran in citypulse-p202 (`docker compose -p citypulse-p202 down -v` when done).
 
 ## 8. Contract & architecture checks
 - [x] Endpoints / fields / codes match SAD Table 4.3/4.11 + architecture §15. Routes: `POST /kyc/upload-urls` → 200 · 401 `AUTH_REQUIRED`/`TOKEN_*` · 403 `AUTH_ROLE_FORBIDDEN` · 409 `KYC_ALREADY_VERIFIED`, `KYC_IN_PROGRESS`. `POST /kyc` → 202 · 403 `KYC_KEY_NOT_OWNED` · 409 `KYC_IN_PROGRESS`, `KYC_ALREADY_VERIFIED` · 422 `VALIDATION_FAILED` (bad challenge/timestamp, extra fields such as client keys, or `errors:[{field:"kyc_record_id", code:"ALREADY_USED"}]` for the caller's own used id) · 503 `SERVICE_UNAVAILABLE` (retryable). `GET /kyc/status` → 200 · 401/403. Differences: the 503 (§6 #5) and the `ALREADY_USED` field code, both decided by the member.
