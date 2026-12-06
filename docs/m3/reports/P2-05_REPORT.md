@@ -5,10 +5,10 @@
 | Task | P2-05 — Mobile onboarding B: guided ID scan, blink selfie, presigned uploads, KYC status, token refresh, push registration |
 | Member | Zeyad (`zeyadx911`) |
 | Agent / model | Claude Code — Opus |
-| Branch | `feat/P2-05-onboarding-kyc-capture` @ `c63186b` (+ this report commit) |
+| Branch | `feat/P2-05-onboarding-kyc-capture` @ `054d815` (+ report commits) |
 | PR | not opened yet |
-| Rebased on `origin/dev` at | `406b558` (P2-02 merged) |
-| Overall status | ⚠️ Complete with open issues: the live checks (AC3–AC5) are still to run, and R8 waits for P2-04 |
+| Rebased on `origin/dev` at | `e6f9428` (P2-04 merged, PR #29) |
+| Overall status | ⚠️ Code complete (AC1, AC2 accepted); live checks AC3–AC5 in progress (§4b); PR not opened |
 
 ## 1. Summary
 - **The e-KYC flow is built under `features/onboarding/kyc`.** Its steps are intro → ID front → ID back → blink selfie → review (retake any photo) → upload and submit → status screen. The first `GET /kyc/status` on the intro routes PENDING to the status screen and VERIFIED to a refresh followed by home.
@@ -34,19 +34,22 @@
 | `ios/Runner/Info.plist` | edited | `NSCameraUsageDescription` now covers the ID photos and the live selfie |
 | `test/**` (12 new files) | created | See §4; `test/helpers/fake_session.dart` edited (optional `overrides`) |
 | `android/app/src/main/AndroidManifest.xml` | unchanged | CAMERA and POST_NOTIFICATIONS were already declared |
-| `lib/app/router/app_router.dart` | **not yet** | R8 waits for P2-04 (see §6) |
+| `lib/app/router/app_router.dart` | edited (R8) | Only the `/onboarding/kyc` builder: `KycIntroScreen` with `routes: kycChildRoutes` (+ 2 imports, placeholder import removed) |
+| `lib/features/onboarding/hub/presentation/kyc_placeholder_screen.dart` | deleted (R8) | P2-04 placeholder |
+| `test/features/onboarding/hub/onboarding_hub_test.dart` | edited (R8) | Placeholder route replaced by the test file's own `stubRoute(…, 'KYC')` |
+| `lib/core/l10n/app_en.arb`, `app_ar.arb` | edited (R8) | Removed `onboardingKycPlaceholderTitle`, `onboardingKycPlaceholderBody`, `onboardingBackToSteps` |
 
 ### Out-of-scope edits (files not listed in the Task Prompt)
 | Path | Why it was necessary |
 |---|---|
-| `lib/core/auth/session_controller.dart` | Approved by the member (option a). Adds `addBeforeSignOut(callback)` → remover. `logout()` runs these callbacks in order before anything is cleared, while the access token is valid. Each is capped at 3 s; errors are logged by class name only and sign-out always goes ahead. A forced sign-out (refresh rejected / 401) runs no callbacks. Needed for R7 ("DELETE before the session is cleared"). P2-04 also edits this file (`adoptSession`); my change is in `logout` only. |
+| `lib/core/auth/session_controller.dart` | Approved by the member (option a). Adds `addBeforeSignOut(callback)` → remover. `logout()` runs these callbacks in order before anything is cleared, while the access token is valid. Each is capped at 3 s; errors are logged by class name only and sign-out always goes ahead. A forced sign-out (refresh rejected / 401) runs no callbacks. Needed for R7 ("DELETE before the session is cleared"). After the rebase on P2-04 the file has both `adoptSession` (P2-04) and `addBeforeSignOut` (P2-05); the rebase merged it without conflict. |
 | `lib/app/app.dart` | Approved: one `ref.listen(pushOpenedEventsProvider, …)` line. It keeps device registration alive with the app and opens the status screen when a KYC notification is tapped. |
 | `test/helpers/fake_session.dart` | `SessionHarness` takes optional provider `overrides` (test-only helper). |
 
 ## 3. Acceptance Criteria check
 | AC | Status | Evidence |
 |---|---|---|
-| AC1 | ✅ | §4: format 0 changed, build_runner OK, analyze "No issues found!", 407 tests passed, check_layers OK |
+| AC1 | ✅ | §4 (after the rebase on P2-04): format exit 0, build_runner OK, analyze "No issues found!", 562 tests passed, check_layers OK |
 | AC2 | ✅ | Tokens only (`no_raw_colors` test green); every string is in both ARB files (key-parity test green); RTL: `cp_guided_camera_overlay_test` "renders in RTL", `kyc_screens_test` "Arabic: rejection copy renders right-to-left" |
 | AC3 | ⏳ pending | Live run: needs the member at the emulator (synthetic card, own face, demo card). Checklist in §7 |
 | AC4 | ⏳ pending | Same live run (`mc ls`, gateway log, `flutter logs` grep) |
@@ -55,14 +58,22 @@
 
 ## 4. Verification commands — real results
 ```text
+# branch rebased on origin/dev e6f9428 (P2-04), R8 + Retry-After applied
 cd frontend/mobile
 flutter pub get                                   → Got dependencies
-dart format --set-exit-if-changed .               → Formatted 148 files (0 changed), exit 0
-dart run build_runner build --delete-conflicting-outputs → Built with build_runner/aot in 20s; wrote 22 outputs
-flutter analyze                                   → No issues found! (ran in 3.4s)
-flutter test --exclude-tags golden                → 00:42 +407: All tests passed!
-bash tool/check_layers.sh                         → check_layers: OK (9 domain files checked)
+dart format --set-exit-if-changed .               → exit 0 on all 157 tracked .dart files (the "changed" files the
+                                                    command lists locally are gitignored *.g.dart left by an earlier
+                                                    build_runner run; CI formats a clean checkout before codegen)
+dart run build_runner build --delete-conflicting-outputs → Built with build_runner/aot in 15s; wrote 29 outputs
+flutter analyze                                   → No issues found! (ran in 2.3s)
+flutter test --exclude-tags golden                → 00:43 +562: All tests passed!   (P2-04 + P2-05 + earlier)
+bash tool/check_layers.sh                         → check_layers: OK (14 domain files checked)
 ```
+Tests added after the first review:
+- `kyc_screens_test` "no blink within 10 s → clear hint + Try again; shutter stays off; Try again restarts the blink check"
+- `kyc_controllers_test` "503 with Retry-After → the controller waits what the server says, same kyc_record_id"
+- `push_registration_test` "sign-up through adoptSession (null → user id) → exactly one PUT"
+- `kyc_route_guard_test` (20 cases) now runs against P2-04's real `roleRedirect` (with `isPublicRoute`): all pass
 New tests (R9):
 - `test/core/media/{image_quality,image_compressor,presigned_uploader}_test.dart`
 - `test/core/notifications/push_registration_test.dart`
@@ -80,6 +91,10 @@ The live commands (`make android-ports`, `flutter run --dart-define-from-file=en
 ### 4b. Live verification
 | Step | Run by | Result | Evidence |
 |---|---|---|---|
+| Stack from `dev` @ `e6f9428` healthy; emulator API 33+ with Webcam0 front + back; `make android-ports` | Zeyad | pending | output |
+| In-app sign-up (P2-04) with the console OTP (read by the member, not recorded) → hub → address → "Verify identity" opens the KYC intro | Zeyad | pending | `P2-05-intro.png` |
+| ID front/back: hint chip reacts (dark / blurry / hold steady), frame turns green, auto-capture after ~600 ms | Zeyad | pending | `P2-05-overlay-hint.png` |
+| Selfie: no blink for 10 s → "We didn't see a blink…" + Try again; then blink → captured | Zeyad | pending | screenshot |
 | Synthetic card + live selfie → REJECTED (`FACE_MISMATCH` or `ID_UNREADABLE`, say which) | Zeyad | pending | `docs/m3/reports/assets/P2-05-rejected.png` |
 | "Try again" with the demo card (P2-02 tool, own photo) → VERIFIED → token refreshed → `/home` | Zeyad | pending | `P2-05-home.png` |
 | `mc ls` shows 3 objects under `kyc-private/{user_id}/{kyc_record_id}/` | Zeyad | pending | output |
@@ -101,27 +116,24 @@ The live commands (`make android-ports`, `flutter run --dart-define-from-file=en
 | 4 | Thumbnails failed with "Invalid image data" in tests | The fake compressor returned a non-decodable JPEG stub | It returns a valid 1×1 PNG |
 | 5 | The review "Retake" target was not found by screen readers | The retake label was merged into the row's InkWell | Each thumbnail row is now one button labelled "Retake <photo>" |
 | 6 | `flutter_image_compress` `minWidth/minHeight` are not a bounding box | The plugin scales by `max(1, min(w/minW, h/minH))` | `boundSide()` computes the min sides so that the result fits 1920×1080 for any orientation |
+| 7 | Rebase on P2-04: conflicts at the end of `app_en.arb` / `app_ar.arb` | Both tasks append keys at the end | Kept both blocks (P2-04 first, then P2-05); `session_controller.dart` merged cleanly (P2-04 `adoptSession`, P2-05 `logout` hook) |
+| 8 | No hint after a failed blink window | The 10 s timeout hint replaced the live hint, but the stream kept running and the shutter stayed off | Review step 6: on timeout the analysis pauses and a panel shows "We didn't see a blink. Blink slowly, once." + Try again (restarts the detector) |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
 |---|---|---|---|
-| 1 | **R8 not done.** P2-04 is not in `origin/dev` yet; the task forbids touching `lib/app/router/*` before it is | `/onboarding/kyc` still shows P2-04's placeholder in the real app | After P2-04 merges: rebase (keep `adoptSession`); in `app_router.dart` swap the `/onboarding/kyc` builder for `KycIntroScreen` with `routes: kycChildRoutes`; delete `kyc_placeholder_screen.dart`, its use in `onboarding_hub_test.dart`, and the `onboardingKycPlaceholder*` / `onboardingBackToSteps` ARB keys |
-| 2 | 503 `Retry-After` not wired | Back-off uses 1/2/4 s instead of the server's hint | After P2-04 (`Problem.retryAfter`): pass `retryAfterOf: (p) => p.retryAfter` in `kyc_submit_controller.dart`; the flow already supports it (test "503 uses Retry-After") |
-| 3 | Sign-up through `adoptSession` (P2-04) is not yet covered by a push-registration test | Registration fires on a userId change null→id, so it should already work | Add the test after the rebase |
-| 4 | Router guard: KYC paths are checked with a pure `roleRedirect` test (20 cases: UNVERIFIED/PENDING/REJECTED × 6 paths allowed, VERIFIED → `/home`), not through the live router | Low; PENDING right after the 202 is allowed | Re-run the test against P2-04's guard after the rebase |
-| 5 | **Deviation (R2):** the selfie shutter is enabled only after a blink is seen; the ID shutter is always available | Liveness needs a blink before the still, so a manual selfie before it would fail on the server | Accept, or tell me to enable it always |
-| 6 | **Stricter than R3:** compressed photos are kept in memory only; raw camera files live in the temp dir only until they are compressed | None (fewer files on disk) | — |
-| 7 | The foreground KYC push toast shows only on the status screen | Elsewhere a verdict push is not shown in-app (the hub picks it up later) | P5-04 (general push handling) |
-| 8 | A tapped notification while the app is killed may land on the hub, because `go()` fires while the session restores | One extra tap for the user | Check in the live run; fix in P5-04 if needed |
-| 9 | `firebase_messaging` 17 marks `getToken` / `onTokenRefresh` deprecated (in favour of `register()` / Installation IDs) | Kept on purpose with documented `// ignore`s, because the P2-03 worker sends to registration tokens | §9 |
+| 1 | **Deviation (R2), accepted by the member:** the selfie shutter turns on only after a blink is seen (the ID shutter is always on). After 10 s without a blink a panel shows "We didn't see a blink. Blink slowly, once." with Try again | Liveness needs a blink before the still, so a manual selfie without one would fail on the server | — |
+| 2 | **Stricter than R3:** compressed photos are kept in memory only; raw camera files live in the temp dir only until they are compressed | None (fewer files on disk) | — |
+| 3 | The foreground KYC push toast shows only on the status screen | Elsewhere a verdict push is not shown in-app (the hub picks it up later) | P5-04 (general push handling) |
+| 4 | A tapped notification while the app is killed may land on the hub, because `go()` fires while the session restores | One extra tap for the user | Check in the live run; fix in P5-04 if needed |
+| 5 | `firebase_messaging` 17 marks `getToken` / `onTokenRefresh` deprecated (in favour of `register()` / Installation IDs) | Kept on purpose with documented `// ignore`s, because the P2-03 worker sends to registration tokens | §9 |
 
 ## 7. Manual human steps needed
-For the live run, on a stack built from `dev` (P2-01..P2-03 + P2-02):
+For the live run, on a stack built from `dev` @ `e6f9428` (P2-01..P2-04), with this branch checked out (no temporary changes):
 - [ ] `make keys` (if needed) → `docker compose up -d --build` → `make android-ports` (`adb reverse` 8080 and 9000).
 - [ ] Emulator (API 33+): Device Manager → Edit → Advanced → Front and Back camera = Webcam0.
-- [ ] **Temporary, never committed:** point the router's `/onboarding/kyc` route at `KycIntroScreen` with `routes: kycChildRoutes`. Before any commit, `git status` must show nothing under `lib/app/router/`.
-- [ ] Create the citizen through the API (no sign-up UI on this branch). Read the OTP from `docker compose logs worker | grep "OTP for"` yourself and never paste it. Then sign in on the login screen.
 - [ ] `flutter run --dart-define-from-file=env/local.json > <scratch>/run.log`.
+- [ ] Sign up in the app (P2-04 flow). Read the OTP yourself from `docker compose logs worker | grep "OTP for"`; never paste or record it.
 - [ ] Synthetic card (`infra/seed/sample-images`) on a second screen → front, back, selfie → note `FACE_MISMATCH` or `ID_UNREADABLE`.
 - [ ] Demo card from the P2-02 tool (your own photo, output in `local/kyc-demo/` only) → VERIFIED → home.
 - [ ] `mc ls` / SQL for `device_tokens`, the log grep, and the screenshots (intro, an overlay hint, REJECTED, home — no review thumbnails, so there is no card number).
