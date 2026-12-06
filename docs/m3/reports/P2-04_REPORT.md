@@ -5,7 +5,7 @@
 | Task | P2-04 — Mobile onboarding A: sign-up + OTP, forgot password, onboarding hub, `CpAddressPinPicker` + address form |
 | Member | David Atif (`david-atef26`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | `feat/P2-04-onboarding-account-address` @ `c4d0018` (code); this report is the next commit |
+| Branch | `feat/P2-04-onboarding-account-address` @ `8d85b5b` (code: `c4d0018` feature + `8d85b5b` review fixes); this report update is the last commit |
 | PR | not opened yet (David opens it) |
 | Rebased on `origin/dev` at | `8f87a42` (P2-03 merged; it touched no `frontend/mobile` file) |
 | Overall status | ⚠️ Complete with open issues: the live checks (AC4–AC6) are **pending — live check by Shahd** (D-M3-22), and PR CI (AC7) has not run yet |
@@ -28,6 +28,10 @@
   - The lookup runs 600 ms after the map stops moving, and only the latest answer is used.
   - On `503 GEOCODING_UNAVAILABLE`, any other error, or a 6 s timeout, the chip says "Couldn't find the address — type it in" and the fields must be typed.
   - All the logic is in `AddressPinLogic`, which is tested without a platform view.
+- **Location.** On open, the address screen runs the P1-05 permission flow: an explanation dialog, then the system request.
+  - If permission is denied or GPS is off: Cairo centre plus a "Use my location" chip. Tapping the chip also offers the system settings.
+  - A mocked fix is used without any message (R-11 only matters for SOS and crew).
+  - A GPS fix that arrives before the map exists is applied once the map attaches, so the saved `home` always matches the drawn pin.
 - **Address form.** It saves with `PUT /me/address`, sending `null` for empty optional fields (never `""`). It then refreshes the hub's `GET /me` and goes back to the hub with step 2 checked.
 - **Approved core changes:**
   - `Problem.retryAfter`, read from the `Retry-After` header on 429/503.
@@ -43,19 +47,19 @@ All under `frontend/mobile/`.
 | `lib/core/network/problem.dart`, `problem_mapper.dart` | edited *(approved out of scope)* | `Problem.retryAfter` (int seconds). `ProblemMapper.parseRetryAfter` reads delta-seconds on 429/503 only. |
 | `lib/core/design_system/components/cp_address_pin_picker.dart` | created | `CpAddressPinPicker`, `AddressPinLogic`, `PinMapController`, `PinAddress`, `PinLatLng`, and the MapLibre implementation |
 | `lib/core/design_system/dev_kit/dev_kit_screen.dart` | edited | Third tab with the picker and a canned lookup. It is only built when `showMap` is true, so the dev-kit test never builds a map view. |
-| `lib/core/l10n/app_en.arb`, `app_ar.arb` | edited | 64 new keys appended at the end, prefixed `signup` / `otp` / `reset` / `onboarding` / `address` (`resetForgotPassword` included). There are 5 ICU placeholders. |
+| `lib/core/l10n/app_en.arb`, `app_ar.arb` | edited | 73 new keys appended at the end, prefixed `signup` / `otp` / `reset` / `onboarding` / `address` (including `resetForgotPassword`, `resetBackToSignIn` and 8 `addressLocation*` dialog strings). There are 5 ICU placeholders. |
 | `lib/app/router/routes.dart`, `role_guard.dart`, `app_router.dart` | edited | 8 new routes and `Routes.publicRoots`. `isPublicRoute()` makes `/login`, `/signup/**` and `/reset/**` public. OTP and details screens are child routes of their flow's phone screen; onboarding sub-screens are children of `/onboarding`. |
 | `lib/features/auth/domain/{digits,account_rules,otp_flow}.dart` | created | `toAsciiDigits`; password, name and OTP rules; `OtpPurpose`, `OtpChallenge`, `OtpFlowStep`, `OtpFailure(Kind)`, `OtpProblemCodes`, `OtpFlowState` (pure Dart) |
 | `lib/features/auth/domain/auth_repository.dart` | edited | `validateCredentials` turns Eastern digits into ASCII before parsing |
 | `lib/features/auth/data/otp_api.dart` | created | `OtpApi.requestCode` and `resetPassword` on the normal `ApiClient`; `mapOtpProblem` maps a problem to an `OtpFailure` |
 | `lib/features/auth/presentation/controllers/{otp_flow_support,reset_flow_controller}.dart` | created | Shared flow state changes; the reset-flow notifier (kept alive, reset by `start()`) |
 | `lib/features/auth/presentation/widgets/{otp_code_field,otp_step_view,phone_step_view,password_field,ascii_digits_formatter,otp_flow_navigation}.dart` | created | Shared by sign-up and reset |
-| `lib/features/auth/presentation/{otp_messages.dart, screens/reset_screens.dart}` | created | Error text for flow failures; `ResetPhoneScreen`, `ResetOtpScreen`, `ResetPasswordScreen` |
+| `lib/features/auth/presentation/{otp_messages.dart, screens/reset_screens.dart}` | created | Error text for flow failures; `ResetPhoneScreen` (with a "Back to sign in" link, since the flow replaces the page stack), `ResetOtpScreen`, `ResetPasswordScreen` |
 | `lib/features/auth/presentation/screens/login_screen.dart` | edited | `kSignUpEnabled = true`. "Create account" and "Forgot password?" both clear their flow's state before opening it. The phone field uses `AsciiDigitsFormatter.phone()`. |
 | `lib/features/onboarding/account/data/signup_repository.dart` | created | `SignupResponse` (freezed; it has no `expires_in`, unlike login) and `SignupRepository` (`/signup` → `adoptSession`) |
 | `lib/features/onboarding/account/presentation/{controllers/signup_flow_controller,screens/signup_screens}.dart` | created | Sign-up notifier; `SignupPhoneScreen`, `SignupOtpScreen`, `SignupDetailsScreen` |
 | `lib/features/onboarding/address/{domain/home_address,data/address_repository}.dart` | created | `HomeAddressDraft.validate()` (P2-01 R5 limits) and `toAddress()` (empty optional fields become `null`); `lookup` and `save` |
-| `lib/features/onboarding/address/presentation/{controllers/address_save_controller,screens/address_screen}.dart` | created | Validate, `PUT`, then refresh the hub provider; the screen with the picker and the 6 fields |
+| `lib/features/onboarding/address/presentation/{controllers/address_save_controller,screens/address_screen}.dart` | created | Validate, `PUT`, then refresh the hub provider; the screen with the picker, the 6 fields and the P1-05 permission flow (explain and settings dialogs) |
 | `lib/features/onboarding/hub/{domain/onboarding_progress,data/onboarding_profile_repository}.dart` | created | Step states; `onboardingHasAddressProvider` (`GET /me`, no automatic retry) |
 | `lib/features/onboarding/hub/presentation/{onboarding_hub_screen,kyc_placeholder_screen}.dart` | created | Hub; the `/onboarding/kyc` placeholder |
 | `lib/features/onboarding/presentation/screens/onboarding_screen.dart` | deleted *(approved out of scope)* | The P0-05 placeholder, replaced by the hub (git records it as renamed to `kyc_placeholder_screen.dart`) |
@@ -78,8 +82,8 @@ These are inside the fence but worth knowing:
 ## 3. Acceptance Criteria check
 | AC | Status | Evidence |
 |---|---|---|
-| AC1 | ✅ | `dart format` clean, `build_runner` built, `flutter analyze` "No issues found!", `flutter test --exclude-tags golden` "+418: All tests passed!" (342 before), `check_layers: OK (8 domain files checked)` (3 before). Output in §4. |
-| AC2 | ✅ | **Colours:** no `Color(0x…)`, `Color.fromARGB` or `Color.fromRGBO` in the changed files, and `no_raw_colors_test` passes. Colours come from `CpSemanticColors`, sizes from `CpSpace` / `CpSize` / `CpRadius`. **l10n:** all 64 strings are in both ARB files (`l10n_test` "same keys" passes). **RTL (widget tests in Arabic):** `onboarding_hub_test` "Arabic: RTL"; `cp_address_pin_picker_test` "Arabic: RTL layout, chip text in Arabic"; `otp_code_field_test` "Arabic locale: boxes still read left-to-right" (digit boxes stay left-to-right inside the RTL layout); the existing `login_screen_test` Arabic test. |
+| AC1 | ✅ | `dart format` clean, `build_runner` built, `flutter analyze` "No issues found!", `flutter test --exclude-tags golden` "+423: All tests passed!" (342 before), `check_layers: OK (8 domain files checked)` (3 before). Output in §4. |
+| AC2 | ✅ | **Colours:** no `Color(0x…)`, `Color.fromARGB` or `Color.fromRGBO` in the changed files, and `no_raw_colors_test` passes. Colours come from `CpSemanticColors`, sizes from `CpSpace` / `CpSize` / `CpRadius`. **l10n:** all 73 strings are in both ARB files (`l10n_test` "same keys" passes). **RTL (widget tests in Arabic):** `onboarding_hub_test` "Arabic: RTL"; `cp_address_pin_picker_test` "Arabic: RTL layout, chip text in Arabic"; `otp_code_field_test` "Arabic locale: boxes still read left-to-right" (digit boxes stay left-to-right inside the RTL layout); the existing `login_screen_test` Arabic test. |
 | AC3 | ✅ | Grep in §4. The only log calls in changed `lib/` files are the existing `session:` lines in `session_controller.dart` (role or problem code only). The new feature files contain **no** `print`, `debugPrint`, `AppLog` or `log(` calls. `signup_flow_controller_test` "no phone number, code, password or token in any log line" captures `debugPrint` and the trace logs through a whole sign-up, and finds none of `01012345678`, `+201012345678`, `123456`, `Live-pass-2026`, `rt-signup`. `toString()` of `OtpFlowState`, `OtpChallenge`, `HomeAddress(Draft)`, `PinAddress` and `AddressSuggestion` shows no personal data. |
 | AC4 | ⏳ | **pending — live check by Shahd** (§4b) |
 | AC5 | ⏳ | **pending — live check by Shahd** (§4b) |
@@ -98,32 +102,34 @@ These are inside the fence but worth knowing:
 | Reset flow: happy path and 410 | `reset_flow_controller_test` (5 tests), plus the end-to-end test "forgot password: RESET → code → new password → /login with the toast" |
 | Picker logic | `cp_address_pin_picker_test`: "debounce: 5 camera-idle events within 600 ms → one lookup", "latest wins", "503 … → failed + manual", "timeout → manual", "recenter moves the map" |
 | Address form | `home_address_test` (validation, PUT body shape, `null` optional fields); `address_screen_test` "503 … empty fields are required, nothing sent" and "lookup fills … save → PUT body → back to the hub" |
+| Location and permission | `address_screen_test`: "GPS fix (even a mocked one) moves the pin there; the PUT sends that point", "permission not granted yet: explanation first; "Not now" → Cairo + chip, nothing requested", ""Use my location" → explain → Continue → denied forever → settings offer → Open settings"; `cp_address_pin_picker_test`: "recenter before the map exists waits for attach, then moves the camera" |
 | Router | `role_guard_test` group "P2-04 public flows": signed-out users can open each sign-up/reset route; signed-in users are redirected away; unverified users go to `/onboarding`; `/sos` is still reachable |
-| End to end on the real router | `signup_screens_test` (6 tests), including "every sign-up / reset path resolves to its own page" |
+| End to end on the real router | `signup_screens_test` (7 tests), including "every sign-up / reset path resolves to its own page" and "reset phone screen links back to /login" |
 
 No test creates a real MapLibre view: a fake `PinMapBuilder` and controller stand in for it.
 
 ## 4. Verification commands — real results
-Run on David's laptop (Windows, Git Bash), on the branch rebased onto `origin/dev@8f87a42`. No Docker and no emulator (D-M3-22).
+Run on David's laptop (Windows, Git Bash), on the final branch (`8d85b5b` + this report) rebased onto `origin/dev@8f87a42`. No Docker and no emulator (D-M3-22).
 
 ```text
 $ cd frontend/mobile && flutter pub get
-6 packages have newer versions incompatible with dependency constraints.   (exit 0)
+Try `flutter pub outdated` for more information.          (exit 0)
 
 $ dart format --set-exit-if-changed .
 PathNotFoundException: Directory listing failed, path = '.\build\flutter_image_compress_common\.transforms\…\handle\common\*'
   → local-only: a gitignored Gradle `build/` folder from the P1-05 Android run is deeper than the Windows path limit. See §5 #3.
-$ dart format --set-exit-if-changed lib test tool        # every tracked Dart file of the package
-Formatted 137 files (0 changed) in 0.34 seconds.          (exit 0)
+$ git ls-files '*.dart' | xargs dart format --set-exit-if-changed   # exactly the Dart files CI sees (no generated files)
+Formatted 115 files (0 changed) in 0.30 seconds.          (exit 0)
+# (`git ls-files frontend/mobile | grep '\.dart$' | grep -vE '/(lib|test|tool)/'` lists nothing: every tracked Dart file is under lib/, test/ or tool/.)
 
 $ dart run build_runner build --delete-conflicting-outputs
 Built with build_runner/aot in 9s; wrote 17 outputs.
 
 $ flutter analyze
-No issues found! (ran in 1.9s)
+No issues found! (ran in 2.7s)
 
 $ flutter test --exclude-tags golden
-00:27 +418: All tests passed!
+00:23 +423: All tests passed!
 
 $ bash tool/check_layers.sh
 check_layers: OK (8 domain files checked)
@@ -183,6 +189,7 @@ Golden tests (`flutter test --tags golden`) were not run: no golden widget chang
 | 3 | `dart format --set-exit-if-changed .` crashes on this laptop | The gitignored `frontend/mobile/build/` from the P1-05 Gradle build has a path longer than Windows allows | I ran the same check on `lib test tool` (all tracked Dart files): 0 changed. CI runs on a clean Linux checkout without `build/`. Locally, `flutter clean` (or deleting `build/`) fixes it; I did not delete David's build output. |
 | 4 | Address and hub widget tests never got their fake HTTP answers | Dio requests started inside the widget-test fake-async zone need fake time to pass | The `settle()` helper alternates `runAsync` (real time) with `pump(50 ms)` (fake time). |
 | 5 | A perl edit double-encoded the Arabic text in `login_screen_test.dart` | Wide characters in a perl replacement re-encoded the whole file | Repaired the line and grep-checked every Dart and ARB file for mojibake: none. |
+| 6 | A self-review before the report found three gaps (fixed in `8d85b5b`) | (a) The address screen only checked the permission and never asked; the chip skipped the explanation. (b) A GPS fix that arrived before the map existed updated `center` but not the camera, so the saved `home` could differ from the drawn pin. (c) After `context.go('/reset/otp')`, nothing led back to `/login`. | (a) P1-05 `ensureAccess` on open, with explain and settings dialogs. (b) `AddressPinLogic` keeps the pending move and applies it in `attach()`; the style-loaded callback reports the real camera. (c) "Back to sign in" link. Each has a test. |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
@@ -191,11 +198,12 @@ Golden tests (`flutter test --tags golden`) were not run: no golden widget chang
 | 2 | `OTP_EXPIRED` copy says "We'll send you a new one", but the app does not resend by itself: it enables "Resend code" at once | One extra tap | Keep (an automatic resend could hit `OTP_LIMIT`), or change the copy in the wrap-up |
 | 3 | `OTP_ATTEMPTS_EXCEEDED` has no `Retry-After` from the server | The text is "Too many tries. Ask for a new code." instead of "Wait {n} seconds" | None needed; noted for the architect |
 | 4 | After returning to the OTP screen with a code error, retyping the code opens the details screen again (prefilled), and the user taps "Create account" again | One extra tap | Optional: submit straight from the OTP screen when the details are already filled |
-| 5 | The "Use my location" chip treats the tap itself as the explanation. If permission is denied forever, it opens the app settings. | No extra dialog | Fine for M3; a short explanation dialog could be added in the profile/onboarding polish |
+| 5 | When the OTP screen is rebuilt after an error from the details screen, the resend countdown restarts at the full `resend_after` (60 s). After `OTP_ATTEMPTS_EXCEEDED` the text says "Ask for a new code", but resend stays locked for up to 60 s. | Up to 60 s of waiting the server would not need | Store an absolute "resend allowed at" time in `OtpFlowState` instead of a duration |
 | 6 | The ARB keys `onboardingTitle` and `onboardingBody` (old placeholder) are no longer used | Dead strings | Remove in a later l10n cleanup (P2-05 may reuse them) |
 | 7 | Live behaviour (MapLibre camera idle, real SMS code, Nominatim) is not checked on this laptop | AC4–AC6 open | Shahd's live run (§4b) |
 
 ## 7. Manual human steps needed
+- [ ] **Shahd, before AC4/AC5:** set the emulator's location to Cairo: Extended controls → Location → 30.0444, 31.2357 → *Set location*. The default emulator location is in California. Once permission is granted, the pin moves there, the lookup answers 422 (outside Egypt) and the save fails with 422.
 - [ ] **Shahd:** run §5 "Shahd" commands of the task file and fill §4b (screenshots `docs/m3/reports/assets/P2-04-live-*.png`). The console OTP line is `docker compose logs -f worker | grep -i "otp for"`.
 - [ ] **David:** open the PR (no AI attribution in the title or body), paste the CI checks into §4, and commit Shahd's results as `docs(mobile): add P2-04 live check [P2-04]`.
 - [ ] **Optional, David:** `flutter clean` in `frontend/mobile` so `dart format --set-exit-if-changed .` works locally again.
