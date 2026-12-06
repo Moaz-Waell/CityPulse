@@ -59,26 +59,36 @@ class SessionController extends _$SessionController implements AccessTokenSource
   /// `ACCOUNT_DISABLED`, `VALIDATION_FAILED`, `NETWORK_UNAVAILABLE`, …).
   /// [phoneNumber] is sent as given; the server normalises it to E.164.
   Future<void> login(String phoneNumber, String password) async {
-    final store = ref.read(sessionStoreProvider);
     final response = await ref.read(sessionApiProvider).login(LoginRequest(phoneNumber: phoneNumber, password: password));
+    await adoptSession(accessToken: response.accessToken, refreshToken: response.refreshToken, user: response.user);
+  }
+
+  /// Starts a session from tokens another endpoint issued (P2-04:
+  /// `POST /api/identity/signup` → 201 `{user, access_token, refresh_token}`).
+  /// Same storage and state as a successful [login]: refresh token + `user`
+  /// JSON to [SessionStore], access token in memory only, state signed in (the
+  /// router then redirects by role / KYC status). Throws a [Problem] and stays
+  /// signed out if the role is unknown.
+  Future<void> adoptSession({required String accessToken, required String refreshToken, required UserSummary user}) async {
+    final store = ref.read(sessionStoreProvider);
     _generation++;
-    await store.saveRefreshToken(response.refreshToken);
+    await store.saveRefreshToken(refreshToken);
     _hasRefreshToken = true;
-    _setAccessToken(response.accessToken);
+    _setAccessToken(accessToken);
     final claims = _claims;
-    final role = UserRole.fromWire(response.user.role) ?? claims?.role;
+    final role = UserRole.fromWire(user.role) ?? claims?.role;
     if (role == null) {
       await _endSession(store);
       throw const Problem(code: ProblemCodes.httpError, title: 'Unknown role');
     }
-    final user = SessionUser(
-      id: response.user.id,
-      fullName: response.user.fullName,
+    final sessionUser = SessionUser(
+      id: user.id,
+      fullName: user.fullName,
       role: role,
-      kycStatus: KycStatus.fromWire(response.user.kycStatus) ?? claims?.kycStatus ?? KycStatus.unverified,
+      kycStatus: KycStatus.fromWire(user.kycStatus) ?? claims?.kycStatus ?? KycStatus.unverified,
     );
-    await store.saveUser(user);
-    _set(SessionState.fromUser(user));
+    await store.saveUser(sessionUser);
+    _set(SessionState.fromUser(sessionUser));
     AppLog.info('session: signed in (role ${role.wire})');
   }
 

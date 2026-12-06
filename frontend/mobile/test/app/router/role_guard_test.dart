@@ -14,6 +14,25 @@ const List<String> _allRoutes = [
   Routes.crew,
   Routes.staffUseWeb,
   Routes.devKit,
+  // P2-04
+  Routes.signup,
+  Routes.signupOtp,
+  Routes.signupDetails,
+  Routes.resetPhone,
+  Routes.resetOtp,
+  Routes.resetPassword,
+  Routes.onboardingAddress,
+  Routes.onboardingKyc,
+];
+
+const List<String> _publicRoutes = [
+  Routes.login,
+  Routes.signup,
+  Routes.signupOtp,
+  Routes.signupDetails,
+  Routes.resetPhone,
+  Routes.resetOtp,
+  Routes.resetPassword,
 ];
 
 void main() {
@@ -25,7 +44,7 @@ void main() {
   const manager = SessionState.signedIn(role: UserRole.manager, kycStatus: KycStatus.verified);
 
   group('no session → /login', () {
-    for (final route in _allRoutes.where((r) => r != Routes.login)) {
+    for (final route in _allRoutes.where((r) => !_publicRoutes.contains(r))) {
       test('$route redirects to /login', () => expect(guard(signedOut, route), Routes.login));
     }
     test('/login stays', () => expect(guard(signedOut, Routes.login), isNull));
@@ -35,6 +54,29 @@ void main() {
     test('loggedIn without role is treated as signed out', () {
       expect(guard(const SessionState(loggedIn: true), Routes.home), Routes.login);
     });
+  });
+
+  group('P2-04 public flows (sign-up, reset)', () {
+    for (final route in _publicRoutes) {
+      test('signed out can open $route', () => expect(guard(signedOut, route), isNull));
+      test('unverified citizen at $route → /onboarding', () => expect(guard(citizenUnverified, route), Routes.onboarding));
+      test('verified citizen at $route → /home', () => expect(guard(citizenVerified, route), Routes.home));
+      test('worker at $route → /crew', () => expect(guard(worker, route), Routes.crew));
+    }
+    test('isPublicRoute is segment-aware', () {
+      expect(isPublicRoute('/signupx'), isFalse);
+      expect(isPublicRoute('/resetting'), isFalse);
+      expect(guard(signedOut, '/signupx'), Routes.login);
+    });
+    test('onboarding sub-routes: unverified stays, verified → /home', () {
+      for (final r in [Routes.onboardingAddress, Routes.onboardingKyc]) {
+        expect(guard(citizenUnverified, r), isNull);
+        expect(guard(const SessionState.signedIn(role: UserRole.citizen, kycStatus: KycStatus.pending), r), isNull);
+        expect(guard(citizenVerified, r), Routes.home);
+      }
+    });
+    test('/sos still reachable for an unverified citizen', () => expect(guard(citizenUnverified, Routes.sos), isNull));
+    test('signed out cannot open /onboarding/address', () => expect(guard(signedOut, Routes.onboardingAddress), Routes.login));
   });
 
   group('WORKER → /crew', () {
