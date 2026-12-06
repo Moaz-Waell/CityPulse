@@ -5,7 +5,7 @@
 | Task | P2-01 — Identity onboarding API: OTP, sign-up, password reset, address + Nominatim, profile, devices, staff, Job Publisher |
 | Member | Shahd Osama (`shahd-soud`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | `feat/P2-01-onboarding-api` @ `3ab77aa` (implementation) + report commit |
+| Branch | `feat/P2-01-onboarding-api`: 4 commits on `7a5f512` (feat, docs, fix, docs); final SHA in the PR |
 | PR | not opened yet |
 | Rebased on `origin/dev` at | `7a5f512` |
 | Overall status | ⚠️ Complete with open issues (AC4 live Nominatim lookup needs the team contact email; AC7 needs the PR) |
@@ -26,7 +26,9 @@
   - Devices: `PUT /me/devices` upserts and moves a token; `DELETE /me/devices/{fcm_token}` removes only the caller's own token.
   - Staff (MANAGER): list (cursor pages), create (unusable password, VERIFIED) and patch. A manager can't change their own role or deactivate themselves. A role change or deactivation revokes the user's tokens.
 - **Job Publisher.** `RedisJobPublisher` (port `Jobs`) provides `send_sms`, `send_push` and `submit_kyc` on `citypulse_common.streams.publish`. The envelope's `trace_id` is the request's `X-Request-ID`.
-- **No PII in logs.** The FCM token in the `DELETE` path is masked in uvicorn access lines (a filter in `main.py`) and in the gateway access log (an nginx `map`).
+- **No PII in logs.**
+  - The FCM token in the `DELETE` path is masked in uvicorn access lines and in the `path` field of the 500 handler's log record (a filter in `main.py`), and in the gateway access log (an nginx `map`).
+  - The engine uses `hide_parameters=True`, so bound values (address text, FCM tokens, phones) never appear in a `StatementError` message or a logged traceback.
 
 ## 2. Files created / edited
 All paths under `backend/packages/identity/` unless shown otherwise.
@@ -53,7 +55,7 @@ All paths under `backend/packages/identity/` unless shown otherwise.
 | `src/identity/api/profile.py`, `api/schemas/profile.py`, `api/schemas/staff.py` | edited / created | `/me` address, `/me/devices`, `/staff` (tag Profile) |
 | `src/identity/api/session.py`, `api/schemas/session.py` | edited | `/auth/password-reset` only |
 | `src/identity/config.py` | edited | `nominatim_base_url` (default `https://nominatim.openstreetmap.org`), geocoder timeout/retries/breaker settings |
-| `src/identity/main.py` | edited | Wiring (Redis client, httpx client, new services; new `IdentityServices` fields default `None`, `jobs` exposed for P2-02), `DeviceTokenPathFilter` on `uvicorn.access` |
+| `src/identity/main.py` | edited | Wiring (Redis client, httpx client, new services; new `IdentityServices` fields default `None`, `jobs` exposed for P2-02); engine `hide_parameters=True`; `DeviceTokenPathFilter` on `uvicorn.access` + `citypulse.problems` |
 | `tests/conftest.py` | edited | Fakes for the new ports, `bearer` fixture; `ScanningClient` allows `phone_number` in `/staff` 2xx bodies and as a field name in 4xx `errors[]` |
 | `tests/test_onboarding_api.py`, `test_address_api.py`, `test_devices_staff_api.py`, `test_geocoder_nominatim.py`, `test_job_publisher.py`, `test_no_pii_logs.py`, `test_redis_adapters.py`, `test_onboarding_repos_pg.py`, `tests/fixtures/nominatim_reverse_tahrir.json` | created | R10 |
 | `docs/api/openapi-identity.json` | regenerated | `make openapi` |
@@ -69,7 +71,7 @@ All paths under `backend/packages/identity/` unless shown otherwise.
 ## 3. Acceptance Criteria check
 | AC | Status | Evidence |
 |---|---|---|
-| AC1 | ✅ | §4: ruff, format, mypy (137 files) clean; `mypy --strict` on `identity.domain` clean; `lint-imports` "9 kept, 0 broken"; identity + common 394 passed; integration 19 passed |
+| AC1 | ✅ | §4: ruff, format, mypy (137 files) clean; `mypy --strict packages/identity/src` clean (40 files, the whole service, not only the domain); `lint-imports` "9 kept, 0 broken"; identity + common 395 passed; integration 19 passed |
 | AC2 | ✅ | §8 route table; `docs/api/openapi-identity.json` regenerated after confirming `origin/dev` had no new commits |
 | AC3 | ✅ | §4 live block: OTP 202 → code read from `XRANGE notify.outbound` → signup 201 → `GET /me` 200 CITIZEN/UNVERIFIED; same phone within 60 s → 429 `OTP_LIMIT` + `Retry-After`; 4th `/otp/request` in a minute → gateway 429 `RATE_LIMITED` problem+json |
 | AC4 | ⚠️ | Stack without the email → 503 `GEOCODING_UNAVAILABLE` (§4). **The live Tahrir lookup is pending:** no `NOMINATIM_CONTACT_EMAIL` is set in `.env`, and the agent did not add a contact email itself (§7). Mapping, cache hit and throttle are covered by `test_geocoder_nominatim.py` and `test_redis_adapters.py` |
@@ -85,11 +87,11 @@ All checks passed!
 149 files already formatted
 Success: no issues found in 137 source files
 Contracts: 9 kept, 0 broken.
-$ uv run mypy --strict packages/identity/src/identity/domain
-Success: no issues found in 11 source files
+$ uv run mypy --strict packages/identity/src
+Success: no issues found in 40 source files
 
 $ uv run pytest packages/identity/tests packages/common/tests -q
-394 passed            (identity alone: 239 passed; includes the PostgreSQL and Redis testcontainers tests)
+395 passed            (includes the identity PostgreSQL and Redis testcontainers tests)
 
 $ uv run pytest tests/integration -q
 19 passed
@@ -100,7 +102,7 @@ wrote docs/api/openapi-identity.json / openapi-civic.json / openapi-emergency.js
  1 file changed, 1447 insertions(+), 70 deletions(-)
 
 $ docker compose up -d --build identity gateway && SMOKE_STRICT=1 make smoke
-(run under COMPOSE_PROJECT_NAME=citypulse-p201, see §5 #1; full stack up)
+(run under COMPOSE_PROJECT_NAME=citypulse-p201, see §5 #1; full stack up; rerun on the final tree after the fix commit)
 containers: civic, emergency, gateway, identity, minio, postgres, redis, worker healthy; all jobs exited 0
 GET /healthz -> 200 · /api/{identity,civic,emergency}/openapi.json -> 200 · jwks -> 200
 web console 200 · /api/nope -> 404 · /api/emergency/nope -> 404 · worker started
@@ -168,6 +170,8 @@ devices path lines:
 | 2 | The no-PII log test failed on a `httpx` record with the FCM token | The TestClient (the caller) logs request URLs | The test ignores `httpx*` records, because they are not service logs. The service path is covered by `DeviceTokenPathFilter` (unit test) and the nginx `map` |
 | 3 | Access tokens issued after the fake clock moved ahead were rejected | PyJWT checks `iat` against the wall clock | Tests issue tokens before they advance the clock |
 | 4 | Live AC5's first run got 429 on `/otp/request` | The gateway's 3 req/min bucket was still drained from AC3 | Reran after a minute. This is the AC3 limit working as designed |
+| 5 | Review found two error-path leaks the success-path tests missed: (a) the 500 handler logs `path`, which held the FCM token; (b) SQLAlchemy errors print bound parameters | The filter sat only on `uvicorn.access`; the engine showed parameters by default | (a) The filter also rewrites `record.path` and is attached to `citypulse.problems`. (b) `hide_parameters=True`, confirmed in the SQLAlchemy docs. New test `test_unhandled_error_on_device_path_logs_no_token` forces a 500, and a mutation check showed it fails without the fix |
+| 6 | The first no-PII flow test inspected 0 service records, so it proved nothing | With fakes, the service logged nothing on those paths | The flow test now routes the lookup through the real `CachedGeocoder` (which logs provider, cache hit and latency) and asserts those records exist |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
@@ -177,9 +181,11 @@ devices path lines:
 | 3 | FCM token in the `DELETE` path | Masked in the uvicorn access log and the nginx access log by this PR. Any other proxy, e.g. the Cloudflare tunnel, would still see it | The SAD path is fixed; acceptable for M3 |
 | 4 | Error-path timing | `SIGNUP` for a registered phone returns 409 before any hashing (the contract requires the 409). The `RESET` paths for known and unknown phones both run one Argon2 hash, one locked insert and the limit queries; only the `XADD` differs | None needed |
 | 5 | Wrong-code counting | Each try reserves an attempt **before** the verify. So `attempt_count` counts tries, including the successful one, and 4 wrong codes plus a right one still succeeds. 5 wrong codes → the 5th returns 429 `OTP_ATTEMPTS_EXCEEDED`, and so does every later try | Documented in `domain/otp.py`; flag if the architect wants "wrong only" counting (it is race-unsafe) |
+| 6 | problem+json `instance` echoes the request path | On `/me/devices/{fcm_token}` errors (401, 500) the body's `instance` contains the token. It goes back only to the caller who sent it; it is not a log, and R9 names `detail` only | `citypulse_common.problems` (out of scope) could mask path segments in `instance`; architect decides |
 
 ## 7. Manual human steps needed
 - [ ] AC4: set `NOMINATIM_CONTACT_EMAIL` (team contact) and `GEOCODER_PROVIDER=nominatim` in your local `.env`, run one Tahrir lookup twice, and paste the result into §4.
+- [ ] While doing AC4, save the real response as `backend/packages/identity/tests/fixtures/nominatim_reverse_tahrir.json`, so the hand-written fixture becomes the recorded one R10 asks for. The test expects `state` → القاهرة, the district from `city_district`, `road` → ميدان التحرير; adjust the expectation if OSM differs.
 - [ ] The `citypulse` compose project on this laptop was created from `CityPulse-g2`. To go back to it, run `docker compose up -d` from that folder. To drop the P2-01 check stack: `docker compose -p citypulse-p201 down -v` (only its own volumes).
 - [ ] Open the PR, then paste the CI checks into §4.
 
