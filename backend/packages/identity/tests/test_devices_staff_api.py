@@ -204,7 +204,7 @@ def test_create_staff_duplicate_phone_is_409(
     [
         ({"full_name": "X", "phone_number": "01000000066", "role": "WORKER"}, "full_name"),
         ({"full_name": "Ok Name", "phone_number": "123", "role": "WORKER"}, "phone_number"),
-        ({"full_name": "Ok Name", "phone_number": "01000000066", "role": "CITIZEN"}, "body.role"),
+        ({"full_name": "Ok Name", "phone_number": "01000000066", "role": "CITIZEN"}, "role"),
     ],
 )
 def test_create_staff_validation(

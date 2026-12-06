@@ -99,12 +99,12 @@ def test_put_address_round_trip_and_me(
 @pytest.mark.parametrize(
     ("change", "field"),
     [
-        ({"home": {"lat": 40.0, "lng": 31.0}}, "body.home.lat"),
-        ({"governorate": "   "}, "body.governorate"),
-        ({"street": "s" * 101}, "body.street"),
-        ({"building": ""}, "body.building"),
-        ({"floor": "f" * 21}, "body.floor"),
-        ({"apartment": "a" * 21}, "body.apartment"),
+        ({"home": {"lat": 40.0, "lng": 31.0}}, "home.lat"),
+        ({"governorate": "   "}, "governorate"),
+        ({"street": "s" * 101}, "street"),
+        ({"building": ""}, "building"),
+        ({"floor": "f" * 21}, "floor"),
+        ({"apartment": "a" * 21}, "apartment"),
     ],
 )
 def test_put_address_validation(
