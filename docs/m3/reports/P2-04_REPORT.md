@@ -85,9 +85,9 @@ These are inside the fence but worth knowing:
 | AC1 | ✅ | `dart format` clean, `build_runner` built, `flutter analyze` "No issues found!", `flutter test --exclude-tags golden` "+423: All tests passed!" (342 before), `check_layers: OK (8 domain files checked)` (3 before). Output in §4. |
 | AC2 | ✅ | **Colours:** no `Color(0x…)`, `Color.fromARGB` or `Color.fromRGBO` in the changed files, and `no_raw_colors_test` passes. Colours come from `CpSemanticColors`, sizes from `CpSpace` / `CpSize` / `CpRadius`. **l10n:** all 73 strings are in both ARB files (`l10n_test` "same keys" passes). **RTL (widget tests in Arabic):** `onboarding_hub_test` "Arabic: RTL"; `cp_address_pin_picker_test` "Arabic: RTL layout, chip text in Arabic"; `otp_code_field_test` "Arabic locale: boxes still read left-to-right" (digit boxes stay left-to-right inside the RTL layout); the existing `login_screen_test` Arabic test. |
 | AC3 | ✅ | Grep in §4. The only log calls in changed `lib/` files are the existing `session:` lines in `session_controller.dart` (role or problem code only). The new feature files contain **no** `print`, `debugPrint`, `AppLog` or `log(` calls. `signup_flow_controller_test` "no phone number, code, password or token in any log line" captures `debugPrint` and the trace logs through a whole sign-up, and finds none of `01012345678`, `+201012345678`, `123456`, `Live-pass-2026`, `rt-signup`. `toString()` of `OtpFlowState`, `OtpChallenge`, `HomeAddress(Draft)`, `PinAddress` and `AddressSuggestion` shows no personal data. |
-| AC4 | ⏳ | **pending — live check by Shahd** (§4b) |
-| AC5 | ⏳ | **pending — live check by Shahd** (§4b) |
-| AC6 | ⏳ | **pending — live check by Shahd** (§4b) |
+| AC4 | ✅ | Live by Shahd, 2026-12-06 (§4b rows 1–2): sign-up → hub, address saved → step 2 checked. |
+| AC5 | ❌ | Live by Shahd, 2026-12-06 (§4b rows 3–8): five of six rows pass. **Row 8 fails:** after a failed lookup the chip says "Couldn't find the address — type it in", but the fields keep the previous lookup's address (§6 #8). |
+| AC6 | ✅ | Live by Shahd, 2026-12-06 (§4b rows 9–10): password reset → login works; existing number → "already has an account". |
 | AC7 | ⏳ | PR not opened yet; CI results and Shahd's §4b rows go in before merge. |
 
 **R7 test mapping**
@@ -170,16 +170,18 @@ Golden tests (`flutter test --tags golden`) were not run: no golden widget chang
 ### 4b. Live verification by proxy (D-M3-22)
 | Step (task §4) | Run by | Result | Evidence |
 |---|---|---|---|
-| AC4: new citizen sign-up with a fresh phone number; code from `docker compose logs worker` (console provider) → lands on the hub | Shahd | pending — live check by Shahd | `docs/m3/reports/assets/P2-04-live-signup.png` |
-| AC4: address pin with `GEOCODER_PROVIDER=fake` (chip fills) → save → step 2 checked | Shahd | pending — live check by Shahd | `docs/m3/reports/assets/P2-04-live-address.png` |
-| AC5: wrong code → message | Shahd | pending — live check by Shahd | |
-| AC5: wait for expiry, or use an old `otp_id` → 410 path (message + "Resend code" enabled) | Shahd | pending — live check by Shahd | |
-| AC5: resend after the 60 s countdown | Shahd | pending — live check by Shahd | |
-| AC5: stop the identity container → offline / 503 message, no crash | Shahd | pending — live check by Shahd | |
-| AC5: `GEOCODER_PROVIDER=nominatim` + contact email → real Cairo address in the chip | Shahd | pending — live check by Shahd | `docs/m3/reports/assets/P2-04-live-nominatim.png` |
-| AC5: email removed → "Couldn't find the address — type it in" + manual fields | Shahd | pending — live check by Shahd | |
-| AC6: forgot password on a seeded citizen → the new password works at login | Shahd | pending — live check by Shahd | |
-| AC6: sign-up with an existing number → "This number already has an account. Sign in instead." | Shahd | pending — live check by Shahd | |
+| AC4: new citizen sign-up with a fresh phone number; code from `docker compose logs worker` (console provider) → lands on the hub | Shahd | ✅ Hub "Set up your account" with Account checked; worker printed `OTP for +20…01: <code>` (number masked) | `docs/m3/reports/assets/P2-04-live-signup.png` |
+| AC4: address pin with `GEOCODER_PROVIDER=fake` (chip fills) → save → step 2 checked | Shahd | ✅ Fake lookups → 200, `PUT /me/address` → 200, hub shows Home address checked (the screenshot shows the hub after the save, not the map) | `docs/m3/reports/assets/P2-04-live-address.png` |
+| AC5: wrong code → message | Shahd | ✅ `/signup` → 422, "That code is not right. Check the SMS and try again." | |
+| AC5: wait for expiry, or use an old `otp_id` → 410 path (message + "Resend code" enabled) | Shahd | ✅ Code left past its 5 min TTL → `/signup` 410 → OTP screen: "This code has expired. We'll send you a new one.", boxes cleared, "Resend code" enabled | |
+| AC5: resend after the 60 s countdown | Shahd | ✅ "Resend code" → `otp/request` 202, new code → `/signup` 201 → hub | |
+| AC5: stop the identity container → offline / 503 message, no crash | Shahd | ✅ `/auth/login` → 503, "CityPulse is busy right now. Try again in a moment.", app stayed on Sign in with input kept | |
+| AC5: `GEOCODER_PROVIDER=nominatim` + contact email → real Cairo address in the chip | Shahd | ✅ Chip "ميدان التحرير, باب اللوق, القاهرة"; Governorate / District / Street filled; OSM attribution visible | `docs/m3/reports/assets/P2-04-live-nominatim.png` |
+| AC5: email removed → "Couldn't find the address — type it in" + manual fields | Shahd | ❌ Lookup → 503 and the chip shows "Couldn't find the address — type it in", but the fields kept the Tahrir address from the previous lookup (200) while the pin was in Maadi (§6 #8) | `docs/m3/reports/assets/P2-04-live-no-email.png` |
+| AC6: forgot password on a seeded citizen → the new password works at login | Shahd | ✅ `auth/password-reset` → 204, "Password changed" toast, login with the new password → 200 → hub (account from row 5, not a seeded one: §6 #10) | |
+| AC6: sign-up with an existing number → "This number already has an account. Sign in instead." | Shahd | ✅ `otp/request` → 409, red "This number already has an account. Sign in instead." + "Sign in instead" link | |
+
+Run on Shahd's laptop (32 GB) at `b5920d7`: `docker compose up -d --build` + `SMOKE_STRICT=1 make smoke` (all green), emulator `citypulse_pixel` (Android, `adb reverse` 8080/9000), `flutter run --dart-define-from-file=env/local.json`. Providers switched per row with shell overrides on the identity container (`.env` unchanged). Emulator GPS set with `adb emu geo fix` (Tahrir; Heliopolis/Maadi for row 8). Test numbers in the synthetic `+2010000001xx` range.
 
 ## 5. Problems faced & how they were fixed
 | # | Problem | Root cause | Fix |
@@ -200,11 +202,17 @@ Golden tests (`flutter test --tags golden`) were not run: no golden widget chang
 | 4 | After returning to the OTP screen with a code error, retyping the code opens the details screen again (prefilled), and the user taps "Create account" again | One extra tap | Optional: submit straight from the OTP screen when the details are already filled |
 | 5 | When the OTP screen is rebuilt after an error from the details screen, the resend countdown restarts at the full `resend_after` (60 s). After `OTP_ATTEMPTS_EXCEEDED` the text says "Ask for a new code", but resend stays locked for up to 60 s. | Up to 60 s of waiting the server would not need | Store an absolute "resend allowed at" time in `OtpFlowState` instead of a duration |
 | 6 | The ARB keys `onboardingTitle` and `onboardingBody` (old placeholder) are no longer used | Dead strings | Remove in a later l10n cleanup (P2-05 may reuse them) |
-| 7 | Live behaviour (MapLibre camera idle, real SMS code, Nominatim) is not checked on this laptop | AC4–AC6 open | Shahd's live run (§4b) |
+| 7 | Live behaviour (MapLibre camera idle, real SMS code, Nominatim) is not checked on this laptop | AC4–AC6 open | Shahd's live run (§4b): done 2026-12-06, see #8–#12 |
+| 8 | **Live check failure (§4b row 8, AC5).** `AddressScreen._onPin()` (`address_screen.dart:69-77`) writes Governorate / District / Street only when a lookup is `found`, and never clears them on a failed lookup. Live: the first lookup at the start position returned 200 (most likely Cairo centre/Tahrir from the Redis cache), and after the pin moved to Maadi the lookup returned 503. The chip said "Couldn't find the address — type it in", but the fields still showed القاهرة / باب اللوق / ميدان التحرير. The class comment says "after a geocoder failure they must be typed". | The user can save a different place's address text with the new pin's coordinates | David: clear the three geocoded fields when the lookup ends in not-found / unavailable (keep Building / Floor / Apartment), add a widget test (200 then 503 → fields empty), then re-run §4b row 8 |
+| 9 | Live, §4b row 4: right after the 410, Shahd first read the wrong-code text; the screenshot taken a moment later shows the expired message, boxes cleared and "Resend code" enabled. The earlier `OTP_INVALID` text was on the same OTP screen before | None found; the app mapped 410 → `OTP_EXPIRED` correctly (`HTTP POST /signup → 410` in the app trace) | None |
+| 10 | Live, §4b row 9 used the citizen created in row 5, not a seeded citizen (seeded passwords are not known to the tester) | Same code path (`otp/request {RESET}` → `auth/password-reset`) | Optional: repeat on a seeded citizen |
+| 11 | Live: no 422 came back from `PUT /me/address` on any save (three saves, all 200), so what the app shows on a save 422 was not seen live | Covered only by widget tests | None |
+| 12 | Live, for the architect (identity, P2-01, not this branch): the uvicorn access log writes the full `lat` / `lng` of `/address/lookup` in the query string; only some digit runs are replaced by `[REDACTED]` (apparently the 6-digit filter matching coordinate digits) | Home location ends up in the logs | Drop the query string from access logs, or redact `lat` / `lng` |
 
 ## 7. Manual human steps needed
-- [ ] **Shahd, before AC4/AC5:** set the emulator's location to Cairo: Extended controls → Location → 30.0444, 31.2357 → *Set location*. The default emulator location is in California. Once permission is granted, the pin moves there, the lookup answers 422 (outside Egypt) and the save fails with 422.
-- [ ] **Shahd:** run §5 "Shahd" commands of the task file and fill §4b (screenshots `docs/m3/reports/assets/P2-04-live-*.png`). The console OTP line is `docker compose logs -f worker | grep -i "otp for"`.
+- [x] **Shahd (2026-12-06):** live run done, results in §4b. Row 8 failed (§6 #8): re-run it after David's fix.
+- [x] **Shahd, before AC4/AC5:** set the emulator's location to Cairo: Extended controls → Location → 30.0444, 31.2357 → *Set location*. The default emulator location is in California. Once permission is granted, the pin moves there, the lookup answers 422 (outside Egypt) and the save fails with 422.
+- [x] **Shahd:** run §5 "Shahd" commands of the task file and fill §4b (screenshots `docs/m3/reports/assets/P2-04-live-*.png`). The console OTP line is `docker compose logs -f worker | grep -i "otp for"`.
 - [ ] **David:** open the PR (no AI attribution in the title or body), paste the CI checks into §4, and commit Shahd's results as `docs(mobile): add P2-04 live check [P2-04]`.
 - [ ] **Optional, David:** `flutter clean` in `frontend/mobile` so `dart format --set-exit-if-changed .` works locally again.
 
