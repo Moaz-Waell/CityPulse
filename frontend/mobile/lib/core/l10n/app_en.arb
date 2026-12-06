@@ -170,5 +170,14 @@
   "addressTooLong": "Too long (at most {max} characters)",
   "@addressTooLong": {"placeholders": {"max": {"type": "int"}}},
   "addressSave": "Save address",
-  "addressSaved": "Home address saved."
+  "addressSaved": "Home address saved.",
+  "addressLocationExplainTitle": "Use your location?",
+  "addressLocationExplainBody": "CityPulse uses your location once to put the pin on your home. You can also move the map yourself.",
+  "addressLocationContinue": "Continue",
+  "addressLocationNotNow": "Not now",
+  "addressLocationOffTitle": "Location is off",
+  "addressLocationDenied": "Allow location for CityPulse in Settings, or move the map to your home.",
+  "addressLocationServiceOff": "Turn on location (GPS) in Settings, or move the map to your home.",
+  "addressLocationOpenSettings": "Open settings",
+  "resetBackToSignIn": "Back to sign in"
 }

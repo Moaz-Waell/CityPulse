@@ -5,6 +5,7 @@ import 'package:citypulse_mobile/core/l10n/gen/app_localizations.dart';
 import 'package:citypulse_mobile/core/network/api_client.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +25,7 @@ Future<ProviderContainer> pumpOnboarding(
   required String initial,
   KycStatus kyc = KycStatus.unverified,
   Locale locale = const Locale('en'),
+  List<Override> overrides = const [],
 }) async {
   // A phone-sized surface so whole forms are built.
   tester.view
@@ -38,6 +40,7 @@ Future<ProviderContainer> pumpOnboarding(
       sessionStoreProvider.overrideWithValue(MemorySessionStore(refreshToken: 'rt-stored')),
       authDioProvider.overrideWithValue(authDio),
       apiClientProvider.overrideWithValue(ApiClient(apiDio)),
+      ...overrides,
     ],
   );
   addTearDown(container.dispose);

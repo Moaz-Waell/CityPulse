@@ -88,6 +88,7 @@ class AddressPinLogic extends ChangeNotifier {
   final Duration timeout;
 
   PinMapController? _map;
+  PinLatLng? _pending;
   Timer? _timer;
   int _seq = 0;
   bool _disposed = false;
@@ -107,17 +108,23 @@ class AddressPinLogic extends ChangeNotifier {
   /// The last lookup failed: governorate / district / street must be typed.
   bool get manual => _manual;
 
-  /// Called by the map widget once its controller exists (a method, not a
-  /// setter: it is passed as a callback).
-  // ignore: use_setters_to_change_properties
-  void attach(PinMapController map) => _map = map;
+  /// Called by the map widget once its controller exists. A [recenter] that
+  /// came earlier (e.g. the GPS fix arrived before the map) is applied now,
+  /// so [center] always matches the pin the user sees.
+  void attach(PinMapController map) {
+    _map = map;
+    final pending = _pending;
+    _pending = null;
+    if (pending != null) unawaited(map.moveTo(pending));
+  }
 
-  /// Moves the pin (e.g. "Use my location"); the map's camera idle then
-  /// triggers the lookup.
+  /// Moves the map so the pin sits on [point] (e.g. the GPS fix, "Use my
+  /// location"); the map's camera idle then updates [center] and triggers
+  /// the lookup. Before the map exists, the move waits for [attach].
   Future<void> recenter(PinLatLng point) async {
     final map = _map;
     if (map == null) {
-      onCameraIdle(point);
+      _pending = point;
       return;
     }
     await map.moveTo(point);
@@ -306,9 +313,11 @@ class _MapLibrePinMapState extends State<_MapLibrePinMap> implements PinMapContr
     await _controller?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(point.lat, point.lng), _zoom));
   }
 
+  /// Reports where the camera really is (it may already have moved away
+  /// from [_MapLibrePinMap.initial], e.g. to the GPS fix).
   void _idle() {
     final target = _controller?.cameraPosition?.target;
-    if (target != null) widget.onIdle((lat: target.latitude, lng: target.longitude));
+    widget.onIdle(target == null ? widget.initial : (lat: target.latitude, lng: target.longitude));
   }
 
   @override
@@ -328,7 +337,7 @@ class _MapLibrePinMapState extends State<_MapLibrePinMap> implements PinMapContr
             _controller = controller;
             widget.onReady(this);
           },
-          onStyleLoadedCallback: () => widget.onIdle(widget.initial),
+          onStyleLoadedCallback: _idle,
           onCameraIdle: _idle,
         ),
         PositionedDirectional(

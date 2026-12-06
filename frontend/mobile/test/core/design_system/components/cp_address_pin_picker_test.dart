@@ -111,6 +111,21 @@ void main() {
       expect(map.moves, [(lat: 30.1, lng: 31.3)]);
       expect(lookup.calls, [(lat: 30.1, lng: 31.3)]);
     });
+    testWidgets('recenter before the map exists waits for attach, then moves the camera', (tester) async {
+      final lookup = FakeLookup();
+      final map = FakePinMap();
+      final logic = AddressPinLogic(lookup: lookup.call);
+      addTearDown(logic.dispose);
+      map.onIdle = logic.onCameraIdle;
+
+      await logic.recenter((lat: 30.1, lng: 31.3));
+      expect(logic.center, cpPinCairo, reason: 'the camera has not moved yet');
+      logic.attach(map);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(map.moves, [(lat: 30.1, lng: 31.3)]);
+      expect(logic.center, (lat: 30.1, lng: 31.3));
+      expect(lookup.calls, [(lat: 30.1, lng: 31.3)]);
+    });
   });
 
   group('CpAddressPinPicker (fake map, no platform view)', () {

@@ -165,5 +165,14 @@
   "addressRequired": "مطلوب",
   "addressTooLong": "طويل جدًا (بحد أقصى {max} حرفًا)",
   "addressSave": "حفظ العنوان",
-  "addressSaved": "تم حفظ عنوان المنزل."
+  "addressSaved": "تم حفظ عنوان المنزل.",
+  "addressLocationExplainTitle": "استخدام موقعك؟",
+  "addressLocationExplainBody": "يستخدم CityPulse موقعك مرة واحدة لوضع الدبوس على منزلك. يمكنك أيضًا تحريك الخريطة بنفسك.",
+  "addressLocationContinue": "متابعة",
+  "addressLocationNotNow": "ليس الآن",
+  "addressLocationOffTitle": "الموقع غير مفعّل",
+  "addressLocationDenied": "اسمح لـ CityPulse باستخدام الموقع من الإعدادات، أو حرّك الخريطة إلى منزلك.",
+  "addressLocationServiceOff": "فعّل الموقع (GPS) من الإعدادات، أو حرّك الخريطة إلى منزلك.",
+  "addressLocationOpenSettings": "فتح الإعدادات",
+  "resetBackToSignIn": "العودة إلى تسجيل الدخول"
 }

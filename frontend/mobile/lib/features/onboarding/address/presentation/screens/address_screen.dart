@@ -50,7 +50,8 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
         return PinAddress(governorate: s.governorate, district: s.district, street: s.street);
       },
     )..addListener(_onPin);
-    unawaited(_locate(askPermission: false));
+    // After the first frame: the explanation dialog needs the screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_locate(fromChip: false)));
   }
 
   @override
@@ -76,13 +77,17 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _locate({required bool askPermission}) async {
+  /// P1-05 permission flow: explain → request → (denied forever / GPS off)
+  /// offer the settings. On open the settings offer is skipped (the user did
+  /// not ask yet); the "Use my location" chip offers it. Without a fix the
+  /// map stays on Cairo centre and the chip is shown.
+  Future<void> _locate({required bool fromChip}) async {
     final location = ref.read(locationServiceProvider);
     try {
-      var access = await location.checkAccess();
-      if (access != LocationAccess.granted && askPermission) {
-        access = await location.ensureAccess(explain: () async => true, offerSettings: (_) async => true);
-      }
+      final access = await location.ensureAccess(
+        explain: _explainLocation,
+        offerSettings: (reason) async => fromChip && await _offerSettings(reason),
+      );
       if (access != LocationAccess.granted) {
         if (mounted) setState(() => _offerMyLocation = true);
         return;
@@ -94,6 +99,42 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
     } on Object {
       if (mounted) setState(() => _offerMyLocation = true);
     }
+  }
+
+  Future<bool> _explainLocation() async {
+    if (!mounted) return false;
+    final l10n = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('address.explainLocation'),
+        title: Text(l10n.addressLocationExplainTitle),
+        content: Text(l10n.addressLocationExplainBody),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l10n.addressLocationNotNow)),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text(l10n.addressLocationContinue)),
+        ],
+      ),
+    );
+    return ok ?? false;
+  }
+
+  Future<bool> _offerSettings(LocationAccess reason) async {
+    if (!mounted) return false;
+    final l10n = AppLocalizations.of(context);
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('address.locationSettings'),
+        title: Text(l10n.addressLocationOffTitle),
+        content: Text(reason == LocationAccess.serviceDisabled ? l10n.addressLocationServiceOff : l10n.addressLocationDenied),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l10n.addressLocationNotNow)),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text(l10n.addressLocationOpenSettings)),
+        ],
+      ),
+    );
+    return open ?? false;
   }
 
   Future<void> _save() async {
@@ -161,7 +202,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
               child: CpAddressPinPicker(
                 logic: _pin,
                 mapBuilder: widget.mapBuilder,
-                onUseMyLocation: _offerMyLocation ? () => unawaited(_locate(askPermission: true)) : null,
+                onUseMyLocation: _offerMyLocation ? () => unawaited(_locate(fromChip: true)) : null,
               ),
             ),
             Expanded(

@@ -157,4 +157,12 @@ void main() {
       expect(router.configuration.findMatch(Uri.parse(path)).isError, isFalse, reason: path);
     }
   });
+
+  testWidgets('reset phone screen links back to /login (system back cannot)', (tester) async {
+    await pumpApp(tester);
+    await tapKey(tester, 'login.forgot');
+    expect(find.byType(ResetPhoneScreen), findsOneWidget);
+    await tapKey(tester, 'reset.backToSignIn');
+    expect(find.byType(LoginScreen), findsOneWidget);
+  });
 }

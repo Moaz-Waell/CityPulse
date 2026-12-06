@@ -39,6 +39,17 @@ class ResetPhoneScreen extends ConsumerWidget {
             final step = await ref.read(resetFlowControllerProvider.notifier).requestCode(phone);
             if (context.mounted) _paths.go(context, step);
           },
+          // The flow replaces the stack, so system back cannot reach /login.
+          footer: [
+            const SizedBox(height: CpSpace.s2),
+            CpButton(
+              key: const Key('reset.backToSignIn'),
+              label: l10n.resetBackToSignIn,
+              variant: CpButtonVariant.ghost,
+              expand: true,
+              onPressed: () => context.go(Routes.login),
+            ),
+          ],
         ),
       ),
     );
