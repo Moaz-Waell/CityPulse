@@ -1,0 +1,28 @@
+{
+  "place_id": 132415925,
+  "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+  "osm_type": "way",
+  "osm_id": 24427437,
+  "lat": "30.0443810",
+  "lon": "31.2356713",
+  "category": "highway",
+  "type": "primary",
+  "place_rank": 26,
+  "importance": 0.0533,
+  "addresstype": "road",
+  "name": "ميدان التحرير",
+  "display_name": "ميدان التحرير, قصر النيل, القاهرة, 11519, مصر",
+  "address": {
+    "road": "ميدان التحرير",
+    "neighbourhood": "باب اللوق",
+    "suburb": "وسط البلد",
+    "city_district": "قصر النيل",
+    "city": "القاهرة",
+    "state": "القاهرة",
+    "ISO3166-2-lvl4": "EG-C",
+    "postcode": "11519",
+    "country": "مصر",
+    "country_code": "eg"
+  },
+  "boundingbox": ["30.0436510", "30.0451220", "31.2346370", "31.2366370"]
+}

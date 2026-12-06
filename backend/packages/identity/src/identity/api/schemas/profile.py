@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from identity.api.schemas.address import AddressView
 from identity.api.schemas.session import KycStatusName, RoleName
 
 
@@ -15,6 +16,11 @@ class MeResponse(BaseModel):
     full_name: str
     role: RoleName
     kyc_status: KycStatusName
-    address: dict[str, Any] | None = Field(
-        default=None, description="Home address; null until the citizen sets it (P2-01)."
+    address: AddressView | None = Field(
+        default=None, description="Home address; null until the citizen sets it."
     )
+
+
+class DeviceRequest(BaseModel):
+    fcm_token: str = Field(min_length=1, max_length=4096, description="FCM registration token.")
+    platform: Literal["ANDROID", "IOS"]
