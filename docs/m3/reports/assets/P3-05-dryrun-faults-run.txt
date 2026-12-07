@@ -1,0 +1,41 @@
+[13:52:50] baseline: civic.intake.dlq length 0
+[13:52:51] QA 5.2 start: 300/min for 2m (faults +20/+40/+70/+90 s)
+[13:53:11] FAULT +20s: SIGKILL worker
+[13:53:31] FAULT +40s: start worker
+[13:54:01] FAULT +70s: pause postgres
+[13:54:21] FAULT +90s: unpause postgres
+
+QA 5.2 k6 summary (300/min for 2m)
+  run window        2026-12-07T13:52:51.143Z → 2026-12-07T13:54:51.415Z
+  intake_202        601
+  intake_non_202    0
+  step_failed       0  (upload-urls / PUT, no POST sent)
+  availability      100 %  (POST /tickets, http_req_failed)
+  intake_latency    med 9.4  p95 15.6  p99 17.8  max 24.8 ms
+  idem replays      13, ok rate 1
+  dropped iters     0
+  thresholds:
+    PASS  http_req_failed{name:put_media}  rate<0.001
+    PASS  idem_replay_ok  rate>0.999
+    PASS  http_req_failed{name:upload_urls}  rate<0.001
+    PASS  http_req_failed{name:post_tickets}  rate<0.001
+    PASS  intake_latency  p(95)<500
+  k6 thresholds: PASS
+[13:54:52] k6 finished (exit 0)
+[13:54:54] verifier (drain timeout 600 s)
+receipts in window: 601 (k6 counted 601 x 202)
+receipts by status: ACCEPTED=427, MERGED=174
+tickets created in window: 427
+accepted->ticket mismatches: 0, merged->missing ticket: 0, final without ticket_id: 0
+xpending: 0, dlq: 0 -> 0
+queued -> final: med 0.1 s, p95 19.5 s, p99 23.5 s, max 70.6 s (196 receipts > 5 s)
+drain: last receipt final -0.6 s after k6 end
+  PASS  (a) lost == 0
+  PASS  (b) queued_left == 0
+  PASS  (c) failed == 0
+  PASS  (d) receipts -> tickets
+  PASS  (e) dup open tickets within 30 m == 0
+  PASS  (f) xpending == 0 and dlq unchanged
+VERIFY result=PASS sent=601 found=601 final=601 lost=0 extra=0 failed=0 queued_left=0 dup_tickets=0 xpending=0 dlq_delta=0 drain_s=-0.6
+QA 5.2: PASS — sent=601 final=601 lost=0 extra=0 failed=0 queued_left=0 dup_tickets=0 step_failed=0 availability=100% drain_s=-0.6 (k6 exit 0, verifier exit 0)
+[13:54:59] logs: qa52-20261207T135248Z-faults-run.txt, qa52-20261207T135248Z-faults-k6.txt, qa52-20261207T135248Z-faults-verify.txt in tests/load/out/
