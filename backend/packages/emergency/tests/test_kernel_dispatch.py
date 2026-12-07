@@ -47,9 +47,22 @@ def test_alert_new_frame(alert: Alert) -> None:
     }
 
 
-def test_alert_updated_frame_has_exactly_the_table_4_7_fields(alert: Alert) -> None:
+def test_alert_updated_frame_fields(alert: Alert) -> None:
+    """Table 4.7 + ``sub_type`` right after ``branch`` (architect decision on P4-01)."""
     frame = dispatch.alert_updated_frame(alert)
-    assert set(frame) == {"type", "id", "status", "branch", "priority", "handled_by", "seq"}
+    assert list(frame) == [
+        "type",
+        "id",
+        "status",
+        "branch",
+        "sub_type",
+        "priority",
+        "handled_by",
+        "seq",
+    ]
+    assert frame["sub_type"] is None
+    with_sub_type = dispatch.alert_updated_frame(alert.with_fields({"sub_type": "UNCONSCIOUS"}))
+    assert with_sub_type["sub_type"] == "UNCONSCIOUS"
     assert frame["seq"] == 2
     assert frame["handled_by"] == "d-1"
 
