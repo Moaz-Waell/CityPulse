@@ -22,13 +22,17 @@ from emergency import __version__
 from emergency.adapters.audio_signer import PresignAudioSigner
 from emergency.adapters.history_reader import SqlHistoryReader
 from emergency.adapters.realtime.alert_store import RedisAlertStore, RedisDispatchBus
+from emergency.adapters.realtime.pubsub import listen_dispatch
 from emergency.adapters.realtime.redis_client import RealtimeRedis, create_redis
-from emergency.api import health, lifecycle, sos
+from emergency.adapters.realtime.signal import RedisSignalStore
+from emergency.adapters.realtime.tracking import RedisTrackStore
+from emergency.api import console_ws, health, lifecycle, sos, track_ws
 from emergency.api.deps import (
     LIFECYCLE_SERVICE_ATTR,
     SOS_SERVICE_ATTR,
     emergency_error_handler,
 )
+from emergency.api.ws_hub import WsHub
 from emergency.config import Settings, get_settings
 from emergency.domain.alerts import EmergencyError
 from emergency.domain.intake import AudioSigner, SosService
@@ -43,6 +47,16 @@ log = logging.getLogger(__name__)
 #: (read ``app.state.*``). Later Phase 4 tasks append **one line each** (P4-02 signal sweep,
 #: P4-03 call timer); nothing else in this module changes for them.
 BACKGROUND_TASKS: list[Callable[[FastAPI], Awaitable[None]]] = []
+
+
+async def dispatch_listener(app: FastAPI) -> None:
+    """P4-02: the ``emergency:dispatch`` subscriber feeding the WebSocket hub (§19.7)."""
+    hub: WsHub = app.state.ws_hub
+    await listen_dispatch(app.state.settings, hub.deliver)
+
+
+BACKGROUND_TASKS.append(dispatch_listener)  # P4-02
+BACKGROUND_TASKS.append(console_ws.signal_sweep)  # P4-02
 
 # One tag per L3 controller (SAD Table 3.5, CLAUDE.md §4.1).
 OPENAPI_TAGS: list[dict[str, Any]] = [
@@ -95,6 +109,13 @@ def install_realtime(app: FastAPI, settings: Settings, redis: Redis) -> Realtime
     return realtime
 
 
+def install_websockets(app: FastAPI, realtime: RealtimeRedis) -> None:
+    """P4-02: ``app.state.ws_hub``, ``track_store``, ``signal_store`` (WebSocket handlers)."""
+    app.state.ws_hub = WsHub(lambda: app.state.call_signalling)
+    app.state.track_store = RedisTrackStore(realtime)
+    app.state.signal_store = RedisSignalStore(realtime)
+
+
 def install_services(
     app: FastAPI, store: RedisAlertStore, history: HistoryReader, signer: AudioSigner
 ) -> None:
@@ -126,6 +147,7 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         client = redis if redis is not None else create_redis(settings)
         realtime = install_realtime(app, settings, client)
+        install_websockets(app, realtime)  # P4-02
         reader = history or SqlHistoryReader(settings.database_url)
         install_services(app, app.state.alert_store, reader, signer or PresignAudioSigner(settings))
         async with AsyncExitStack() as stack:
@@ -161,6 +183,8 @@ def create_app(
     app.include_router(health.router)
     app.include_router(sos.router, prefix=API_PREFIX)  # P4-01: before lifecycle (static paths)
     app.include_router(lifecycle.router, prefix=API_PREFIX)  # P4-01
+    app.include_router(track_ws.router)  # P4-02: /ws/emergency/{id}/track
+    app.include_router(console_ws.router)  # P4-02: /ws/emergency/console
     return app
 
 
