@@ -43,6 +43,18 @@ class TraceInterceptor extends Interceptor {
     handler.next(err);
   }
 
-  /// `HTTP POST /api/identity/auth/login → 401` (path only, no query string).
-  static String describe(RequestOptions options, String outcome) => 'HTTP ${options.method} ${options.uri.path} → $outcome';
+  /// `HTTP GET /api/civic/receipts/{id} → 200`: the path **template** only.
+  /// The query string is dropped (it can hold coordinates, e.g.
+  /// `/tickets/nearby?lat&lng`), and every id-like path segment becomes
+  /// `{id}` (P3-03, P2-05 §9).
+  static String describe(RequestOptions options, String outcome) => 'HTTP ${options.method} ${pathTemplate(options.uri.path)} → $outcome';
+
+  // UUIDs, numbers, long hex/base64-ish tokens: anything that identifies a record.
+  static final _idSegment = RegExp(r'^(?:[0-9a-fA-F]{8}-[0-9a-fA-F-]{4,}|\d+|[0-9a-fA-F]{16,}|[A-Za-z0-9_\-]{24,})$');
+
+  /// `/api/civic/tickets/7b1c…/` → `/api/civic/tickets/{id}/`. No query string.
+  static String pathTemplate(String path) {
+    final noQuery = path.split('?').first;
+    return noQuery.split('/').map((s) => _idSegment.hasMatch(s) ? '{id}' : s).join('/');
+  }
 }

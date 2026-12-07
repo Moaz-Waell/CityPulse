@@ -17,7 +17,8 @@ import 'package:citypulse_mobile/core/auth/session_state.dart';
 /// 6. `DISPATCHER` / `MANAGER` → `/staff-use-web`.
 /// 7. `CITIZEN`: `/sos` is **always** allowed (D6-3, SAD: "SOS works for any
 ///    signed-in citizen"). Not `VERIFIED` → `/onboarding/**`. `VERIFIED` →
-///    `/home` (and `/onboarding` is no longer reachable).
+///    `/home`, `/report/**`, `/tickets/**` (P3-03); anything else → `/home`
+///    (and `/onboarding` is no longer reachable).
 String? roleRedirect(SessionState session, String location, {required bool devKitEnabled}) {
   if (devKitEnabled && _isUnder(location, Routes.devKit)) return null;
 
@@ -36,7 +37,10 @@ String? roleRedirect(SessionState session, String location, {required bool devKi
       target = Routes.staffUseWeb;
     case UserRole.citizen:
       if (_isUnder(location, Routes.sos)) return null;
-      target = session.kycStatus == KycStatus.verified ? Routes.home : Routes.onboarding;
+      if (session.kycStatus == KycStatus.verified) {
+        return Routes.verifiedCitizenRoots.any((root) => _isUnder(location, root)) ? null : Routes.home;
+      }
+      target = Routes.onboarding;
   }
   return _isUnder(location, target) ? null : target;
 }
