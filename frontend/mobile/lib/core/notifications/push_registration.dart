@@ -17,21 +17,38 @@ part 'push_registration.g.dart';
 @Riverpod(keepAlive: true)
 String pushPlatform(Ref ref) => Platform.isIOS ? 'IOS' : 'ANDROID';
 
+/// Waits between retries of a failed `PUT /me/devices`; the last one repeats
+/// while the user stays signed in (injectable for tests).
+@Riverpod(keepAlive: true)
+List<Duration> pushRetryDelays(Ref ref) => PushRegistration.defaultRetryDelays;
+
 /// Device registration for push (P2-05 R7, P2-01 devices API).
 ///
 /// - Once per sign-in (user id `null` → id, or a different id): FCM token →
 ///   `PUT /api/identity/me/devices {fcm_token, platform}`.
 /// - FCM `onTokenRefresh` while signed in → `PUT` again.
+/// - A failed `PUT` (e.g. the session was restored offline) is retried after
+///   [retryDelays] while the user stays signed in.
 /// - User sign-out → `DELETE /api/identity/me/devices/{fcm_token}` **before**
-///   the session is cleared ([SessionController.addBeforeSignOut]). A forced
-///   sign-out skips it: the server drops dead tokens itself (P2-03).
+///   the session is cleared ([SessionController.addBeforeSignOut]), also when
+///   no `PUT` succeeded in this app run (the server may still hold the token
+///   from an earlier one). A forced sign-out skips it: the server drops dead
+///   tokens itself (P2-03).
 /// - Firebase missing ([PushGateway] `null`) → no calls at all.
 ///
 /// Best effort: failures are logged by type only. The token is never logged.
 class PushRegistration {
-  new({required this.gateway, required this.client, required this.platform, required this.deleteDevice});
+  new({
+    required this.gateway,
+    required this.client,
+    required this.platform,
+    required this.deleteDevice,
+    this.retryDelays = defaultRetryDelays,
+  });
 
   static const devicesPath = '/api/identity/me/devices';
+
+  static const defaultRetryDelays = [Duration(seconds: 5), Duration(seconds: 15), Duration(seconds: 30), Duration(seconds: 60)];
 
   final PushGateway gateway;
   final ApiClient client;
@@ -41,13 +58,22 @@ class PushRegistration {
   /// log prints request paths, and this path holds the token.
   final Future<void> Function(String fcmToken) deleteDevice;
 
+  /// Waits before each retry of a failed `PUT`; the last one repeats.
+  final List<Duration> retryDelays;
+
   String? _registeredToken;
   bool _signedIn = false;
   StreamSubscription<String>? _refreshSub;
 
+  // A token whose PUT failed, waiting for [_retry].
+  String? _pendingToken;
+  Timer? _retry;
+  int _failures = 0;
+
   /// Called when a user signs in (or the account changes).
   Future<void> onSignedIn() async {
     _signedIn = true;
+    _failures = 0;
     _refreshSub ??= gateway.onTokenRefresh.listen((token) => unawaited(_put(token)));
     try {
       final token = await gateway.getToken();
@@ -60,9 +86,20 @@ class PushRegistration {
   /// Before-sign-out step: removes this device from the account.
   Future<void> unregister() async {
     _signedIn = false;
-    final token = _registeredToken;
+    _cancelRetry();
+    var token = _registeredToken ?? _pendingToken;
     _registeredToken = null;
-    if (token == null) return;
+    _pendingToken = null;
+    if (token == null) {
+      // No PUT succeeded in this app run, but an earlier run may have
+      // registered this device: remove the current token anyway.
+      try {
+        token = await gateway.getToken();
+      } on Object catch (e) {
+        AppLog.warn('push: no FCM token (${e.runtimeType})');
+      }
+    }
+    if (token == null || token.isEmpty) return;
     try {
       await deleteDevice(token);
       AppLog.info('push: device unregistered');
@@ -74,21 +111,47 @@ class PushRegistration {
   /// The session ended without [unregister] (forced sign-out): forget locally.
   void onSignedOut() {
     _signedIn = false;
+    _cancelRetry();
     _registeredToken = null;
+    _pendingToken = null;
   }
 
   Future<void> _put(String token) async {
     if (!_signedIn) return;
+    _retry?.cancel();
+    _pendingToken = token;
     try {
       await client.put(devicesPath, body: {'fcm_token': token, 'platform': platform});
       _registeredToken = token;
+      if (_pendingToken == token) _pendingToken = null;
+      _failures = 0;
       AppLog.info('push: device registered');
     } on Object catch (e) {
       AppLog.warn('push: register failed (${e.runtimeType})');
+      _scheduleRetry();
     }
   }
 
-  Future<void> dispose() async => await _refreshSub?.cancel();
+  void _scheduleRetry() {
+    if (!_signedIn || retryDelays.isEmpty) return;
+    final delay = retryDelays[_failures < retryDelays.length ? _failures : retryDelays.length - 1];
+    _failures++;
+    _retry = Timer(delay, () {
+      final token = _pendingToken;
+      if (token != null && _signedIn) unawaited(_put(token));
+    });
+  }
+
+  void _cancelRetry() {
+    _retry?.cancel();
+    _retry = null;
+    _failures = 0;
+  }
+
+  Future<void> dispose() async {
+    _cancelRetry();
+    await _refreshSub?.cancel();
+  }
 }
 
 /// Keeps device registration in step with the session. `null` without Firebase.
@@ -101,6 +164,7 @@ PushRegistration? pushRegistration(Ref ref) {
     client: ref.read(apiClientProvider),
     platform: ref.read(pushPlatformProvider),
     deleteDevice: (token) => _deleteDevice(ref, token),
+    retryDelays: ref.read(pushRetryDelaysProvider),
   );
   final removeHook = ref.read(sessionControllerProvider.notifier).addBeforeSignOut(registration.unregister);
 

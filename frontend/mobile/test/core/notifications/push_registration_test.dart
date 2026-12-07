@@ -66,6 +66,7 @@ void main() {
         pushAvailableProvider.overrideWithValue(firebase),
         if (firebase) pushGatewayProvider.overrideWithValue(gateway),
         pushPlatformProvider.overrideWithValue('ANDROID'),
+        pushRetryDelaysProvider.overrideWithValue(const [Duration(milliseconds: 10)]),
       ],
     );
     // Point the ApiClient and the device-DELETE Dio at the fake API server.
@@ -153,6 +154,57 @@ void main() {
     expect(h.store.clears, 1);
     expect(h.state.loggedIn, isFalse);
     expect(identity.logoutCalls, 1);
+  });
+
+  group('registration while offline (live check, row 14)', () {
+    test('a failed PUT (session restored offline) is retried until it succeeds', () async {
+      final h = harness();
+      await h.restore();
+      var putTries = 0;
+      h.api.handler = (r) {
+        if (r.method == 'PUT') {
+          putTries++;
+          if (putTries < 3) return const FakeReply.offline();
+        }
+        return const FakeReply.noContent();
+      };
+      await h.session.login(testPhone, testPassword);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(putTries, 3);
+      expect(logs.where((l) => l.contains('push: register failed')), hasLength(2));
+      expect(logs.last, contains('push: device registered'));
+    });
+
+    test('sign-out after a PUT that never succeeded still sends the DELETE, before the session is cleared', () async {
+      final h = harness();
+      await h.restore();
+      var clearsAtDelete = -1;
+      h.api.handler = (r) {
+        if (r.method == 'PUT') return const FakeReply.offline();
+        if (r.method == 'DELETE') clearsAtDelete = h.store.clears;
+        return const FakeReply.noContent();
+      };
+      await h.session.login(testPhone, testPassword);
+      await pumpEventQueue();
+      await h.session.logout();
+
+      final deletes = [for (final r in h.api.requests.where((r) => r.method == 'DELETE')) r.path];
+      expect(deletes, ['/api/identity/me/devices/fcm-token-1']);
+      expect(clearsAtDelete, 0, reason: 'session not cleared yet');
+      expect(identity.logoutCalls, 1);
+    });
+
+    test('no PUT retries once the user has signed out', () async {
+      final h = harness();
+      await h.restore();
+      h.api.handler = (r) => r.method == 'PUT' ? const FakeReply.offline() : const FakeReply.noContent();
+      await h.session.login(testPhone, testPassword);
+      await pumpEventQueue();
+      await h.session.logout();
+      final putsAtLogout = h.api.requests.where((r) => r.method == 'PUT').length;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(h.api.requests.where((r) => r.method == 'PUT').length, putsAtLogout);
+    });
   });
 
   test('a forced sign-out (refresh rejected) sends no DELETE', () async {
