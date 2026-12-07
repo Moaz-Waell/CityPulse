@@ -77,6 +77,16 @@ check_headers /civic 200 csp                  # deep link -> SPA fallback
 check_headers /api/nope 404 nocsp             # nginx's own problem+json
 check_headers /api/emergency/nope 404 nocsp   # proxied
 
+# The console CSP img-src carries the storage origin, so presigned photos load (P3-04 R9).
+storage_origin="${STORAGE_PUBLIC_ENDPOINT:-http://localhost:9000}"
+storage_origin="${storage_origin%/}"
+csp="$(curl -s -D - -o /dev/null "$GATEWAY_URL/" | tr -d '' | grep -i '^content-security-policy:')"
+case "$csp" in
+  *__STORAGE_ORIGIN__*) bad "CSP still has the __STORAGE_ORIGIN__ placeholder" ;;
+  *"img-src "*"$storage_origin"*) echo "CSP img-src allows $storage_origin" ;;
+  *) bad "CSP img-src does not allow $storage_origin" ;;
+esac
+
 echo
 echo "== worker"
 started="$(docker compose logs --no-log-prefix worker 2>/dev/null | grep 'worker started' | tail -n 1)"
