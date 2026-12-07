@@ -272,6 +272,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/emergency/{id}/call": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an in-app voice call with the reporter (FR-13, ADR-011)
+         * @description DISPATCHER. Unknown alert → 404 `EMERGENCY_NOT_FOUND`; final → 409 `ALERT_FINAL`; a call
+         *     QUEUED/RINGING/IN_PROGRESS → 409 `CALL_IN_PROGRESS`. Then send `call.offer` on
+         *     `/ws/emergency/console`; the status arrives as `call.updated` frames.
+         */
+        post: operations["start_call_api_emergency__id__call_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -435,6 +457,32 @@ export interface components {
             ended_at: string | null;
             /** Duration Sec */
             duration_sec: number | null;
+        };
+        /** CallStartedOut */
+        CallStartedOut: {
+            /**
+             * Call Id
+             * @description Id of the new call (UUID); every `call.*` frame carries it.
+             */
+            call_id: string;
+            /**
+             * Status
+             * @description Always `QUEUED`.
+             * @example QUEUED
+             */
+            status: string;
+            /**
+             * Ice Servers
+             * @description `RTCPeerConnection` `iceServers` (`WEBRTC_ICE_SERVERS`).
+             * @example [
+             *       {
+             *         "urls": "stun:stun.l.google.com:19302"
+             *       }
+             *     ]
+             */
+            ice_servers: {
+                [key: string]: unknown;
+            }[];
         };
         /** CancelIn */
         CancelIn: {
@@ -1615,6 +1663,88 @@ export interface operations {
                 content: {
                     "application/problem+json": unknown;
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_call_api_emergency__id__call_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Emergency id (UUID). */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallStartedOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Service Unavailable */
