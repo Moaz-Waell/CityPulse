@@ -24,6 +24,10 @@ COPY infra/nginx/nginx.conf /etc/nginx/nginx.conf
 COPY infra/nginx/conf.d/ /etc/nginx/conf.d/
 COPY infra/nginx/snippets/ /etc/nginx/snippets/
 COPY infra/nginx/errors/ /etc/nginx/errors/
-COPY --from=console /csp/csp.conf /etc/nginx/snippets/csp.conf
+# The CSP with the inline-script hashes is kept as a template outside snippets/; at every start
+# 40-storage-origin.sh writes snippets/csp.conf from it with the storage origin (P3-04 R9).
+COPY --from=console /csp/csp.conf /etc/nginx/csp/csp.conf.tmpl
+COPY --chmod=755 infra/nginx/docker-entrypoint.d/40-storage-origin.sh /docker-entrypoint.d/40-storage-origin.sh
 COPY --from=console /web/dist/ /usr/share/nginx/html/
-RUN nginx -t
+# Render once with the default origin so the image's config is complete and `nginx -t` checks it.
+RUN STORAGE_PUBLIC_ENDPOINT=http://localhost:9000 /docker-entrypoint.d/40-storage-origin.sh && nginx -t

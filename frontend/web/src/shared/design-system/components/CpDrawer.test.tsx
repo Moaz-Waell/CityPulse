@@ -12,6 +12,8 @@ describe('CpDrawer', () => {
     )
     const drawer = screen.getByRole('dialog', { name: 'Alert 4f9e2c17' })
     expect(drawer).toHaveClass('inset-e-0', 'max-w-drawer')
+    // Above sticky table headers (z-10) and map controls; below toasts (z-50). Found in the P3-04 live check.
+    expect(drawer).toHaveClass('z-40')
     expect(screen.getByText('Details')).toBeInTheDocument()
   })
 

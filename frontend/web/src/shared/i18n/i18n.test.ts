@@ -22,3 +22,28 @@ describe('i18n', () => {
     expect(i18n.t('status.ticket.RESOLVED')).toBe('Fixed – confirm?')
   })
 })
+
+describe('civic console keys (P3-04)', () => {
+  it.each([
+    'civic.filters.inView',
+    'civic.filters.clear',
+    'civic.groups.open',
+    'civic.groups.inWork',
+    'civic.groups.fixed',
+    'civic.groups.disputed',
+    'civic.groups.closed',
+    'civic.map.truncated',
+    'civic.table.empty',
+    'civic.drawer.photos',
+    'civic.drawer.history',
+  ])('%s exists in English and Arabic', (key) => {
+    const get = (obj: object) => key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], obj)
+    expect(typeof get(en)).toBe('string')
+    expect(typeof get(ar)).toBe('string')
+  })
+
+  it('shows the truncation message from the task text', () => {
+    expect(en.civic.map.truncated).toBe('Showing the newest 500 — zoom in')
+    expect(en.civic.table.empty).toBe('No tickets match these filters')
+  })
+})

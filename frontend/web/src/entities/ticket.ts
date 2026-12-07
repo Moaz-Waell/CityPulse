@@ -67,3 +67,34 @@ export function isTicketFinal(state: TicketState): boolean {
 export function isTicketOpen(state: TicketState): boolean {
   return OPEN_TICKET_STATES.includes(state)
 }
+
+/**
+ * Console status groups (P3-04 R3, DESIGN_SYSTEM §6 `CpMapPin`). Every state belongs to exactly
+ * one group; the keys match `CIVIC_PIN_TOKENS` in shared/map/layers.ts.
+ */
+export const TICKET_STATUS_GROUPS = {
+  open: ['SUBMITTED', 'TRIAGED', 'REOPENED'],
+  inWork: ['ASSIGNED', 'EN_ROUTE', 'IN_PROGRESS'],
+  fixed: ['RESOLVED'],
+  disputed: ['DISPUTED_ESCALATED'],
+  closed: ['CLOSED_VERIFIED', 'CLOSED_AUTO', 'CLOSED_BY_MANAGER', 'REJECTED'],
+} as const satisfies Record<string, readonly TicketState[]>
+export type TicketStatusGroup = keyof typeof TICKET_STATUS_GROUPS
+export const TICKET_STATUS_GROUP_KEYS = Object.keys(TICKET_STATUS_GROUPS) as TicketStatusGroup[]
+
+export function statusGroupOf(state: TicketState): TicketStatusGroup {
+  for (const group of TICKET_STATUS_GROUP_KEYS) {
+    if ((TICKET_STATUS_GROUPS[group] as readonly TicketState[]).includes(state)) return group
+  }
+  throw new Error(`no status group for ${state}`)
+}
+
+/** The states of the given groups, in TICKET_STATES order (for repeated `status=` params). */
+export function statesForGroups(groups: readonly TicketStatusGroup[]): TicketState[] {
+  return TICKET_STATES.filter((state) => groups.includes(statusGroupOf(state)))
+}
+
+/** `"CP-"` + the first 8 hex digits of the id, upper case (architecture §17; not an API field). */
+export function ticketRef(id: string): string {
+  return `CP-${id.replaceAll('-', '').slice(0, 8).toUpperCase()}`
+}

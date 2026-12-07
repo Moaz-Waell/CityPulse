@@ -20,10 +20,10 @@ export function CpDrawer({ open, onOpenChange, title, description, children, foo
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-scrim opacity-40" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim opacity-40" />
         <Dialog.Content
           className={cn(
-            'fixed inset-y-0 inset-e-0 flex w-full max-w-drawer flex-col border-s border-border bg-surface-raised text-text shadow-e3',
+            'fixed inset-y-0 inset-e-0 z-40 flex w-full max-w-drawer flex-col border-s border-border bg-surface-raised text-text shadow-e3',
             'transition-transform duration-base ease-standard',
             className,
           )}

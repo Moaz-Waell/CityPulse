@@ -12,6 +12,9 @@ vi.mock('react-map-gl/maplibre', () => ({
   default: ({ children }: { children: ReactNode }) => <div data-testid="maplibre">{children}</div>,
   AttributionControl: () => null,
   NavigationControl: () => null,
+  Source: ({ children }: { children: ReactNode }) => <>{children}</>,
+  Layer: () => null,
+  Popup: () => null,
 }))
 
 const { routes } = await import('./router')
@@ -88,12 +91,13 @@ describe('login redirects by role', () => {
     expect(useSession.getState().accessToken).toBe('access-1')
   })
 
-  it('DISPATCHER lands on /dispatcher and sees only Live SOS', async () => {
+  it('DISPATCHER lands on /dispatcher and sees Live SOS and the civic map (P3-04 R1)', async () => {
     const router = await signInAs('DISPATCHER')
     await waitFor(() => expect(router.state.location.pathname).toBe('/dispatcher'))
     const nav = await screen.findByRole('navigation', { name: 'Console' })
     expect(within(nav).getByRole('link', { name: 'Live SOS' })).toBeInTheDocument()
-    expect(within(nav).queryByRole('link', { name: 'Civic map' })).not.toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Civic map' })).toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Triage' })).not.toBeInTheDocument()
   })
 
   it.each(['CITIZEN', 'WORKER'] as const)('%s is sent to /use-mobile-app', async (role) => {
@@ -134,6 +138,12 @@ describe('guards and session end', () => {
   it('MANAGER opening /dispatcher is sent to their home page', () => {
     signedIn('MANAGER')
     const router = renderAt('/dispatcher')
+    expect(router.state.location.pathname).toBe('/civic')
+  })
+
+  it('DISPATCHER may open /civic (P3-04 R1)', () => {
+    signedIn('DISPATCHER')
+    const router = renderAt('/civic')
     expect(router.state.location.pathname).toBe('/civic')
   })
 
