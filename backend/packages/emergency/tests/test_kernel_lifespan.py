@@ -24,8 +24,13 @@ def down_settings(tmp_path: Path) -> Settings:
     return Settings(redis_host="127.0.0.1", redis_port=UNREACHABLE, secrets_dir=tmp_path)
 
 
-def test_background_task_list_starts_empty() -> None:
-    assert main.BACKGROUND_TASKS == []
+def test_background_task_list_holds_the_p4_02_tasks_once() -> None:
+    # P4-02 appends the dispatch listener and the signal sweep; P4-03 appends its call timer.
+    from emergency.api import console_ws
+
+    assert main.dispatch_listener in main.BACKGROUND_TASKS
+    assert console_ws.signal_sweep in main.BACKGROUND_TASKS
+    assert len(set(main.BACKGROUND_TASKS)) == len(main.BACKGROUND_TASKS)  # each appended once
 
 
 async def test_starts_with_redis_down_and_wires_state(tmp_path: Path) -> None:
