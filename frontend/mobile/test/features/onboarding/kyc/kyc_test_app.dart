@@ -35,6 +35,14 @@ class KycTestApp {
   final store = MemoryKycTempStore();
   final faces = FakeFaceAnalyzer();
   final List<FakeCaptureCamera> cameras = [];
+
+  /// When set, the analyzer provider keeps its real auto-dispose life and
+  /// every analyzer it builds lands in [analyzersBuilt].
+  bool countAnalyzers = false;
+  final List<FakeFaceAnalyzer> analyzersBuilt = [];
+
+  /// Open/close steps of every camera, in order ("init back", "disposed back" …).
+  final List<String> cameraEvents = [];
   final StillDecoder? decoder;
 
   /// Back-off sleeps the submit flow asked for.
@@ -58,11 +66,19 @@ class KycTestApp {
     kycRepositoryProvider.overrideWithValue(repo),
     kycFileUploaderProvider.overrideWithValue(uploader),
     kycTempStoreProvider.overrideWithValue(store),
-    faceAnalyzerProvider.overrideWithValue(faces),
+    if (countAnalyzers)
+      faceAnalyzerProvider.overrideWith((ref) {
+        final analyzer = FakeFaceAnalyzer();
+        ref.onDispose(analyzer.close);
+        analyzersBuilt.add(analyzer);
+        return analyzer;
+      })
+    else
+      faceAnalyzerProvider.overrideWithValue(faces),
     kycStillDecoderProvider.overrideWithValue(decoder ?? fakeStillDecoder()),
     imageCompressorProvider.overrideWithValue(fakeCompressor()),
     captureCameraFactoryProvider.overrideWithValue((facing) {
-      final cam = FakeCaptureCamera(facing)..initError = cameraInitError;
+      final cam = FakeCaptureCamera(facing, events: cameraEvents)..initError = cameraInitError;
       cameras.add(cam);
       return cam;
     }),

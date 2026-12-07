@@ -31,7 +31,7 @@ class KycIdCaptureScreen extends ConsumerStatefulWidget {
   ConsumerState<KycIdCaptureScreen> createState() => _KycIdCaptureScreenState();
 }
 
-class _KycIdCaptureScreenState extends ConsumerState<KycIdCaptureScreen> with WidgetsBindingObserver, KycCameraHost<KycIdCaptureScreen> {
+class _KycIdCaptureScreenState extends ConsumerState<KycIdCaptureScreen> with KycCameraHost<KycIdCaptureScreen> {
   final _tracker = GuidedQualityTracker();
   QualityIssue? _issue = QualityIssue.notSteady;
   bool _seenFrame = false;
@@ -43,7 +43,7 @@ class _KycIdCaptureScreenState extends ConsumerState<KycIdCaptureScreen> with Wi
   CameraFacing get facing => CameraFacing.back;
 
   @override
-  Future<void> onCameraReady(CaptureCamera camera) => camera.startFrames(_onFrame);
+  Future<void> onCameraReady(CaptureCamera camera) => startCameraFrames(_onFrame);
 
   @override
   void onCameraClosed() => _tracker.reset();
@@ -61,15 +61,14 @@ class _KycIdCaptureScreenState extends ConsumerState<KycIdCaptureScreen> with Wi
   }
 
   Future<void> _capture() async {
-    final cam = camera;
-    if (_capturing || cam == null) return;
+    if (_capturing || camera == null) return;
     setState(() {
       _capturing = true;
       _failed = false;
     });
     QualityIssue? issue;
     try {
-      final path = await cam.takePicture();
+      final path = await takeCameraPicture();
       issue = await ref.read(kycCaptureControllerProvider.notifier).accept(widget.document, path);
     } on Object catch (_) {
       if (mounted) setState(() => _failed = true);
@@ -101,8 +100,7 @@ class _KycIdCaptureScreenState extends ConsumerState<KycIdCaptureScreen> with Wi
         _issue = QualityIssue.notSteady;
       });
     }
-    final cam = camera;
-    if (cam != null && cameraReady) await cam.startFrames(_onFrame);
+    if (camera != null && cameraReady) await startCameraFrames(_onFrame);
   }
 
   Future<void> _cancel() async {

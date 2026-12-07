@@ -6,79 +6,90 @@ import 'package:citypulse_mobile/core/design_system/cp_theme.dart';
 import 'package:citypulse_mobile/core/design_system/tokens.g.dart';
 import 'package:citypulse_mobile/core/l10n/gen/app_localizations.dart';
 import 'package:citypulse_mobile/core/media/camera_source.dart';
+import 'package:citypulse_mobile/features/onboarding/kyc/presentation/controllers/kyc_camera_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
-/// Camera life for a capture screen: opens [facing] on start, releases it
-/// when the app goes to the background and reopens it on return, and shows
-/// the "camera denied / unavailable" state.
-mixin KycCameraHost<T extends ConsumerStatefulWidget> on ConsumerState<T>, WidgetsBindingObserver {
+/// Camera use for a capture screen. The camera itself belongs to the flow
+/// ([KycCamera]): this mixin holds a lease on [facing] while the screen is
+/// shown, follows the camera's state (open, closed, failed), and calls
+/// [onCameraReady] whenever a camera becomes usable, so the screen (re)starts
+/// its frames. It never disposes a controller itself (live-check bug #6).
+mixin KycCameraHost<T extends ConsumerStatefulWidget> on ConsumerState<T> {
+  /// The open camera for this screen, or `null`.
   CaptureCamera? camera;
   bool cameraReady = false;
   CameraUnavailable? cameraError;
 
+  late final KycCamera _owner;
+  late final KycCameraLease _lease;
+  bool _built = false;
+
   CameraFacing get facing;
 
-  /// Called once the camera is ready (start the frame analysis here).
+  /// Called whenever a camera is ready for this screen (start the frames here).
   Future<void> onCameraReady(CaptureCamera camera);
 
-  /// Reset per-attempt state when the camera is (re)opened.
+  /// Reset per-attempt state when the camera goes away.
   void onCameraClosed() {}
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    // After initState: openCamera calls setState.
-    unawaited(Future.microtask(openCamera));
+    _owner = ref.read(kycCameraProvider.notifier);
+    _lease = _owner.acquire(facing);
+    ref.listenManual(kycCameraProvider, (_, next) => _follow(next), fireImmediately: true);
+    // Later states come from async camera work, never during a build.
+    _built = true;
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
-      unawaited(closeCamera());
-    } else if (state == AppLifecycleState.resumed && camera == null) {
-      unawaited(openCamera());
+  void _follow(KycCameraState next) {
+    final cam = next.readyFor(facing);
+    final error = next.status == KycCameraStatus.failed ? next.error : null;
+    if (identical(cam, camera) && error == cameraError) return;
+    final lost = camera != null && cam == null;
+    void apply() {
+      camera = cam;
+      cameraReady = cam != null;
+      cameraError = error;
+    }
+
+    // The first state arrives during initState (fireImmediately): no setState there.
+    if (_built && mounted) {
+      setState(apply);
+    } else {
+      apply();
+    }
+    if (lost) onCameraClosed();
+    if (cam != null) {
+      // After the current build: the handler may call setState.
+      unawaited(
+        Future.microtask(() async {
+          if (mounted && identical(camera, cam)) await onCameraReady(cam);
+        }),
+      );
     }
   }
 
-  Future<void> openCamera() async {
-    if (!mounted) return;
-    final cam = ref.read(captureCameraFactoryProvider)(facing);
-    camera = cam;
-    setState(() {
-      cameraReady = false;
-      cameraError = null;
-    });
-    try {
-      await cam.initialize();
-      if (!mounted || camera != cam) {
-        await cam.dispose();
-        return;
-      }
-      setState(() => cameraReady = true);
-      await onCameraReady(cam);
-    } on CameraUnavailable catch (e) {
-      if (mounted) setState(() => cameraError = e);
-    }
-  }
+  /// Starts (or takes over) the camera's frames for this screen.
+  Future<void> startCameraFrames(
+    FutureOr<void> Function(CameraFrame frame) onFrame, {
+    Duration minInterval = const Duration(milliseconds: 120),
+  }) => _owner.startFrames(_lease, onFrame, minInterval: minInterval);
 
-  Future<void> closeCamera() async {
-    final cam = camera;
-    camera = null;
-    onCameraClosed();
-    if (mounted) setState(() => cameraReady = false);
-    await cam?.dispose();
-  }
+  Future<void> stopCameraFrames() => _owner.stopFrames(_lease);
+
+  /// Throws [CameraUnavailable] when the camera is not open for this screen.
+  Future<String> takeCameraPicture() => _owner.takePicture(_lease);
+
+  /// "Try again" on the camera error state.
+  Future<void> retryCamera() => _owner.retry();
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    final cam = camera;
-    camera = null;
-    unawaited(cam?.dispose());
+    _owner.release(_lease);
     super.dispose();
   }
 
@@ -105,7 +116,7 @@ mixin KycCameraHost<T extends ConsumerStatefulWidget> on ConsumerState<T>, Widge
       );
     }
     return Center(
-      child: CpErrorState(title: l10n.kycCameraUnavailable, icon: PhosphorIconsRegular.cameraSlash, retryable: true, onRetry: openCamera),
+      child: CpErrorState(title: l10n.kycCameraUnavailable, icon: PhosphorIconsRegular.cameraSlash, retryable: true, onRetry: retryCamera),
     );
   }
 }

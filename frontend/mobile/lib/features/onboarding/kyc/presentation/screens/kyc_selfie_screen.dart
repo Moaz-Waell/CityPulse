@@ -5,6 +5,7 @@ import 'package:citypulse_mobile/core/design_system/components/cp_guided_camera_
 import 'package:citypulse_mobile/core/l10n/gen/app_localizations.dart';
 import 'package:citypulse_mobile/core/media/camera_source.dart';
 import 'package:citypulse_mobile/core/media/image_quality.dart';
+import 'package:citypulse_mobile/core/utils/logger.dart';
 import 'package:citypulse_mobile/features/onboarding/kyc/data/face_analyzer.dart';
 import 'package:citypulse_mobile/features/onboarding/kyc/domain/blink_detector.dart';
 import 'package:citypulse_mobile/features/onboarding/kyc/domain/kyc_models.dart';
@@ -29,7 +30,16 @@ class KycSelfieScreen extends ConsumerStatefulWidget {
   ConsumerState<KycSelfieScreen> createState() => _KycSelfieScreenState();
 }
 
-class _KycSelfieScreenState extends ConsumerState<KycSelfieScreen> with WidgetsBindingObserver, KycCameraHost<KycSelfieScreen> {
+/// The blink window, on its own clock (P2-05 R5).
+const kycBlinkWindow = Duration(seconds: 10);
+
+/// Longest wait for one ML Kit analysis before it counts as failed.
+const kycAnalysisTimeout = Duration(seconds: 2);
+
+/// Failed analyses in a row that end the attempt early (same panel as no blink).
+const kycMaxAnalysisFailures = 30;
+
+class _KycSelfieScreenState extends ConsumerState<KycSelfieScreen> with KycCameraHost<KycSelfieScreen> {
   final _detector = BlinkDetector();
   BlinkState? _blink;
   bool _timedOut = false;
@@ -37,44 +47,108 @@ class _KycSelfieScreenState extends ConsumerState<KycSelfieScreen> with WidgetsB
   bool _failed = false;
   QualityIssue? _retakeReason;
 
+  /// One analyzer for the life of the screen (live-check bug #7: reading the
+  /// auto-dispose provider per frame created and closed a detector each time).
+  late final FaceAnalyzer _analyzer;
+
+  /// The 10 s window runs whether or not frames are analysed.
+  Timer? _blinkTimer;
+  int _failuresInRow = 0;
+  bool _failureWarned = false;
+
   @override
   CameraFacing get facing => CameraFacing.front;
 
   @override
-  Future<void> onCameraReady(CaptureCamera camera) => camera.startFrames(_onFrame, minInterval: const Duration(milliseconds: 80));
+  void initState() {
+    super.initState();
+    // Kept alive by this subscription until the screen is disposed.
+    _analyzer = ref.listenManual(faceAnalyzerProvider, (_, _) {}).read();
+  }
 
   @override
-  void onCameraClosed() => _detector.reset();
+  Future<void> onCameraReady(CaptureCamera camera) async {
+    // Behind the Try again / Retake panel the user starts the next window.
+    if (_timedOut || _retakeReason != null || _capturing) return;
+    await _startAttempt();
+  }
+
+  @override
+  void onCameraClosed() {
+    _blinkTimer?.cancel();
+    _detector.reset();
+  }
+
+  @override
+  void dispose() {
+    _blinkTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Starts a blink window: frames on, the 10 s clock running.
+  Future<void> _startAttempt() async {
+    _detector.reset();
+    _failuresInRow = 0;
+    _blinkTimer?.cancel();
+    _blinkTimer = Timer(kycBlinkWindow, () => unawaited(_endAttempt()));
+    await startCameraFrames(_onFrame, minInterval: const Duration(milliseconds: 80));
+  }
+
+  /// No blink in time (or the analysis keeps failing): pause and offer Try again.
+  Future<void> _endAttempt() async {
+    _blinkTimer?.cancel();
+    if (!mounted || _timedOut || _capturing) return;
+    setState(() => _timedOut = true);
+    await stopCameraFrames();
+  }
 
   Future<void> _onFrame(CameraFrame frame) async {
-    if (!mounted || _capturing) return;
-    final faces = await ref.read(faceAnalyzerProvider).analyze(frame);
-    if (!mounted || _capturing) return;
-    final state = _detector.onFrame(FaceFrame(faces, frame.at));
-    if (state.timedOut) {
-      // No blink in 10 s: pause the analysis and let the user start again.
-      await camera?.stopFrames();
-      if (!mounted) return;
-      setState(() {
-        _blink = state;
-        _timedOut = true;
-      });
+    if (!mounted || _capturing || _timedOut) return;
+    final List<FaceSample> faces;
+    try {
+      faces = await _analyzer.analyze(frame).timeout(kycAnalysisTimeout);
+    } on Object catch (e) {
+      _onAnalysisFailed(e);
       return;
     }
+    _failuresInRow = 0;
+    if (!mounted || _capturing || _timedOut) return;
+    final state = _detector.onFrame(FaceFrame(faces, frame.at));
+    if (state.timedOut) {
+      // The detector's own frame-time window ran out.
+      setState(() => _blink = state);
+      await _endAttempt();
+      return;
+    }
+    // Blink seen: the settle second must not be cut off by the window.
+    if (state.phase == BlinkPhase.settling || state.readyToCapture) _blinkTimer?.cancel();
     setState(() => _blink = state);
     if (state.readyToCapture) unawaited(_capture(state.completedAt!));
   }
 
+  void _onAnalysisFailed(Object error) {
+    _failuresInRow++;
+    // Class name only: never bytes, sizes or paths (CLAUDE.md §1.5).
+    if (_failuresInRow == 1) AppLog.info('kyc selfie: face analysis failed (${error.runtimeType})');
+    if (_failuresInRow > kycMaxAnalysisFailures) {
+      if (!_failureWarned) {
+        _failureWarned = true;
+        AppLog.warn('kyc selfie: face analysis failed $kycMaxAnalysisFailures times in a row (${error.runtimeType})');
+      }
+      unawaited(_endAttempt());
+    }
+  }
+
   Future<void> _capture(DateTime blinkCompletedAt) async {
-    final cam = camera;
-    if (_capturing || cam == null) return;
+    if (_capturing || camera == null) return;
+    _blinkTimer?.cancel();
     setState(() {
       _capturing = true;
       _failed = false;
     });
     QualityIssue? issue;
     try {
-      final path = await cam.takePicture();
+      final path = await takeCameraPicture();
       issue = await ref.read(kycCaptureControllerProvider.notifier).accept(KycDocument.selfie, path, blinkCompletedAt: blinkCompletedAt);
     } on Object catch (_) {
       if (mounted) setState(() => _failed = true);
@@ -92,8 +166,8 @@ class _KycSelfieScreenState extends ConsumerState<KycSelfieScreen> with WidgetsB
     context.go(KycRoutes.review);
   }
 
+  /// "Try again" / "Retake": a fresh blink window.
   Future<void> _restart() async {
-    _detector.reset();
     if (mounted) {
       setState(() {
         _capturing = false;
@@ -102,8 +176,7 @@ class _KycSelfieScreenState extends ConsumerState<KycSelfieScreen> with WidgetsB
         _blink = null;
       });
     }
-    final cam = camera;
-    if (cam != null && cameraReady) await cam.startFrames(_onFrame, minInterval: const Duration(milliseconds: 80));
+    if (camera != null && cameraReady) await _startAttempt();
   }
 
   Future<void> _cancel() async {
