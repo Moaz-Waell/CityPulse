@@ -1,7 +1,6 @@
 import 'package:citypulse_mobile/app/router/routes.dart';
 import 'package:citypulse_mobile/core/auth/session_state.dart';
 import 'package:citypulse_mobile/features/onboarding/hub/domain/onboarding_progress.dart';
-import 'package:citypulse_mobile/features/onboarding/hub/presentation/kyc_placeholder_screen.dart';
 import 'package:citypulse_mobile/features/onboarding/hub/presentation/onboarding_hub_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -51,10 +50,7 @@ void main() {
       GoRoute(
         path: Routes.onboarding,
         builder: (context, state) => const OnboardingHubScreen(),
-        routes: [
-          stubRoute(child(Routes.onboardingAddress), 'ADDRESS'),
-          GoRoute(path: child(Routes.onboardingKyc), builder: (context, state) => const KycPlaceholderScreen()),
-        ],
+        routes: [stubRoute(child(Routes.onboardingAddress), 'ADDRESS'), stubRoute(child(Routes.onboardingKyc), 'KYC')],
       ),
       stubRoute(Routes.sos, 'SOS'),
     ];
@@ -86,7 +82,7 @@ void main() {
       expect(find.byKey(const Key('hub.step.identity.current')), findsOneWidget);
       await tester.tap(find.byKey(const Key('hub.next')));
       await tester.pumpAndSettle();
-      expect(find.text('Identity check — coming next'), findsOneWidget);
+      expect(find.text('KYC'), findsOneWidget);
     });
 
     testWidgets('KYC PENDING (session): waiting for review, no primary button', (tester) async {
