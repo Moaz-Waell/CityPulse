@@ -187,7 +187,7 @@ Not needed — the stack and browser checks ran on Moaz's own laptop (task: "Liv
 | 7 | Page test could not import the feature's fixtures (boundaries rule pages → features only via `index.ts`) | The rule has no carve-out for tests | One `/* eslint-disable boundaries/dependencies */ … enable` block around that single test-only import (commented); production code is unaffected |
 | 8 | Seed images are only synthetic ID cards | — | Generated plain synthetic JPEGs in a scratch folder (not committed) for the defect photos |
 | 9 | Smoke check would fail on the demo laptop | It read `STORAGE_PUBLIC_ENDPOINT` from the host shell, while compose reads `.env` | Read it from the running gateway container (review finding) |
-| 10 | First smoke edit contained a raw CR byte inside `tr -d '…'` | Escaping slip while generating the edit | Rewritten as a literal `''`; all changed files scanned: no CR bytes |
+| 10 | First smoke edit contained a raw CR byte inside `tr -d '…'` | Escaping slip while generating the edit | Rewritten as a literal `'\r'`; all changed files scanned: no CR bytes |
 | 11 | `npm ci` EPERM on `lightningcss…node` during the final pass | The Vite dev server used for the Arabic screenshot kept running after its task was stopped | Stopped that `vite.js` process, reran `npm ci` and all checks |
 
 ## 6. Unresolved issues / known limitations
