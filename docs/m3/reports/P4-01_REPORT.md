@@ -5,16 +5,17 @@
 | Task | P4-01 — Emergency kernel + SOS Intake & Lifecycle controllers |
 | Member | Moaz Wael (`Moaz-Waell`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | Part A `feat/P4-01-emergency-kernel` (PR #40, merged as `9df87bb`) · Part B `feat/P4-01-sos-lifecycle-api` @ `8b07137` (feature commit; this report is the next commit) |
-| PR | Part A: https://github.com/Moaz-Waell/CityPulse/pull/40 (merged) · Part B: not opened yet (not pushed, as instructed) |
+| Branch | Part A `feat/P4-01-emergency-kernel` (PR #40, merged as `9df87bb`) · Part B `feat/P4-01-sos-lifecycle-api`: `8b07137` feature, `b764817` architect decisions, then the report commits |
+| PR | Part A: https://github.com/Moaz-Waell/CityPulse/pull/40 (merged) · Part B: opened after this commit (link added with the CI results) |
 | Rebased on `origin/dev` at | `9df87bb` |
-| Overall status | ⚠️ Complete with open issues (Part B CI has not run because the branch is not pushed; see §6) |
+| Overall status | ⚠️ Complete, awaiting Part B PR CI |
 
 ## 1. Summary
 - **Part A (merged, #40):** the emergency kernel every Phase 4 task codes against. It holds the alert model and views, the §19.5 state machine, pure call transitions, the 6 archive event types, the `emergency:dispatch` frames (including `call.hangup`), the ports, and the Redis Realtime Gateway. `RedisAlertStore.create` uses `WATCH` plus one `MULTI`; `mutate` uses `WATCH` with 5 retries; a shared 5 s "Redis down" memo makes failures fast. It also adds every §19.10 setting and a lifespan with `BACKGROUND_TASKS`.
 - **Part B:** `POST /sos` checks the 10 240-byte limit on the raw body before JSON parsing, handles idempotency and the active-alert re-attach, and returns `503 SOS_UNAVAILABLE` when Redis is down. Panic audio has an upload URL and an attach call. There are the 6 lifecycle actions and the reads `GET /mine/active`, `/active`, `/{id}` and `/history`.
 - `SqlHistoryReader` reads PostgreSQL as `emergency_svc` (SELECT only). It never selects `reporter_phone` and creates its engine on the first query.
 - Every domain error becomes problem+json, and every 503 has `retryable: true` and `Retry-After: 5`. No response carries `reporter_phone` or `reporter_id`; every API test response is checked recursively.
+- **Architect decisions applied (`b764817`):** history rows the reporter caused return `actor_id: null`, and `alert.updated` now carries `sub_type`.
 - **QA 5.1:** 50 sequential `POST /sos` through the gateway gave **p50 52.1 ms / p95 55.4 ms**.
 
 ## 2. Files created / edited
@@ -24,7 +25,7 @@ Part A files are in PR #40. Part B:
 |---|---|---|
 | `backend/packages/emergency/src/emergency/domain/intake.py` | created | `SosService` (`submit`, `audio_upload_url`, `attach_audio`), `check_payload_size`, `SosRequest.canonical()` (hashed body), the `AudioSigner` port, errors `SOS_PAYLOAD_TOO_LARGE`, `IDEMPOTENCY_KEY_REUSED`, `SOS_UNAVAILABLE` |
 | `backend/packages/emergency/src/emergency/domain/lifecycle.py` | created | `LifecycleService` (`act`, `mine_active`, `active`, `detail`, `search`), cursor codec (same format as civic §17) |
-| `backend/packages/emergency/src/emergency/adapters/history_reader.py` | created | `SqlHistoryReader` (explicit columns, keyset paging, lazy engine, `hide_parameters`) |
+| `backend/packages/emergency/src/emergency/adapters/history_reader.py` | created | `SqlHistoryReader` (explicit columns, keyset paging, lazy engine, `hide_parameters`); history `actor_id` is `NULL` when it equals the alert's `reporter_id` (architect decision) |
 | `backend/packages/emergency/src/emergency/adapters/audio_signer.py` | created | `PresignAudioSigner` (see "out of scope" below) |
 | `backend/packages/emergency/src/emergency/api/sos.py` | created | `SOS Intake` router + `SizeLimitedRoute` (size check before parsing) |
 | `backend/packages/emergency/src/emergency/api/lifecycle.py` | created | `Lifecycle` router (static paths before `/{id}`) |
@@ -32,11 +33,11 @@ Part A files are in PR #40. Part B:
 | `backend/packages/emergency/src/emergency/api/schemas/{__init__,sos,lifecycle}.py` | created | DTOs |
 | `backend/packages/emergency/src/emergency/main.py` | edited | Additive only: `install_services`, the `history`/`signer` test hooks, closing the history reader, the error handler, the 2 routers |
 | `backend/packages/emergency/tests/api/{conftest,test_api_sos,test_api_lifecycle}.py` | created | 55 API tests on real Redis, with a `CheckedClient` that checks every JSON response for reporter data |
-| `backend/packages/emergency/tests/test_history_reader.py` | created | 5 tests on real PostGIS, read as `emergency_svc` |
+| `backend/packages/emergency/tests/test_history_reader.py` | created | 6 tests on real PostGIS, read as `emergency_svc` (incl. reporter rows → `actor_id` null, dispatcher row keeps its id) |
 | `backend/packages/emergency/tests/test_emergency_app.py` | edited | The unknown-route test now uses `/nope/x/y` (see below) |
 | `docs/api/openapi-emergency.json`, `frontend/web/src/shared/api/generated/openapi-emergency.ts` | regenerated | `export_openapi.py` + `npm run gen:api` |
 
-**Kernel files:** none edited in Part B.
+**Kernel files:** one edit, allowed by the architect: `emergency/domain/dispatch.py`, where `alert_updated_frame` adds `"sub_type"` (string or null) right after `"branch"`. The kernel tests were updated to match: `test_kernel_dispatch.py` (exact field order), `test_kernel_state_machine.py` (frame dict) and `test_kernel_alert_store.py` (a reclassifying acknowledge publishes `sub_type: HEART_BREATHING`).
 
 ### Out-of-scope edits (files not listed in the Task Prompt)
 | Path | Why it was necessary |
@@ -49,13 +50,13 @@ Part A files are in PR #40. Part B:
 | AC | Status | Evidence |
 |---|---|---|
 | AC1 | ✅ | PR #40 CI: `backend ✅ · agent-docs ✅ · protected-docs ✅ · no-ai-attribution ✅`; merged as `9df87bb` before Part B began. `lint-imports` 9 kept, `mypy --strict` clean. |
-| AC2 | ✅ (local) | §4: every verification command passes. OpenAPI JSON and generated TS are committed. PR CI not yet run (branch not pushed). |
+| AC2 | ✅ | §4: every verification command passes. OpenAPI JSON and generated TS are committed and current (the architect decisions changed no API schema). |
 | AC3 | ✅ | Live: Sara `POST /sos` UNCLASSIFIED → `201 {status RECEIVED, priority P1, track_url}`. `XREVRANGE` shows `ALERT_RECEIVED` seq 1 with the full snapshot. `HGETALL` has all 26 §19.3 fields. Same key → 201 with an identical body. New key → `200` with the same alert. Ali → 201 with `reporter_kyc_status UNVERIFIED`. |
 | AC4 | ✅ | Live: Dina acknowledge (AMBULANCE/HEART_BREATHING) 200 → dispatch 200 → on-scene 200 → close 200 (seq 6). Karim `dispatch` → `403 NOT_HANDLER`; Karim `acknowledge` → `409 ALREADY_HANDLED_BY_OTHER`. After close: not in `emergency:live`, `EXISTS emergency:active:<sara>` = 0, alert TTL 86399, last stream type `ALERT_CLOSED`. Second alert cancelled by Sara → 200. Third → `false-alarm {}` → `422 VALIDATION_FAILED`, then with a reason → 200. |
 | AC5 | ✅ | 50 sequential `POST /sos` through the gateway (Sara, new key each, cancel after each, only the POST timed): **p50 52.1 ms, p95 55.4 ms** (min 46.6, max 56.4). The server-side `duration_ms` in the log line is about 2 ms. The script lived in the session scratchpad, never in the repo. |
 | AC6 | ✅ | `docker compose stop redis` → `POST /sos` → `503`, `application/problem+json`, `code SOS_UNAVAILABLE`, `retryable: true`, `retry-after: 5` (through the gateway). Second call took **5 ms**. `docker compose start redis` and a wait past the 5 s memo → 3 × `201`. |
-| AC7 | ✅ | `docker compose logs emergency \| grep -cE "\+20[0-9]{9}\|eyJ\|X-Amz-"` → **0**; grep for the test coordinates → **0**. The `sos received` line has only `emergency_id, branch, priority, outcome, duration_ms`. |
-| AC8 | ⚠️ | Report written. Part B PR CI pending: the branch is not pushed, per the member's instruction. |
+| AC7 | ✅ | `docker compose logs emergency \| grep -cE "\+20[0-9]{9}\|eyJ\|X-Amz-"` → **0**; grep for the test coordinates → **0**. The `sos received` line has only `emergency_id, branch, priority, outcome, duration_ms`. Rerun after `b764817` on the rebuilt container (AC3 and AC4 run live again): still **0** and **0**. |
+| AC8 | ⚠️ | Report written; Part B PR CI results follow in §4. |
 
 ## 4. Verification commands — real results
 ```text
@@ -64,8 +65,8 @@ uv run ruff check . && uv run ruff format --check .      All checks passed! / 28
 uv run mypy packages                                     Success: no issues found in 267 source files
 uv run mypy --strict packages/emergency/src packages/emergency/tests   Success: no issues found in 46 source files
 uv run lint-imports                                      Contracts: 9 kept, 0 broken.
-uv run pytest packages/emergency/tests -q                282 passed
-uv run pytest -q -m "not integration"   (CI form)        1254 passed, 1 skipped (worker CV test: no cv2, by design), 64 deselected
+uv run pytest packages/emergency/tests -q                283 passed
+uv run pytest -q -m "not integration"   (CI form)        1255 passed, 1 skipped (worker CV test: no cv2, by design), 64 deselected
 uv run pytest -q -m integration tests/integration        64 passed
 uv run python scripts/export_openapi.py && git diff --stat ../docs/api
                                                          docs/api/openapi-emergency.json | 2380 +++- (13 routes; committed)
@@ -79,7 +80,9 @@ docker compose logs emergency | grep -E "\+20[0-9]{9}|eyJ|X-Amz-" | wc -l    0
 ```
 OpenAPI check (R10): all 13 routes have a summary and one tag (`SOS Intake` / `Lifecycle`) and document their problem responses (`413`, `422`, `503`, `403`, `404`, `409` as applicable). `reporter_phone` and `reporter_id` appear nowhere in the document.
 
-**PR CI:** Part A (#40): `backend ✅ · agent-docs ✅ · protected-docs ✅ · no-ai-attribution ✅`. Part B: not run (not pushed).
+Numbers above are from the rerun after `b764817` (the architect decisions); `export_openapi.py` + `gen:api` showed no diff.
+
+**PR CI:** Part A (#40): `backend ✅ · agent-docs ✅ · protected-docs ✅ · no-ai-attribution ✅`. Part B: awaiting the first CI run.
 
 ### 4b. Live verification by proxy
 Not needed: Moaz ran the live checks (AC3 to AC7) on his own laptop.
@@ -98,12 +101,12 @@ Not needed: Moaz ran the live checks (AC3 to AC7) on his own laptop.
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
 |---|---|---|---|
-| 1 | `GET /{id}` history returns `actor_id`, and on the `RECEIVED` and `CANCELLED` rows that is the reporter's user id. §19.5 lists `actor_id` in `history` and §19.6 sets it to `reporter_id`, while §19.5 also says the view never has `reporter_id`. | A dispatcher or manager can see the reporter's opaque UUID (never the phone) | Architect to decide: keep it, or blank `actor_id` when `actor_role = CITIZEN` in the read |
-| 2 | `alert.updated` (SAD Table 4.7) has no `sub_type` | The console doesn't learn a new sub-type until `GET /active` or `GET /{id}` | Add `sub_type` to the frame in the next contract sync if P4-04 needs it |
-| 3 | A malformed `{id}` gets 404 before the login check | It reveals only that the string isn't a UUID; real UUIDs are always checked for login first | Kept because `infra/scripts/smoke.sh` expects an anonymous `GET /api/emergency/nope` → 404 |
-| 4 | At `LOG_LEVEL=DEBUG`, botocore logs the presign canonical request (`X-Amz-*`) | Only when someone runs DEBUG | Keep `LOG_LEVEL=INFO` in every environment; or silence `botocore` below WARNING in `citypulse_common.logging` |
-| 5 | Retry count: §19.5 "retry up to 5 times" was built as 1 + 5 = 6 attempts | The member's note said "5 WatchErrors" | One constant (`MUTATE_RETRIES`) if 5 attempts in total is preferred |
-| 6 | `SosService.submit(reporter, request, idem_key)` has no `raw_size` parameter (the task's signature had one) | None: the size check (`check_payload_size`) has to run in the route, before parsing | None |
+| 1 | ~~History `actor_id` exposed the reporter's id on RECEIVED / CANCELLED rows~~ | **Decided by architect, fixed in `b764817`:** reporter rows return `actor_id: null`, dispatcher rows keep theirs | Docs sync of §19.5 in the Phase 4 wrap-up |
+| 2 | ~~`alert.updated` had no `sub_type`~~ | **Decided by architect, fixed in `b764817`:** `sub_type` (string or null) right after `branch` | Docs sync of §19.7 and SAD Table 4.7 in the Phase 4 wrap-up |
+| 3 | A malformed `{id}` gets 404 before the login check | It reveals only that the string isn't a UUID; real UUIDs are always checked for login first | **Decided (accepted)** by the architect |
+| 4 | At `LOG_LEVEL=DEBUG`, botocore logs the presign canonical request (`X-Amz-*`) | Only when someone runs DEBUG | **Deferred to the Phase 4 wrap-up:** silence `botocore` below WARNING in `citypulse_common.logging`. Until then keep `LOG_LEVEL=INFO` |
+| 5 | Retry count: §19.5 "retry up to 5 times" was built as 1 + 5 = 6 attempts | The member's note said "5 WatchErrors" | **Decided (accepted)** by the architect: 6 attempts stay |
+| 6 | `SosService.submit(reporter, request, idem_key)` has no `raw_size` parameter (the task's signature had one) | None: the size check (`check_payload_size`) has to run in the route, before parsing | **Decided (accepted)** by the architect |
 
 ## 7. Manual human steps needed
 - [ ] Push `feat/P4-01-sos-lifecycle-api` and open the Part B PR (the member does this).
@@ -119,10 +122,9 @@ Not needed: Moaz ran the live checks (AC3 to AC7) on his own laptop.
 - [x] Commits authored by `Moaz Wael <moazwael.dev@gmail.com>` (GitHub login `Moaz-Waell`)
 
 ## 9. Proposed design changes (for the architect → ADR)
-| Proposal | Reason | Affected docs |
+| Proposal | Reason | Affected docs (SAD sections, diagrams, architecture.md) |
 |---|---|---|
-| Decide `actor_id` for citizen history rows (§6 #1) | The §19.5 and §19.6 texts pull against each other | architecture.md §19.5 |
-| Optionally add `sub_type` to `alert.updated` | The console sees reclassification only on refresh | SAD Table 4.7, architecture.md §19.7 |
+| Decided by architect: actor_id null for reporter rows; sub_type added to alert.updated. Docs sync for architecture.md §19.5 and §19.7 and SAD Table 4.7 goes in the Phase 4 wrap-up. | §6 #1 and #2 | architecture.md §19.5, §19.7; SAD Table 4.7 |
 
 ## 10. Notes for the next task / reviewer (P4-02, P4-03, P4-04, P4-05)
 
@@ -174,6 +176,8 @@ Each call function returns `NO_CHANGE` for a stale `call_id` (nothing is written
 4. **P1 for a branch with no sub-type**: §19.2 defines no default for, say, `POLICE` with `sub_type: null`; it is treated like panic.
 5. **`WatchError` on a lost connection sets the memo**: redis-py raises `WatchError("A … occurred while watching …")` when the socket dies after `WATCH`. `RealtimeRedis.guard()` treats it as Redis down (memo + `RealtimeUnavailable`). A plain conflict still just retries.
 6. **The dispatch subscriber needs its own Redis connection (P4-02)**: do not run the `emergency:dispatch` pub/sub listener on the shared client or inside `guard()`. With `socket_timeout=1.0`, a quiet channel times out every second, which would set the memo and turn every SOS into a 503. Use a separate connection with no socket timeout.
+**`alert.updated` now has `sub_type`** (P4-02 / P4-04): `{"type":"alert.updated","id","status","branch","sub_type","priority","handled_by","seq"}`. History rows the reporter caused have `actor_id: null`.
+
 Also from Part A: a server-sent `call.hangup` on a final alert carries `reason: "ALERT_FINAL"`. A final transition publishes, in order: `call.updated` + app `call.hangup`, then `call.hangup` to the call's dispatcher, then `alert.updated` + `status` + `close_citizen: 4000` last.
 
 ### Example JSON per endpoint (base `/api/emergency`)
