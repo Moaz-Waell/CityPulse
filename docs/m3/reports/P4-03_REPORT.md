@@ -6,9 +6,9 @@
 | Member | Shahd Osama (`shahd-soud`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | `feat/P4-03-archive-call` @ `3150b23` (code + generated API) + this report commit |
-| PR | not opened yet (member instruction: no push, no PR) |
+| PR | #45 — https://github.com/Moaz-Waell/CityPulse/pull/45 |
 | Rebased on `origin/dev` at | `b619116` (P4-02 #44; includes P4-01 A #40, P4-01 B #41). `dev` did not move during the task |
-| Overall status | ⚠️ Complete with open issues: AC1–AC6 met locally; AC7 (PR CI) pending until the PR is opened |
+| Overall status | ✅ Complete (all ACs met, PR CI green) |
 
 ## 1. Summary
 - **Archive consumer** `emergency.archive` / `archive-workers` (`worker.emergency.archive`):
@@ -72,7 +72,7 @@
 | AC4 | ✅ | `VOICE_PROVIDER=webrtc` (see §5 #6): `call.incoming` delivered → RINGING → simulator `call.reject` → NO_ANSWER, log `reason: "DECLINED"`, console got the relayed `call.reject`. Simulator stopped → second call QUEUED 52.721 → FAILED 58.281 (5.6 s), console `call.hangup reason=CITIZEN_OFFLINE`; both rows archived |
 | AC5 | ✅ | Worker stopped, 3 full alerts, worker started → all 3 rows CLOSED with 5 history / 4 audit / track, `XPENDING` 0, trails deleted. Crash: a forced kill between `COMMIT` and `XACK` (method in §5 #5) → 4 pending, redelivered after `min_idle`, `XPENDING` 0, duplicate queries on history **and** audit return 0 rows |
 | AC6 | ✅ | `docker compose logs emergency worker \| grep -E "\+20[0-9]{9}\|a=candidate\|v=0\|eyJ" \| wc -l` → **0**; `grep -ciE 'reporter_phone\|"sdp"\|candidate:'` → 0 |
-| AC7 | ⚠️ pending | Branch not pushed (member instruction). Locally: backend checks green; web `lint`, `typecheck`, 328 Vitest, `build` green (generated types changed). Commits by `shahd-soud`, no AI trailer |
+| AC7 | ✅ | PR #45 checks: `Graphify` pass 2m34s · `agent-docs` pass 5s · `backend` pass 3m58s · `no-ai-attribution` pass 6s · `protected-docs` pass 5s · `web` pass 56s |
 
 ## 4. Verification commands — real results
 After the final rebase check and API regeneration (HEAD `3150b23`):
@@ -133,7 +133,15 @@ SELECT details->>'source_event_id', count(*) FROM emergency.audit_log GROUP BY 1
 3 crash alerts: CLOSED | seq 6 | history 5 | audit 4 | point_count 4  (each)
 redelivered entries 1796686310920-0, …18630-0 (committed before the kill), …18677-0, …18730-0 → handled again at 23:33:40
 ```
-**PR CI:** not run yet (branch not pushed). Expected: `backend`, `web` (generated types changed), `agent-docs`, `protected-docs`, `no-ai-attribution`.
+**PR CI** (`gh pr checks 45`, head `a12c22a`):
+```text
+Graphify	pass	2m34s	https://app.graphify.com/moaz-s-workspace-adca1b/reviews?run=d66d7ce8-5449-43e8-ad22-e6fcd238fabd	
+agent-docs	pass	5s	https://github.com/Moaz-Waell/CityPulse/actions/runs/47947589706/job/147076992730	
+backend	pass	3m58s	https://github.com/Moaz-Waell/CityPulse/actions/runs/47947589723/job/147076992606	
+no-ai-attribution	pass	6s	https://github.com/Moaz-Waell/CityPulse/actions/runs/47947589706/job/147076993094	
+protected-docs	pass	5s	https://github.com/Moaz-Waell/CityPulse/actions/runs/47947589706/job/147076993143	
+web	pass	56s	https://github.com/Moaz-Waell/CityPulse/actions/runs/47947589661/job/147076992464	
+```
 
 ### 4b. Live verification by proxy
 Not needed: Shahd's laptop ran the stack (AC2–AC6 above).
