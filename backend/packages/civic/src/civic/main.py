@@ -26,6 +26,7 @@ from civic.adapters.geo_queries import SqlNearbyFinder
 from civic.adapters.intake_publisher import ApiReceiptReader, RedisIntakeQueue
 from civic.adapters.media_signer import PresignMediaSigner
 from civic.adapters.receipt_store import RedisReceiptStore
+from civic.adapters.redis_health import RedisHealth
 from civic.adapters.ticket_queries import SqlTicketQueries
 from civic.api import admin, health, intake, media, workflow
 from civic.api.deps import (
@@ -127,9 +128,17 @@ async def build_services(
         hide_parameters=True,
     )
     cache = redis or create_redis(settings)
-    queue = RedisIntakeQueue(cache)
+    # One "Redis down" memo shared by the intake script and the category cache (P3-06).
+    redis_health = RedisHealth(settings.redis_down_memo_s)
+    queue = RedisIntakeQueue(cache, health=redis_health)
     await queue.load()
-    categories = CategoryService(CachedCategoryCatalog(cache, SqlCategoryCatalog(db)))
+    categories = CategoryService(
+        CachedCategoryCatalog(
+            cache,
+            SqlCategoryCatalog(db, timeout_s=settings.category_db_timeout_s),
+            health=redis_health,
+        )
+    )
     queries = SqlTicketQueries(db)
     signer = PresignMediaSigner(settings)
 

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -286,6 +288,42 @@ async def test_redis_down_is_503_intake_unavailable(down_world: Any) -> None:
     assert problem["retryable"] is True
     assert resp.headers["Retry-After"] == "5"
     assert problem["type"] == "https://citypulse.local/problems/intake-unavailable"
+
+
+async def test_redis_down_second_intake_is_fast_and_leaves_no_future(
+    down_world: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """P3-06 R3/AC2: the shared 5 s memo answers the second 503 without touching Redis.
+
+    Guard for "Future exception was never retrieved": asyncio debug on, a loop exception handler
+    and the ``asyncio`` logger captured, garbage collected after both requests.
+    """
+    import gc
+
+    caplog.set_level(logging.ERROR, logger="asyncio")
+    loop = asyncio.get_running_loop()
+    contexts: list[dict[str, Any]] = []
+    previous_handler, previous_debug = loop.get_exception_handler(), loop.get_debug()
+    loop.set_exception_handler(lambda _loop, context: contexts.append(context))
+    loop.set_debug(True)
+    try:
+        elapsed: list[float] = []
+        for _ in range(2):
+            sub = uuid4()
+            started = time.perf_counter()
+            resp = await submit(down_world, sub, report(sub), uuid4())
+            elapsed.append(time.perf_counter() - started)
+            assert_problem(resp, 503, "INTAKE_UNAVAILABLE")
+            assert resp.headers["Retry-After"] == "5"
+        gc.collect()
+        await asyncio.sleep(0.1)  # let any orphaned future be finalised and reported
+        gc.collect()
+    finally:
+        loop.set_debug(previous_debug)
+        loop.set_exception_handler(previous_handler)
+    assert elapsed[1] < 0.1, f"second 503 took {elapsed[1]:.3f} s"
+    messages = [str(c.get("message")) for c in contexts] + [r.getMessage() for r in caplog.records]
+    assert not [m for m in messages if "never retrieved" in m], messages
 
 
 # ---------------------------------------------------------------- receipts
