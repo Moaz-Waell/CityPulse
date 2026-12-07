@@ -19,11 +19,21 @@ from citypulse_common.logging import configure_logging
 from citypulse_common.problems import install_problem_handlers
 from citypulse_common.tracing import TraceMiddleware
 from emergency import __version__
+from emergency.adapters.audio_signer import PresignAudioSigner
+from emergency.adapters.history_reader import SqlHistoryReader
 from emergency.adapters.realtime.alert_store import RedisAlertStore, RedisDispatchBus
 from emergency.adapters.realtime.redis_client import RealtimeRedis, create_redis
-from emergency.api import health
+from emergency.api import health, lifecycle, sos
+from emergency.api.deps import (
+    LIFECYCLE_SERVICE_ATTR,
+    SOS_SERVICE_ATTR,
+    emergency_error_handler,
+)
 from emergency.config import Settings, get_settings
-from emergency.domain.ports import NullCallSignalling
+from emergency.domain.alerts import EmergencyError
+from emergency.domain.intake import AudioSigner, SosService
+from emergency.domain.lifecycle import LifecycleService
+from emergency.domain.ports import HistoryReader, NullCallSignalling
 
 API_PREFIX = "/api/emergency"
 
@@ -85,17 +95,29 @@ def install_realtime(app: FastAPI, settings: Settings, redis: Redis) -> Realtime
     return realtime
 
 
+def install_services(
+    app: FastAPI, store: RedisAlertStore, history: HistoryReader, signer: AudioSigner
+) -> None:
+    """P4-01 Part B use cases (``app.state.sos_service``, ``app.state.lifecycle_service``)."""
+    setattr(app.state, SOS_SERVICE_ATTR, SosService(store, signer))
+    setattr(app.state, LIFECYCLE_SERVICE_ATTR, LifecycleService(store, history, signer))
+
+
 def create_app(
     settings: Settings | None = None,
     *,
     redis: Redis | None = None,
     keys: KeySource | None = None,
+    history: HistoryReader | None = None,
+    signer: AudioSigner | None = None,
 ) -> FastAPI:
     """Build the Emergency API application.
 
     No side effects here: the Redis client is created in the lifespan, lazily (no ``PING``), so
     the service starts and answers ``503`` while Redis is down (AC6), and the OpenAPI export needs
-    no secrets. Tests pass ``redis`` (not closed by the app) and ``keys`` (skips the JWKS fetch).
+    no secrets. Tests pass ``redis`` (not closed by the app) and ``keys`` (skips the JWKS fetch),
+    and may pass ``history`` / ``signer``. The PostgreSQL engine is created on the first history
+    read, never at startup.
     """
     settings = settings or get_settings()
     configure_logging(settings.service_name, settings.log_level)
@@ -104,6 +126,8 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         client = redis if redis is not None else create_redis(settings)
         realtime = install_realtime(app, settings, client)
+        reader = history or SqlHistoryReader(settings.database_url)
+        install_services(app, app.state.alert_store, reader, signer or PresignAudioSigner(settings))
         async with AsyncExitStack() as stack:
             if keys is not None:
                 set_key_source(app, keys)
@@ -119,6 +143,8 @@ def create_app(
                 await asyncio.gather(*tasks, return_exceptions=True)
                 if redis is None:
                     await realtime.aclose()
+                if history is None and isinstance(reader, SqlHistoryReader):
+                    await reader.aclose()
 
     app = FastAPI(
         title="CityPulse Emergency API",
@@ -130,8 +156,11 @@ def create_app(
         lifespan=lifespan,
     )
     install_problem_handlers(app)
+    app.add_exception_handler(EmergencyError, emergency_error_handler)
     app.add_middleware(TraceMiddleware)
     app.include_router(health.router)
+    app.include_router(sos.router, prefix=API_PREFIX)  # P4-01: before lifecycle (static paths)
+    app.include_router(lifecycle.router, prefix=API_PREFIX)  # P4-01
     return app
 
 
