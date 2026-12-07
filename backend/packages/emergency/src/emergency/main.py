@@ -5,19 +5,34 @@ Run with ``uvicorn emergency.main:app``. OpenAPI 3.1 at ``/api/emergency/openapi
 
 from __future__ import annotations
 
+import asyncio
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI
+from redis.asyncio import Redis
 
-from citypulse_common.auth import jwks_lifespan
+from citypulse_common.auth import KeySource, jwks_lifespan, set_key_source
 from citypulse_common.logging import configure_logging
 from citypulse_common.problems import install_problem_handlers
 from citypulse_common.tracing import TraceMiddleware
 from emergency import __version__
+from emergency.adapters.realtime.alert_store import RedisAlertStore, RedisDispatchBus
+from emergency.adapters.realtime.redis_client import RealtimeRedis, create_redis
 from emergency.api import health
 from emergency.config import Settings, get_settings
+from emergency.domain.ports import NullCallSignalling
 
 API_PREFIX = "/api/emergency"
+
+log = logging.getLogger(__name__)
+
+#: Long-running tasks started by the lifespan and cancelled on shutdown. Each receives the app
+#: (read ``app.state.*``). Later Phase 4 tasks append **one line each** (P4-02 signal sweep,
+#: P4-03 call timer); nothing else in this module changes for them.
+BACKGROUND_TASKS: list[Callable[[FastAPI], Awaitable[None]]] = []
 
 # One tag per L3 controller (SAD Table 3.5, CLAUDE.md §4.1).
 OPENAPI_TAGS: list[dict[str, Any]] = [
@@ -45,10 +60,65 @@ OPENAPI_TAGS: list[dict[str, Any]] = [
 ]
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """Build the Emergency API application."""
+async def _run_background(app: FastAPI, task: Callable[[FastAPI], Awaitable[None]]) -> None:
+    """Run one background task; a crash is logged (name only) and never stops the service."""
+    try:
+        await task(app)
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        log.exception("background task failed", extra={"task": getattr(task, "__name__", "?")})
+
+
+def install_realtime(app: FastAPI, settings: Settings, redis: Redis) -> RealtimeRedis:
+    """Attach the realtime adapters to ``app.state`` (lifespan and tests).
+
+    ``app.state``: ``settings``, ``realtime`` (:class:`RealtimeRedis`, shared memo),
+    ``alert_store``, ``dispatch_bus``, ``call_signalling`` (P4-03 replaces the null one).
+    """
+    realtime = RealtimeRedis(redis, memo_s=settings.redis_down_memo_s)
+    app.state.settings = settings
+    app.state.realtime = realtime
+    app.state.alert_store = RedisAlertStore(realtime)
+    app.state.dispatch_bus = RedisDispatchBus(realtime)
+    app.state.call_signalling = NullCallSignalling()
+    return realtime
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    redis: Redis | None = None,
+    keys: KeySource | None = None,
+) -> FastAPI:
+    """Build the Emergency API application.
+
+    No side effects here: the Redis client is created in the lifespan, lazily (no ``PING``), so
+    the service starts and answers ``503`` while Redis is down (AC6), and the OpenAPI export needs
+    no secrets. Tests pass ``redis`` (not closed by the app) and ``keys`` (skips the JWKS fetch).
+    """
     settings = settings or get_settings()
     configure_logging(settings.service_name, settings.log_level)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        client = redis if redis is not None else create_redis(settings)
+        realtime = install_realtime(app, settings, client)
+        async with AsyncExitStack() as stack:
+            if keys is not None:
+                set_key_source(app, keys)
+            else:
+                # cached JWKS from Identity (ADR-008, P1-03)
+                await stack.enter_async_context(jwks_lifespan()(app))
+            tasks = [asyncio.create_task(_run_background(app, t)) for t in BACKGROUND_TASKS]
+            try:
+                yield
+            finally:
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
+                if redis is None:
+                    await realtime.aclose()
 
     app = FastAPI(
         title="CityPulse Emergency API",
@@ -57,7 +127,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url=f"{API_PREFIX}/docs",
         redoc_url=None,
         openapi_tags=OPENAPI_TAGS,
-        lifespan=jwks_lifespan(),  # cached JWKS from Identity (ADR-008, P1-03)
+        lifespan=lifespan,
     )
     install_problem_handlers(app)
     app.add_middleware(TraceMiddleware)
