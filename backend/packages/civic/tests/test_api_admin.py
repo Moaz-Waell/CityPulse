@@ -99,3 +99,9 @@ async def test_zones_are_manager_only(world: Any, role: str) -> None:
     resp = await world.client.get(f"{API_PREFIX}/zones", headers=world.auth(role))
     assert resp.status_code == 403
     assert resp.json()["code"] == "AUTH_ROLE_FORBIDDEN"
+
+
+async def test_zones_need_a_token(world: Any) -> None:
+    resp = await world.client.get(f"{API_PREFIX}/zones")
+    assert resp.status_code == 401
+    assert resp.json()["code"] == "AUTH_REQUIRED"
