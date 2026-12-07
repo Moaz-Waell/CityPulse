@@ -5,17 +5,17 @@
 | Task | P3-01 — Civic intake kernel + Intake & Media controllers: categories, nearby 30 m, `POST /tickets` 202 + idempotency, receipts, upload-URLs, ticket reads |
 | Member | Youstina Mamdouh (`YoustinaM`) |
 | Agent / model | Claude Code — Opus 5.5 |
-| Branch | Part A `feat/P3-01-civic-kernel` @ `7dff048` · Part B `feat/P3-01-civic-intake-api` @ `ecf9224` (+ this report) |
-| PR | Part A: not opened yet (branch pushed; member opens the "civic kernel" PR) · Part B: not opened (by instruction) |
-| Rebased on `origin/dev` at | `3e74890` (Part A base). Part B is stacked on Part A; after the Part A squash-merge run `git fetch origin && git rebase --onto origin/dev feat/P3-01-civic-kernel feat/P3-01-civic-intake-api`, then re-export OpenAPI and rerun §4 |
-| Overall status | ⚠️ Complete with open issues (PRs/CI pending; rebase after Part A merge pending — see §6) |
+| Branch | Part A `feat/P3-01-civic-kernel`, squash-merged as #33 (`81b49af`) · Part B `feat/P3-01-civic-intake-api` @ `4b369f2` (+ this report update) |
+| PR | Part A: #33 "civic kernel" (merged) · Part B: #34 (open) |
+| Rebased on `origin/dev` at | `81b49af` (Part B rebased with `git rebase --onto origin/dev feat/P3-01-civic-kernel feat/P3-01-civic-intake-api`; §4 rerun on the rebased branch) |
+| Overall status | ✅ Complete (#33 merged with green CI; #34 CI green, see §4) |
 
 ## 1. Summary
 - **Part A (kernel, shared with P3-02/P3-05):** pure `civic.domain.{tickets,receipts,geo,media,intake,ports}` (12 ticket states, 8 open states, receipt vocabulary, hand-written geohash + 3 × 3 lock cells + signed-64-bit advisory keys, media-key rules, strict `civic.report.submitted` v1 message) and the two adapters `civic.adapters.geo_queries.find_open_nearby` (the one §3.A 30 m query, `AsyncConnection` or `AsyncSession`) and `RedisReceiptStore` (`MULTI … EXEC` of `HSET` + `EXPIRE 86400`).
 - **Part B (API):** Intake (`GET /tickets/nearby`, `POST /tickets` 202, `GET /receipts/{id}`, `GET /tickets/mine`, `GET /tickets/{id}`), Media (`POST /media/upload-urls` with INITIAL, DISPUTE and COMPLETION rules), Admin (`GET /categories` cached 60 s with PostgreSQL fallback, `GET /zones`), Workflow (`GET /tickets` with status/zone/category/bbox filters and keyset cursor).
 - **Atomic intake:** one Lua script (`EVALSHA`, `EVAL` fallback on `NOSCRIPT`, `#!lua` shebang so an OOM Redis refuses it up front) claims `civic:idem:{sub}:{key}`, writes the `QUEUED` receipt and `XADD civic.intake MAXLEN ~ 100000`; Redis errors → `503 INTAKE_UNAVAILABLE` + `Retry-After: 5`.
 - **Common:** `citypulse_common.idempotency` (canonical JSON, SHA-256 body hash, `IdempotencyRecord` with the service's id field name) and path-only uvicorn access lines for every service (`PathOnlyAccessFilter`).
-- 193 new tests (kernel 77, civic API 104, common 12); the whole backend suite is green (902 passed, 1 pre-existing CV skip); live AC4/AC6 checks done on the member's stack.
+- 193 new tests (kernel 77, civic API 104, common 12); the whole backend suite is green (903 passed, 1 pre-existing CV skip); live AC4/AC6 checks done on the member's stack.
 
 ## 2. Files created / edited
 | Path | Action | What changed |
@@ -43,25 +43,27 @@
 | `backend/packages/common/tests/test_idempotency.py` | created | R10 tests |
 | `backend/packages/common/src/citypulse_common/logging.py` | edited | R11 `PathOnlyAccessFilter`, `install_path_only_access_log`, `strip_query` (installed by `configure_logging`) |
 | `backend/packages/common/tests/test_logging_redaction.py` | edited | R11 tests |
-| `docs/api/openapi-civic.json` | regenerated | new routes (re-export again after the rebase) |
+| `docs/api/openapi-civic.json` | regenerated | new routes (re-exported after the rebase: no diff) |
+| `frontend/web/src/shared/api/generated/openapi-civic.ts` | regenerated | `npm run gen:api` output for the new routes (CI `web` check, see out-of-scope edits) |
 | `docs/m3/reports/P3-01_REPORT.md` | created | this report |
 
 ### Out-of-scope edits (files not listed in the Task Prompt)
 | Path | Why it was necessary |
 |---|---|
 | `backend/packages/civic/tests/conftest.py` (Part A) | The scope list names only `tests/test_kernel_*.py`; the Redis fixture had to be session-wide (one container for all files, member's instruction 6), so it lives in conftest |
+| `frontend/web/src/shared/api/generated/openapi-civic.ts` | The prompt (AC3) says not to commit the web output (P3-04 owns it), but CI `web` ("Generated API types are up to date") failed on #34 because the civic OpenAPI changed. With the member's approval only the generated civic file was committed (`4b369f2`); no hand-written web code changed. See §9 |
 | `civic/domain/access.py`, `civic/api/deps.py`, `civic/api/schemas/__init__.py` | Helper modules implied by the layering: domain error types + `Caller` (the domain may not import `citypulse_common.auth`, which pulls in FastAPI), request-scoped service lookup (same pattern as `identity/api/deps.py`), shared DTOs |
 
 ## 3. Acceptance Criteria check
 | AC | Status | Evidence |
 |---|---|---|
-| AC1 Part A merged first, team told | ⚠️ | Part A pushed as `feat/P3-01-civic-kernel` (`7dff048`, kernel tests green: 77 passed). PR + merge + team message are member steps (§7) |
+| AC1 Part A merged first, team told | ✅ | Part A merged first as #33 (`81b49af`) with green CI (§4); team message sent by the member |
 | AC2 verification green, 9 kept, mypy strict | ✅ (local) | §4: ruff ✅, format ✅, `mypy packages` ✅ (222 files), `mypy --strict` civic domain + common ✅ (27 files), `Contracts: 9 kept, 0 broken` |
-| AC3 routes/codes match SAD 4.4 + §17; OpenAPI; `gen:api` | ✅ | §8 route table; `docs/api/openapi-civic.json` regenerated; `npm run gen:api` + `npm run typecheck` in `frontend/web` → no errors (web output reverted, not committed) |
+| AC3 routes/codes match SAD 4.4 + §17; OpenAPI; `gen:api` | ✅ | §8 route table; `docs/api/openapi-civic.json` regenerated; `npm run gen:api` + `npm run typecheck` in `frontend/web` → no errors; regenerated civic types committed so CI `web` passes (§2 out-of-scope) |
 | AC4 live flow | ✅ | §4 live block: categories 5 · upload-urls + `PUT` 200 · `POST` 202 (XLEN 0 → 1) · replay same receipt, XLEN 1 · other body 422 `IDEMPOTENCY_KEY_REUSED` · receipt `QUEUED` · Ali 403 `KYC_REQUIRED` · Redis stopped → 503 `INTAKE_UNAVAILABLE`, `Retry-After: 5` |
 | AC5 EXPLAIN uses GiST | ✅ | `test_nearby_explain.py` (5,000 tickets, `ANALYZE`): `Index Scan using ix_tickets_location on tickets` (plan in §4) |
 | AC6 no coordinates/URL/token/phone in logs | ✅ | §4 grep: 0 hits for `30.0444`, `31.2357`, `lat=`, `X-Amz`, `eyJ`, `+2010000000`, `uploads/`, `Bearer `; plus `test_api_logging.py` |
-| AC7 PR CI green, report written | ⚠️ | Report ✅. CI not run yet: no PR opened (§7) |
+| AC7 PR CI green, report written | ✅ | #33 and #34 CI green (§4); report written |
 
 ## 4. Verification commands — real results
 ```text
@@ -75,22 +77,24 @@ $ uv run mypy --strict packages/civic/src/civic/domain packages/common/src/cityp
 Success: no issues found in 27 source files
 
 $ uv run pytest packages/civic/tests packages/common/tests -q
-410 passed in 36.80s
+411 passed in 40.47s
 
 $ uv run pytest tests/integration -q
-21 passed in 16.47s
+21 passed in 16.65s
 
 $ uv run pytest packages -q            # whole backend
-902 passed, 1 skipped (test_kyc_cv_regression: no cv2 outside the worker image — pre-existing)
+903 passed, 1 skipped (test_kyc_cv_regression: no cv2 outside the worker image — pre-existing)
 
 $ make openapi   # make is not installed on this Windows laptop: ran the target's command
 $ cd backend && uv run python scripts/export_openapi.py && git diff --stat docs/api
 wrote docs/api/openapi-{identity,civic,emergency}.json
- docs/api/openapi-civic.json | 1841 +++++++-   (identity/emergency unchanged)
+(no diff: the committed export is current after the rebase)
 
 $ cd frontend/web && npm ci && npm run gen:api && npm run typecheck
 gen:api: wrote src/shared/api/generated/openapi-{civic,emergency,identity}.ts
-tsc -b --noEmit → no errors     (generated files reverted, P3-04 owns them)
+tsc -b --noEmit → no errors
+$ npm run lint && npm test -- --run && npm run build
+eslint ✅ · Test Files 23 passed, Tests 240 passed · ✓ built
 
 $ docker compose up -d --build civic gateway && SMOKE_STRICT=1 bash infra/scripts/smoke.sh
 GET /api/civic/openapi.json -> 200 application/json … smoke: done
@@ -131,7 +135,9 @@ civic:   "msg": "172.18.0.1:0 - \"GET /api/civic/tickets/nearby HTTP/1.1\" 200",
 gateway: "GET /api/civic/tickets/nearby" 200 14 0.031s up=200 rid=cec15069…
 ```
 
-**PR CI:** not run yet. No PR has been opened (§7). Paste `backend · agent-docs · protected-docs · no-ai-attribution` here for both PRs.
+**PR CI:**
+- #33 (Part A, merged): `agent-docs ✅ · backend ✅ · no-ai-attribution ✅ · protected-docs ✅`
+- #34 (Part B): first run `web ❌` (generated API types stale; fixed in `4b369f2`, §5 #6), other checks green. After `4b369f2`: `agent-docs ✅ · backend ✅ · no-ai-attribution ✅ · protected-docs ✅ · web ✅`
 
 ### 4b. Live verification by proxy
 Not needed: the member's laptop ran the stack (AC4/AC6 above). No mobile step in this task.
@@ -144,19 +150,20 @@ Not needed: the member's laptop ran the stack (AC4/AC6 above). No mobile step in
 | 3 | A Redis-down request took ~30 s in tests | redis-py 8 retries 10 times by default | `create_redis` sets short timeouts + `Retry(ExponentialBackoff, settings.redis_retries=1)` |
 | 4 | Log test saw `lat=` in captured logs | The *test's* own httpx client logs its request line with the query | Test silences the `httpx`/`httpcore` loggers (caller side); the service makes no outgoing calls there |
 | 5 | Per-test re-migration made the API tests slow | `seeded` is function-scoped | `api_db` (module scope) migrates + seeds once per module; tickets truncated per test |
+| 6 | #34 CI `web` failed: `src/shared/api/generated is stale` | The prompt said not to commit web output, but CI checks the generated types against `docs/api` | Member chose to commit the regenerated `openapi-civic.ts` (`4b369f2`); web lint/test/build/typecheck pass locally and in CI |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
 |---|---|---|---|
-| 1 | Part B is stacked on Part A, not yet rebased on `dev` | OpenAPI export and verification must be redone after the squash-merge | After Part A merges: `git rebase --onto origin/dev feat/P3-01-civic-kernel feat/P3-01-civic-intake-api`, `uv run python scripts/export_openapi.py`, rerun §4, push |
+| 1 | ~~Part B is stacked on Part A, not yet rebased on `dev`~~ **Resolved** | — | Rebased on `81b49af` (#33); §4 rerun green, OpenAPI export unchanged |
 | 2 | A receipt re-created by `mark_*` after expiry has no `reporter_id` (the R0 signatures don't carry it) | `GET /receipts/{id}` then answers 404 to the reporter for that (> 24 h old) receipt, which matches "older than 24 h → 404" | None needed for M3; if wanted, add `reporter_id` to `mark_*` (P3-02 would pass it from the message) |
 | 3 | Redis stopped → 503 after ~8 s on Docker Desktop | Docker's DNS takes ~4 s to fail for a stopped container (measured inside `civic`), and intake touches Redis twice (category cache, then the script). Still under the gateway's 10 s | On Linux hosts the lookup fails fast. If it matters: a short "Redis down" memo shared by the cache and the queue |
 | 4 | `GET /tickets?status=…` filters by enum with `= ANY(CAST(:statuses AS civic.ticket_status[]))`, newest-first with no `(created_at, id)` index | Fine at M3 sizes; the triage queue does a sort | P5-01/P6-01: add an index on `tickets (created_at DESC, id DESC)` with its own migration if the k6 run shows it |
 | 5 | DISPUTE/COMPLETION upload rules are built and tested, but their consumers (P5-01, P6-01) don't exist yet | None | P5-01/P6-01 reuse `MediaUploadService` / `SqlTicketQueries.in_active_crew` |
 
 ## 7. Manual human steps needed
-- [ ] Open the Part A PR "civic kernel" from `feat/P3-01-civic-kernel`, paste its CI checks, merge it first, and tell Shahd (P3-02) and Zeyad (P3-05) in the team chat.
-- [ ] After the squash-merge: `git fetch origin && git rebase --onto origin/dev feat/P3-01-civic-kernel feat/P3-01-civic-intake-api`, re-export OpenAPI (commit if it changed), rerun §4, then update this report's Branch / "Rebased on" rows and §4 outputs (the rebase rewrites the Part B SHAs), commit, push the Part B branch, open its PR, paste CI checks in §4.
+- [x] Open the Part A PR "civic kernel" from `feat/P3-01-civic-kernel`, paste its CI checks, merge it first, and tell Shahd (P3-02) and Zeyad (P3-05) in the team chat.
+- [x] After the squash-merge: `git fetch origin && git rebase --onto origin/dev feat/P3-01-civic-kernel feat/P3-01-civic-intake-api`, re-export OpenAPI (commit if it changed), rerun §4, then update this report's Branch / "Rebased on" rows and §4 outputs (the rebase rewrites the Part B SHAs), commit, push the Part B branch, open its PR, paste CI checks in §4.
 - [ ] Windows: `make` is not installed; `make openapi` = `cd backend && uv run python scripts/export_openapi.py`, `make smoke` = `bash infra/scripts/smoke.sh`.
 
 ## 8. Contract & architecture checks
@@ -186,6 +193,7 @@ Not needed: the member's laptop ran the stack (AC4/AC6 above). No mobile step in
 | Proposal | Reason | Affected docs |
 |---|---|---|
 | Name `503 SERVICE_UNAVAILABLE` for `GET /receipts/{id}` in Table 4.4 | Redis is the receipt store; the code is a shared one (D-M3-26) and only documents what the API already does | SAD Table 4.4, architecture §17 |
+| Task prompts that change a service's OpenAPI should list `frontend/web/src/shared/api/generated/openapi-<service>.ts` as "regenerate" | CI `web` requires the generated types to match `docs/api`, which contradicted P3-01 AC3 ("do not commit the web output") | `docs/templates/TASK_PROMPT_TEMPLATE.md`, P3-01 prompt wording |
 | Optional: `reporter_id` on `ReceiptStore.mark_*` | Lets a receipt that expired and was re-created stay readable by its owner | architecture §17 "Receipt", P3-02 |
 
 ## 10. Notes for the next task / reviewer
