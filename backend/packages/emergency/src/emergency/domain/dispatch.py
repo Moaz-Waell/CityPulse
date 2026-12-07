@@ -10,8 +10,9 @@ The Feed Hub (P4-02) sends ``console`` to every console socket, or only to the s
 closes them with ``close_citizen``. So a message with ``close_citizen`` must be the **last** one
 published for an alert: anything after it never reaches the app.
 
-Frame fields are exactly SAD Table 4.6 (track), Table 4.7 (console) and §19.8 (call frames). No
-frame ever carries ``reporter_phone`` or ``reporter_id``.
+Frame fields are exactly SAD Table 4.6 (track), Table 4.7 (console) and §19.8 (call frames), plus
+``sub_type`` on ``alert.updated`` (architect decision on P4-01; docs sync in the Phase 4 wrap-up).
+No frame ever carries ``reporter_phone`` or ``reporter_id``.
 """
 
 from __future__ import annotations
@@ -98,6 +99,7 @@ def alert_updated_frame(alert: Alert) -> Frame:
         "id": alert.id,
         "status": alert.status.value,
         "branch": alert.branch.value,
+        "sub_type": alert.sub_type,
         "priority": alert.priority.value,
         "handled_by": alert.handled_by,
         "seq": alert.seq,

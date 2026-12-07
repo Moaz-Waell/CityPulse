@@ -29,12 +29,16 @@ _VIEW_COLUMNS = """
 # Only the constant column list is spliced in; every value is a bound parameter.
 ALERT_SQL = f"SELECT {_VIEW_COLUMNS} FROM emergency.emergencies e WHERE e.id = CAST(:id AS uuid)"  # noqa: S608
 AUDIO_KEY_SQL = "SELECT audio_key FROM emergency.emergencies WHERE id = CAST(:id AS uuid)"
+# The reporter's own rows (RECEIVED, CANCELLED) show ``actor_id: null``: the history has no
+# actor_role column, and the API never exposes the reporter's id (architect decision on P4-01).
 HISTORY_SQL = """
-    SELECT from_status::text AS from_status, to_status::text AS to_status,
-           actor_id::text AS actor_id, changed_at
-    FROM emergency.emergency_status_history
-    WHERE emergency_id = CAST(:id AS uuid)
-    ORDER BY changed_at, id
+    SELECT h.from_status::text AS from_status, h.to_status::text AS to_status,
+           (CASE WHEN h.actor_id = a.reporter_id THEN NULL ELSE h.actor_id END)::text AS actor_id,
+           h.changed_at
+    FROM emergency.emergency_status_history h
+    JOIN emergency.emergencies a ON a.id = h.emergency_id
+    WHERE h.emergency_id = CAST(:id AS uuid)
+    ORDER BY h.changed_at, h.id
 """
 CALLS_SQL = """
     SELECT id::text AS id, status::text AS status, requested_at, answered_at, ended_at,

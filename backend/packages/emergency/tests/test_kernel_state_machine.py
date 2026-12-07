@@ -293,6 +293,7 @@ def test_non_final_change(new_alert: Factory) -> None:
         "id": alert.id,
         "status": "DISPATCHED",
         "branch": alert.branch.value,
+        "sub_type": alert.sub_type,
         "priority": alert.priority.value,
         "handled_by": DINA,
         "seq": alert.seq + 1,

@@ -305,6 +305,9 @@ async def test_mutate_returns_written_alert_and_state_machine_frames_carry_its_s
     (published,) = [json.loads(c[2]) for c in multis[-1] if str(c[0]).upper() == "PUBLISH"]
     assert published["console"]["type"] == "alert.updated"
     assert published["console"]["seq"] == 2
+    # the reclassification reaches the consoles (sub_type on alert.updated)
+    assert published["console"]["branch"] == "AMBULANCE"
+    assert published["console"]["sub_type"] == "HEART_BREATHING"
     assert published["citizen"] == {
         "type": "status",
         "status": "ACKNOWLEDGED",

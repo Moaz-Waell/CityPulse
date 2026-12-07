@@ -200,3 +200,41 @@ async def test_the_service_login_cannot_write(emergency_db: Any, seeded: Any) ->
         emergency_db.run(
             "UPDATE emergency.emergencies SET status = 'CLOSED'", login="emergency_svc"
         )
+
+
+async def test_reporter_rows_hide_the_actor_id(reader: SqlHistoryReader, emergency_db: Any) -> None:
+    """Architect decision on P4-01: rows the reporter caused (RECEIVED, CANCELLED) return
+    ``actor_id: null``; a dispatcher's row keeps its id."""
+    alert_id, reporter, dispatcher = str(uuid4()), str(uuid4()), str(uuid4())
+    start = T0 + timedelta(days=2)  # outside the search tests' window
+    rows: list[tuple[str | None, str, str]] = [
+        (None, "RECEIVED", reporter),
+        ("RECEIVED", "ACKNOWLEDGED", dispatcher),
+        ("ACKNOWLEDGED", "CANCELLED", reporter),
+    ]
+    emergency_db.run(
+        alert_row(
+            alert_id, 0, reporter=reporter, handler=dispatcher, status="CANCELLED", created_at=start
+        ),
+        *[
+            (
+                INSERT_HISTORY,
+                {
+                    "id": alert_id,
+                    "source": f"{uuid4()}-{n}",
+                    "from_status": from_status,
+                    "to_status": to_status,
+                    "actor": actor,
+                    "at": start + timedelta(seconds=n),
+                },
+            )
+            for n, (from_status, to_status, actor) in enumerate(rows)
+        ],
+        commit=True,
+    )
+    entries = await reader.history(alert_id)
+    assert [(e.to_status, e.actor_id) for e in entries] == [
+        (AlertStatus.RECEIVED, None),
+        (AlertStatus.ACKNOWLEDGED, dispatcher),
+        (AlertStatus.CANCELLED, None),
+    ]
