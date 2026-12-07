@@ -1,0 +1,34 @@
+{
+  "run_start": "2026-12-07T13:48:28.886Z",
+  "run_end": "2026-12-07T13:50:29.167Z",
+  "reporter_id": "7c1a0000-0000-4000-8000-000000000009",
+  "spike_rate_per_min": 300,
+  "duration": "2m",
+  "intake_202": 473,
+  "intake_non_202": 127,
+  "step_failed": 0,
+  "post_tickets_failed_rate": 0.21166666666666667,
+  "availability_pct": 78.833,
+  "intake_latency_ms": {
+    "med": 11.0534,
+    "p95": 10004.44476,
+    "p99": 10009.419144,
+    "max": 10012.1762
+  },
+  "idem_replay_ok_rate": 1,
+  "idem_replays": 9,
+  "iterations": 600,
+  "dropped_iterations": 1,
+  "token_refresh_attempts": 0,
+  "thresholds": {
+    "intake_latency": {
+      "p(95)<500": false
+    },
+    "http_req_failed{name:post_tickets}": {
+      "rate<0.001": false
+    },
+    "idem_replay_ok": {
+      "rate>0.999": true
+    }
+  }
+}

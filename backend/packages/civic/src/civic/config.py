@@ -15,6 +15,12 @@ class Settings(BaseServiceSettings):
     db_user: str | None = "civic_svc"
     db_password_secret: str | None = "civic_svc_password"  # noqa: S105 - file name
 
+    # --- P3-01 intake: a stopped Redis must fail fast (503 INTAKE_UNAVAILABLE), not hang
+    redis_socket_timeout_s: float = 2.0
+    redis_connect_timeout_s: float = 2.0
+    redis_retries: int = 1
+    db_pool_size: int = 5
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

@@ -11,7 +11,14 @@ part 'push_messages.g.dart';
 /// else is ignored until P5-04.
 enum PushTemplate {
   kycVerified('KYC_VERIFIED'),
-  kycRejected('KYC_REJECTED');
+  kycRejected('KYC_REJECTED'),
+
+  /// Civic intake (P3-02): params `ticket_ref`, `ticket_id`; link `citypulse://tickets/{ticket_id}`.
+  reportAccepted('REPORT_ACCEPTED'),
+  reportMerged('REPORT_MERGED'),
+
+  /// Civic intake (P3-02): param `failure_code`; link `citypulse://tickets`.
+  reportFailed('REPORT_FAILED');
 
   new(this.wire);
 
@@ -25,30 +32,66 @@ enum PushTemplate {
   }
 }
 
-/// A KYC push, from the foreground ([opened] = false) or from a tap on the
-/// system notification ([opened] = true).
+/// A push the app reacts to, from the foreground ([opened] = false) or from
+/// a tap on the system notification ([opened] = true).
 @immutable
 class PushEvent {
-  const new({required this.template, required this.opened, this.rejectionCode});
+  const new({required this.template, required this.opened, this.rejectionCode, this.ticketId, this.failureCode});
 
   /// Parses FCM `data` (all strings). `null` for templates the app ignores.
   static PushEvent? fromData(Map<String, dynamic> data, {required bool opened}) {
     final template = PushTemplate.fromWire(data['template']);
     if (template == null) return null;
-    final code = data['rejection_code'];
-    return PushEvent(template: template, opened: opened, rejectionCode: code is String && code.isNotEmpty ? code : null);
+    String? text(String key) {
+      final v = data[key];
+      return v is String && v.isNotEmpty ? v : null;
+    }
+
+    final ticketId = text('ticket_id');
+    return PushEvent(
+      template: template,
+      opened: opened,
+      rejectionCode: text('rejection_code'),
+      // Only a UUID becomes part of a route.
+      ticketId: ticketId != null && _uuid.hasMatch(ticketId) ? ticketId.toLowerCase() : null,
+      failureCode: text('failure_code'),
+    );
   }
+
+  static final _uuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
 
   /// The KYC status screen (`KycRoutes.status`): where a tap on a
   /// `citypulse://onboarding/kyc` notification leads (P2-05 R7).
   static const kycStatusRoute = '/onboarding/kyc/status';
 
+  /// My reports (`citypulse://tickets`).
+  static const ticketsRoute = '/tickets';
+
+  /// One ticket (`citypulse://tickets/{ticket_id}`).
+  static String ticketRoute(String ticketId) => '$ticketsRoute/$ticketId';
+
   final PushTemplate template;
   final bool opened;
   final String? rejectionCode;
 
+  /// `REPORT_ACCEPTED` / `REPORT_MERGED`: the ticket the report became or joined.
+  final String? ticketId;
+
+  /// `REPORT_FAILED`: the receipt's `failure_code`.
+  final String? failureCode;
+
+  /// A civic intake result (`REPORT_*`).
+  bool get isReport => switch (template) {
+    PushTemplate.reportAccepted || PushTemplate.reportMerged || PushTemplate.reportFailed => true,
+    PushTemplate.kycVerified || PushTemplate.kycRejected => false,
+  };
+
   /// App route to open when the notification was tapped.
-  String get route => kycStatusRoute;
+  String get route => switch (template) {
+    PushTemplate.kycVerified || PushTemplate.kycRejected => kycStatusRoute,
+    PushTemplate.reportAccepted || PushTemplate.reportMerged => ticketId == null ? ticketsRoute : ticketRoute(ticketId!),
+    PushTemplate.reportFailed => ticketsRoute,
+  };
 
   @override
   String toString() => 'PushEvent(${template.wire}, opened: $opened)';
@@ -109,7 +152,7 @@ class FirebasePushGateway implements PushGateway {
 @Riverpod(keepAlive: true)
 PushGateway? pushGateway(Ref ref) => ref.watch(pushAvailableProvider) ? FirebasePushGateway() : null;
 
-/// KYC push events (foreground + tapped + the launch notification).
+/// Push events the app reacts to (foreground + tapped + the launch notification).
 @Riverpod(keepAlive: true)
 Stream<PushEvent> pushEvents(Ref ref) {
   final gateway = ref.watch(pushGatewayProvider);

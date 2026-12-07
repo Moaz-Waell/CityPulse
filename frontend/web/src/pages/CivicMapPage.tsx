@@ -1,19 +1,88 @@
-import { MapTrifold } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
-import { CpEmptyState, CpMapContainer } from '@/shared/design-system'
+import { FilterBar, TicketDrawer, TicketMap, TicketTable, useCivicMap } from '@/features/civic-map'
+import { isProblemError } from '@/shared/api/problem'
+import { CpErrorState } from '@/shared/design-system'
 
-/** Civic ticket map (manager surface, light by default). Pins + table come with the civic-map feature. */
+/**
+ * Civic ticket map for DISPATCHER and MANAGER (P3-04, light surface): filter bar on top, map
+ * (≈ 60 %) and table (≈ 40 %) side by side from 1280 px, stacked below; drawer from the end side.
+ */
 export function CivicMapPage() {
   const { t } = useTranslation()
+  const civic = useCivicMap()
+  const { tickets, filters } = civic
+  const items = tickets.data?.items ?? []
+  const error = tickets.error ?? civic.categories.error
+  const noGroups = filters.groups.length === 0
+
   return (
-    <div className="flex min-h-0 flex-1">
-      <aside className="flex w-rail shrink-0 flex-col border-e border-border bg-surface-sunken">
-        <h1 className="flex h-12 items-center px-4 text-h3 text-text">{t('pages.civic.title')}</h1>
-        <CpEmptyState icon={MapTrifold} title={t('pages.civic.emptyTitle')} help={t('pages.civic.emptyHelp')} />
-      </aside>
-      <section className="min-h-0 flex-1" aria-label={t('pages.civic.title')}>
-        <CpMapContainer />
-      </section>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <h1 className="sr-only">{t('pages.civic.title')}</h1>
+      <FilterBar
+        filters={filters}
+        categories={civic.categories.data ?? []}
+        zones={civic.isManager ? (civic.zones.data ?? []) : null}
+        onChange={civic.setFilters}
+        onClear={civic.clear}
+      />
+      <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
+        <section className="relative h-96 shrink-0 xl:h-auto xl:w-3/5" aria-label={t('civic.map.label')}>
+          <TicketMap
+            tickets={noGroups ? [] : items}
+            categoryName={civic.ctx.categoryName}
+            selectedId={civic.selectedId}
+            onSelect={civic.select}
+            initialView={civic.initialView}
+            onViewChange={civic.onViewChange}
+            zoneBoundary={civic.zoneBoundary}
+            mapRef={civic.mapRef}
+          />
+          {tickets.data?.truncated && !noGroups ? (
+            <p
+              role="status"
+              className="absolute inset-x-0 top-3 mx-auto w-fit rounded-sm bg-surface-raised px-3 py-1 text-label text-text shadow-e2"
+            >
+              {t('civic.map.truncated')}
+            </p>
+          ) : null}
+        </section>
+        <section
+          className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 border-border p-4 xl:w-2/5 xl:flex-none xl:border-s"
+          aria-label={t('civic.table.caption')}
+        >
+          <p className="text-caption text-text-muted tnum" aria-live="polite">
+            {tickets.isFetching && !tickets.data ? t('civic.map.loading') : t('civic.table.count', { count: noGroups ? 0 : items.length })}
+          </p>
+          {error && !noGroups ? (
+            <CpErrorState
+              title={isProblemError(error) ? error.title : t('common.tryAgain')}
+              description={isProblemError(error) ? error.detail : undefined}
+              onRetry={
+                isProblemError(error) && error.retryable
+                  ? () => {
+                      void tickets.refetch()
+                      void civic.categories.refetch()
+                    }
+                  : undefined
+              }
+            />
+          ) : (
+            <TicketTable
+              tickets={noGroups ? [] : items}
+              selectedId={civic.selectedId}
+              onSelect={civic.selectAndFly}
+              ctx={civic.ctx}
+              emptyHelp={noGroups ? t('civic.filters.noGroups') : undefined}
+            />
+          )}
+        </section>
+      </div>
+      <TicketDrawer
+        ticketId={civic.selectedId}
+        onClose={() => civic.select(null)}
+        categoryName={civic.ctx.categoryName}
+        zoneLabel={civic.ctx.zoneLabel}
+      />
     </div>
   )
 }

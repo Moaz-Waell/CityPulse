@@ -1,4 +1,4 @@
-# CityPulse Design System (v1.1 — 2026-12-04)
+# CityPulse Design System (v1.2 — 2026-12-07: Phase 4 SOS/call components, overlay layers)
 
 > **Repo path:** `docs/design/DESIGN_SYSTEM.md` · **Tokens (source of truth):** `frontend/design-tokens/design-tokens.json`
 > Shared by the **Flutter mobile app** (Citizen + Field Crew) and the **React web console** (Dispatcher + Manager).
@@ -172,6 +172,11 @@ Rules: sentence case everywhere (no ALL CAPS except "SOS" and "P1–P3"). Arabic
 | **CpDataTable** (web) | Sticky header, 40 px rows, zebra off, hover `surfaceSunken`, selected `primarySubtle`, sortable columns with icon. |
 | **CpEmptyState / CpErrorState** | Icon (48), one-line title, one-line help, one action. Error state shows the problem+json `title` and a "Try again" if `retryable: true`. |
 | **CpToast / Snackbar** | Bottom (mobile) / bottom-end (web), 4 s, max one at a time; emergency toasts never auto-dismiss. |
+| **CpSosStatus** (mobile, Phase 4) | Full-screen after sending: status badge (§3.2), short timeline (Received → Acknowledged → Unit dispatched → On scene), "Help is on the way. Keep this screen open.", tracking indicator (GPS on / reconnecting), **Cancel** (secondary, only RECEIVED/ACKNOWLEDGED, confirm dialog), **Record 10 s voice note** (once). Never hides the call sheet. |
+| **CpDirectDialPanel** (mobile) | Shown at once on `503`/`504` or no answer within 3 s: three 64 dp `emergency` buttons "Police 122", "Ambulance 123", "Fire 180" (`tel:` links), caption "We keep trying to send your SOS". Stays until the SOS is received. |
+| **CpIncomingCallSheet** (mobile) | Modal bottom sheet over the SOS status: "Dispatcher calling", Answer (success-filled, 64 dp) / Decline (danger outline); in call: elapsed timer (tnum), Mute, Speaker, Hang up. Vibrates while ringing; no ringtone asset needed. |
+| **CpCallPanel** (web) | In the alert drawer: Call button (disabled with a reason while a call is active or the alert is final), status line from `call.updated` (Calling… / Ringing / In call 01:23 / No answer / Failed), Mute, Hang up. Microphone-permission error shows a one-line help. |
+| **Overlay layers (web)** | Sticky table headers `z-10`, map controls `z-20`, drawers and dialogs `z-40`, toasts `z-50`. Never use other z-index values (P3-04). |
 
 ---
 

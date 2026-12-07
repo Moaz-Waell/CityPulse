@@ -9,6 +9,8 @@ export const queryKeys = {
     all: ['civic'] as const,
     tickets: (filters: Filters = {}) => ['civic', 'tickets', filters] as const,
     ticket: (id: string) => ['civic', 'ticket', id] as const,
+    categories: () => ['civic', 'categories'] as const,
+    zones: () => ['civic', 'zones'] as const,
     disputes: (filters: Filters = {}) => ['civic', 'disputes', filters] as const,
     crews: () => ['civic', 'crews'] as const,
     analytics: (report: string, filters: Filters = {}) => ['civic', 'analytics', report, filters] as const,

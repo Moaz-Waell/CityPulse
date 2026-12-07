@@ -55,7 +55,8 @@ class _KycStatusScreenState extends ConsumerState<KycStatusScreen> {
       })
       ..listen(pushEventsProvider, (_, next) {
         final event = next.value;
-        if (event == null || event.opened) return;
+        // Civic REPORT_* pushes belong to the report screens (P3-03).
+        if (event == null || event.opened || event.isReport) return;
         CpToast.show(
           context,
           event.template == PushTemplate.kycVerified ? l10n.pushKycVerified : l10n.pushKycRejected,

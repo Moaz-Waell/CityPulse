@@ -50,6 +50,9 @@ services:
       args:
         VITE_MAP_STYLE_URL: ${VITE_MAP_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
     restart: unless-stopped
+    environment:
+      # Origin of the presigned photo URLs, added to the console CSP img-src at start (P3-04 R9).
+      STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-http://localhost:9000}
     ports:
       - "8080:80"
     # No depends_on on the services: variable proxy_pass + Docker DNS lets nginx start (and
@@ -134,6 +137,7 @@ services:
     environment:
       <<: *service-env
       SERVICE_NAME: worker
+      CIVIC_INTAKE_CONCURRENCY: ${CIVIC_INTAKE_CONCURRENCY:-4}   # civic.intake handlers in parallel (P3-02)
       # One pool per module (P1): identity_svc -> identity_db, civic_svc -> civic schema,
       # emergency_archive -> emergency schema. The worker reads those secret files by name.
       SMS_GATEWAY_URL: ${SMS_GATEWAY_URL:-}

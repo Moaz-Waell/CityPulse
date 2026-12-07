@@ -4,7 +4,7 @@
 > `AGENTS.md` is an exact copy of this file (`make sync-agent-docs`; CI fails if they differ). Cursor also loads `.cursor/rules/00-citypulse.mdc`, which only says "Follow CLAUDE.md".
 > **Source of truth order** (higher wins): your **Task Prompt** → this file → `docs/adr/ADR-0xx` (M3 design changes) → `docs/project/architecture.md` → `docs/project/SAD.md` (M2 final text) → `docs/project/project_overview.md` → `docs/design/DESIGN_SYSTEM.md`.
 > If two sources disagree, **stop and report it** in your `<TASK_ID>_REPORT.md` instead of guessing.
-> Last revised: 2026-12-06 (Phase 2 kickoff) — §11 8 GB live-check rule (D-M3-22), §12 Phase 2 notes (presign, identity Redis keys, KYC record life, templates), `STORAGE_ENDPOINT`, consumer groups start at `0`. 2026-12-06 — Phase 1 wrap-up (P1-06): §11 local setup notes. 2026-12-05 — Phase 1 kickoff: §10 git/commit/PR rules incl. **no AI attribution** (D-M3-17), shared auth codes (D-M3-18), migrations/seed as default-profile compose jobs. 2026-12-04 — Phase 0 wrap-up: as-built pins (MinIO `pgsty`, Python 3.15 everywhere, client packages), shared problem codes, ADR-014 (National ID digit recognizer), protected-docs CI check. Earlier: zero-cost provider stack (ADR-011, ADR-012, ADR-013); ADR-010 is superseded.
+> Last revised: 2026-12-07 (Phase 4 kickoff) — §14 Phase 4 emergency notes (D-M3-29), §13 Phase 3 as-built additions (D-M3-28: generated web types, `503` wait rule). 2026-12-07 (Phase 3 kickoff) — §13 Phase 3 civic notes (D-M3-27), §12 Phase 2 as-built (D-M3-26), `SERVICE_UNAVAILABLE` + `errors[].field` rule (§5), ADR-014 amendment (§2), client rules from Phase 2 (§7). 2026-12-06 (Phase 2 kickoff) — §11 8 GB live-check rule (D-M3-22), §12 Phase 2 notes (presign, identity Redis keys, KYC record life, templates), `STORAGE_ENDPOINT`, consumer groups start at `0`. 2026-12-06 — Phase 1 wrap-up (P1-06): §11 local setup notes. 2026-12-05 — Phase 1 kickoff: §10 git/commit/PR rules incl. **no AI attribution** (D-M3-17), shared auth codes (D-M3-18), migrations/seed as default-profile compose jobs. 2026-12-04 — Phase 0 wrap-up: as-built pins (MinIO `pgsty`, Python 3.15 everywhere, client packages), shared problem codes, ADR-014 (National ID digit recognizer), protected-docs CI check. Earlier: zero-cost provider stack (ADR-011, ADR-012, ADR-013); ADR-010 is superseded.
 
 ---
 
@@ -50,7 +50,7 @@ Civic defect reporting + real-time emergency SOS for Egyptian cities. Course pro
 | React | `react@19.3`, `react-dom@19.3`, Vite, TypeScript strict | Static build served by the gateway (D8-2) |
 | Maps | Web: `maplibre-gl` + `react-map-gl/maplibre` · Mobile: **`maplibre_gl` 0.28.1** (chosen in P0-05) · Style `MAP_STYLE_URL` = OpenFreeMap `liberty` | ADR-012. No map tokens |
 | Icons | Mobile **`phosphoricons_flutter`** (`phosphor_flutter` does not compile on Flutter 3.50) · Web `@phosphor-icons/react` | D-M3-15 |
-| e-KYC OCR | National ID number: OpenCV glyph pipeline + Arabic-Indic digit classifier (`cv2.ml`); Tesseract `ara`+`eng` only for name/address; `face_recognition` threshold 0.6 | **ADR-014** — never read the ID number with Tesseract |
+| e-KYC OCR | National ID number: OpenCV glyph pipeline + Arabic-Indic digit classifier (HOG + pixels → PCA → k-NN on OpenCV core + numpy; `cv2.ml` is not in the OpenCV 5 wheel — ADR-014 amendment 1); Tesseract `ara`+`eng` only for name/address; `face_recognition` threshold 0.6 | **ADR-014** — never read the ID number with Tesseract |
 | WebRTC | Browser native `RTCPeerConnection` · Flutter `flutter_webrtc` | ADR-011. Audio only (Opus) |
 | Load testing | k6 | QA 5.1 / 5.2 evidence |
 
@@ -173,7 +173,7 @@ Cross-store user references are **logical** (UUID from JWT `sub`), never foreign
     "distance_m": 63.4
   }
   ```
-  `code` values come from SAD Tables 4.10–4.11 (e.g., `ACTIVE_WORK_ORDER_EXISTS`, `CREW_INACTIVE`, `NOT_ASSIGNED_CREW`, `PHOTO_TOO_OLD`, `DISPUTE_EXISTS`, `DISPUTE_ALREADY_DECIDED`). Shared codes (D-M3-14): `VALIDATION_FAILED` (request validation — not `VALIDATION_ERROR`), `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `HTTP_ERROR` (framework errors), `INTERNAL_ERROR` (500, never shows internals). `type` = `https://citypulse.local/problems/<kebab-code>`. Use `citypulse_common.problems` — never return FastAPI's default `{"detail": …}`.
+  `code` values come from SAD Tables 4.10–4.11 (e.g., `ACTIVE_WORK_ORDER_EXISTS`, `CREW_INACTIVE`, `NOT_ASSIGNED_CREW`, `PHOTO_TOO_OLD`, `DISPUTE_EXISTS`, `DISPUTE_ALREADY_DECIDED`). Shared codes (D-M3-14, D-M3-26): `VALIDATION_FAILED` (request validation — not `VALIDATION_ERROR`), `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `HTTP_ERROR` (framework errors), `INTERNAL_ERROR` (500, never shows internals), `SERVICE_UNAVAILABLE` (503, `retryable: true`, e.g. a stream publish failed). `errors[].field` is the bare field path, parts joined with `.` (`password`, `home.lat`, `Idempotency-Key`); `errors[].code` may name a field-level reason (`ALREADY_USED`). `type` = `https://citypulse.local/problems/<kebab-code>`. Use `citypulse_common.problems` — never return FastAPI's default `{"detail": …}`.
 - **OpenAPI:** each service serves OpenAPI 3.1 at `/api/<service>/openapi.json`. `make openapi` exports to `docs/api/openapi-<service>.json`; CI fails if the committed file is stale. Every route has `summary`, `tags`, response models, and documented error responses.
 - **Health:** `GET /healthz` on port 8000 inside each container (not routed by the gateway).
 
@@ -195,7 +195,7 @@ Cross-store user references are **logical** (UUID from JWT `sub`), never foreign
 ### 7.1 Shared
 - **Design System is mandatory:** `docs/design/DESIGN_SYSTEM.md`. Use generated tokens only — no raw hex colours, no ad-hoc font sizes, no spacing outside the 4-pt scale. Status badges must use the shared status vocabulary (icon + label + colour).
 - Icons: Phosphor only (`phosphoricons_flutter` / `@phosphor-icons/react`). Fonts: bundled IBM Plex Sans / Sans Arabic / Mono (Flutter `assets/fonts/`; web via `@fontsource`).
-- Show problem+json `title`/`detail` to users in plain language; offer retry only if `retryable: true`.
+- Show problem+json `title`/`detail` to users in plain language; offer retry only if `retryable: true`. Honour `Retry-After` on `429`/`503` (mobile `Problem.retryAfter`; web reads the header) and show "wait N s".
 - Directional layout (RTL-safe). All user-visible strings go through l10n (`intl` ARB / i18n JSON), English first.
 - Maps show "© OpenStreetMap contributors" attribution (keep the style's attribution control visible).
 
@@ -207,7 +207,8 @@ Cross-store user references are **logical** (UUID from JWT `sub`), never foreign
 - HTTP: `dio` + auth interceptor (refresh on 401 once, then logout). DTOs: `freezed` + `json_serializable`, field names identical to `docs/api/*.json`.
 - Config via `--dart-define-from-file=env/<flavor>.json` (`API_BASE_URL`, `WS_BASE_URL`, `MAP_STYLE_URL`). Never hard-code URLs. There are no map tokens.
 - Firebase: `android/app/google-services.json` is **gitignored**. The Gradle `google-services` plugin is applied only if the file exists, and the app skips Firebase init when it is missing (push then disabled), so the app and CI build without it.
-- Media: compress to max 1920×1080, quality 80 (~400 KB) before upload; upload with presigned `PUT`; completion/dispute photos from the **in-app camera only** (no gallery).
+- Media: compress to max 1920×1080, quality 80 (~400 KB) before upload; upload with presigned `PUT` through `core/media/presigned_uploader.dart` (own Dio, no auth header); completion/dispute photos from the **in-app camera only** (no gallery). Camera: **one controller per flow** — swap frame handlers on the same stream, await the old lens's `dispose()` before opening another, release on `inactive` / reopen on `resumed` (P2-05 rules).
+- Digits: phone and code inputs convert Arabic-Indic / Persian digits to ASCII before sending (the server accepts ASCII only). `tool/check_layers.sh` checks `domain/` folders at any depth.
 - Location: SOS tracking uses a foreground service, 3 s interval, reconnect with `gps_batch`. Reject mock locations where Android reports them (R-11).
 - Call (ADR-011): `core/call/` wraps `flutter_webrtc` (audio only, `RECORD_AUDIO` permission); the SOS status screen shows an incoming-call sheet on `call.incoming`.
 
@@ -286,4 +287,26 @@ Never call a live external service from automated tests. Use fakes, `respx`/`htt
 - **Presigned uploads from clients:** the `PUT` to storage goes **without** the `Authorization` header (use a plain HTTP client, not the API client with the auth interceptor), with exactly the `headers` the service returned.
 - **Notify jobs:** producers only name a template and its params (`notify.sms` / `notify.push` v1, SAD Table 4.8). The worker renders the text. Never put a phone number in `params`, and never log `params` of an OTP message.
 - **Real ID cards never enter the repo, tests, fixtures, screenshots or chat.** Tests use the synthetic cards in `infra/seed/sample-images/`; live face-match demos use a demo card made with the P2-02 tool from a consenting teammate's own photo, written to the gitignored `local/` folder.
+- **Phase 2 as-built (D-M3-26, architecture §16):** `RESET` for an unknown phone stores a never-sent OTP row so the limits apply to every number; OTP tries are counted before verification; `kyc.verify` re-reads a just-submitted record 5 × 0.5 s; selfie-copy guard → `LIVENESS_FAILED`. Worker runtime hooks for later consumers: `raise PermanentError` (dead-letter now), `Consumer(on_dead=…)` (turn a dead letter into a user-visible failure), `Consumer(scrub=…)` (redact the dead-letter copy). New notify templates go into `worker/identity/notify/templates.py`; the name constants sit next to the producer.
 
+---
+
+## 13. Phase 3 notes (kickoff, 2026-12-07)
+
+- **Contract:** civic intake rules are in `docs/project/architecture.md` **§17** (D-M3-27): media keys `uploads/{sub}/{uuid}.jpg` (object `civic-media/` + key in bucket `media`), idempotency + receipt in one atomic Redis step, `503 INTAKE_UNAVAILABLE`, worker order of checks, geohash-7 3 × 3 advisory locks at READ COMMITTED, merge/new-ticket rules, push templates `REPORT_ACCEPTED|REPORT_MERGED|REPORT_FAILED`, read shapes, visibility. Treat §17 as part of the contract.
+- **Shared civic kernel (P3-01 part A, merged first):** `civic.domain.{tickets,geo,media,intake,receipts,ports}` and `civic.adapters.{geo_queries,receipt_store}`. The nearby API and the worker use the **same** 30 m query function; never write a second one.
+- **`citypulse_common.idempotency`** (body hash + record codec) is filled in P3-01 and reused by P4-01. Uvicorn access lines carry the path only (no query string) from P3-01 on.
+- **Spatial tests** build points with PostGIS `ST_Project` (geodesic), never with "metres ÷ 111 000"; the 30 m boundary is tested at 29 m and 31 m.
+- **David (8 GB, D-M3-22):** P3-03 is verified offline; Shahd or Moaz runs the live stack + emulator check and fills report §4b before merge.
+- **Phase 3 as-built (D-M3-28, architecture §18):** a task that changes a service's OpenAPI regenerates and commits **both** `docs/api/openapi-<service>.json` (`make openapi`) and `frontend/web/src/shared/api/generated/openapi-<service>.ts` (`npm run gen:api`). Clients wait `max(back-off step, Retry-After)` (cap 30 s) on `503` and resend with the same `Idempotency-Key`; the retry button stays disabled while "wait N s" shows. Second VERIFIED demo citizen: Nour `+201000000011` (from P3-06).
+
+---
+
+## 14. Phase 4 notes (kickoff, 2026-12-07)
+
+- **Contract:** `docs/project/architecture.md` **§19** (D-M3-29) — sub-type codes + default priority, alert-hash fields, `emergency:active:{user_id}`, intake `WATCH` + one `MULTI` (D7-1), lifecycle rules, `AlertView` (never `reporter_phone` or `reporter_id`), archive event `detail` shapes, the `emergency:dispatch` message, WebSocket rules, call frames and call status timers. Treat §19 as part of the contract.
+- **Emergency kernel (P4-01 Part A, merged first):** `emergency.domain.{alerts,emergency_state_machine,call_state,events,dispatch,ports}` and `emergency.adapters.realtime.{keys,codec,redis_client,alert_store}`. Every durable change goes through `AlertStore.mutate` (one `WATCH`/`MULTI` with `seq`, events and dispatch messages); never write the alert hash or `XADD emergency.archive` anywhere else. The `realtime/` package is the only Redis code in the emergency service (D5-4).
+- **The emergency service never writes PostgreSQL** (D4-6). History and calls in PostgreSQL come only from the `emergency.archive` consumer (`emergency_archive` login).
+- **Shared emergency files:** `emergency/main.py` (each task adds only its own router/background-task lines), `docs/api/openapi-emergency.json` + `frontend/web/src/shared/api/generated/openapi-emergency.ts` (regenerate after rebasing; take `dev`'s copy on conflict and re-export). `emergency/config.py` belongs to the kernel.
+- **Never log** SDP, ICE candidates, `reporter_phone`, tokens or full GPS trails with user ids. Log alert ids, frame types and counts only.
+- **Hardware (D-M3-22):** David's P4-04 (web) is verified with mocks, Vitest, `typecheck`, `lint` and `build` only; Moaz runs the live console check against Docker (Shahd as backup) and fills report §4b before merge.

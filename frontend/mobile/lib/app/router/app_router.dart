@@ -8,7 +8,11 @@ import 'package:citypulse_mobile/features/auth/presentation/screens/reset_screen
 import 'package:citypulse_mobile/features/auth/presentation/screens/splash_screen.dart';
 import 'package:citypulse_mobile/features/auth/presentation/screens/staff_use_web_screen.dart';
 import 'package:citypulse_mobile/features/civic_report/presentation/screens/citizen_home_screen.dart';
+import 'package:citypulse_mobile/features/civic_report/presentation/screens/receipt_screen.dart';
+import 'package:citypulse_mobile/features/civic_report/presentation/screens/report_screen.dart';
 import 'package:citypulse_mobile/features/crew_work_orders/presentation/screens/crew_home_screen.dart';
+import 'package:citypulse_mobile/features/my_tickets/presentation/screens/my_tickets_screen.dart';
+import 'package:citypulse_mobile/features/my_tickets/presentation/screens/ticket_detail_screen.dart';
 import 'package:citypulse_mobile/features/onboarding/account/presentation/screens/signup_screens.dart';
 import 'package:citypulse_mobile/features/onboarding/address/presentation/screens/address_screen.dart';
 import 'package:citypulse_mobile/features/onboarding/hub/presentation/onboarding_hub_screen.dart';
@@ -69,6 +73,22 @@ GoRouter appRouter(Ref ref) {
         ],
       ),
       GoRoute(path: Routes.home, builder: (context, state) => const CitizenHomeScreen()),
+      // Civic reporting (P3-03).
+      GoRoute(path: Routes.report, builder: (context, state) => const ReportScreen()),
+      GoRoute(
+        path: Routes.receiptPattern,
+        builder: (context, state) => ReceiptScreen(receiptId: state.pathParameters['receiptId']!),
+      ),
+      GoRoute(
+        path: Routes.tickets,
+        builder: (context, state) => const MyTicketsScreen(),
+        routes: [
+          GoRoute(
+            path: ':ticketId',
+            builder: (context, state) => TicketDetailScreen(ticketId: state.pathParameters['ticketId']!),
+          ),
+        ],
+      ),
       GoRoute(path: Routes.sos, builder: (context, state) => const SosScreen()),
       GoRoute(path: Routes.crew, builder: (context, state) => const CrewHomeScreen()),
       GoRoute(path: Routes.staffUseWeb, builder: (context, state) => const StaffUseWebScreen()),

@@ -8,7 +8,19 @@ import {
   isEmergencyFinal,
   isNewerSeq,
 } from './emergency'
-import { canTransitionTicket, isTicketFinal, isTicketOpen, RECEIPT_STATES, TICKET_STATES } from './ticket'
+import {
+  canTransitionTicket,
+  isTicketFinal,
+  isTicketOpen,
+  RECEIPT_STATES,
+  statesForGroups,
+  statusGroupOf,
+  TICKET_STATES,
+  TICKET_STATUS_GROUP_KEYS,
+  TICKET_STATUS_GROUPS,
+  ticketRef,
+} from './ticket'
+import { CIVIC_PIN_TOKENS } from '@/shared/map/layers'
 import { WORK_ORDER_ACTION_TARGET } from './workOrder'
 import { isAssignable } from './crew'
 
@@ -65,5 +77,38 @@ describe('work orders, crews, ratings', () => {
     expect([0, 1, 5, 6, 2.5].map(isRatingValue)).toEqual([false, true, true, false, false])
     expect(averageRating([4, 5])).toBe(4.5)
     expect(averageRating([])).toBeNull()
+  })
+})
+
+describe('ticket status groups and ref (P3-04 R3, R5)', () => {
+  it('puts every state in exactly one group', () => {
+    const all = Object.values(TICKET_STATUS_GROUPS).flat()
+    expect([...all].sort()).toEqual([...TICKET_STATES].sort())
+    expect(new Set(all).size).toBe(all.length)
+  })
+
+  it('uses the CpMapPin group keys', () => {
+    expect([...TICKET_STATUS_GROUP_KEYS].sort()).toEqual(Object.keys(CIVIC_PIN_TOKENS).sort())
+  })
+
+  it.each([
+    ['SUBMITTED', 'open'],
+    ['REOPENED', 'open'],
+    ['EN_ROUTE', 'inWork'],
+    ['RESOLVED', 'fixed'],
+    ['DISPUTED_ESCALATED', 'disputed'],
+    ['REJECTED', 'closed'],
+    ['CLOSED_AUTO', 'closed'],
+  ] as const)('%s → %s', (state, group) => {
+    expect(statusGroupOf(state)).toBe(group)
+  })
+
+  it('maps groups to states in lifecycle order', () => {
+    expect(statesForGroups(['open', 'fixed'])).toEqual(['SUBMITTED', 'TRIAGED', 'RESOLVED', 'REOPENED'])
+    expect(statesForGroups([])).toEqual([])
+  })
+
+  it('builds the CP- reference from the first 8 hex digits', () => {
+    expect(ticketRef('7b1cdeaf-0000-4000-8000-000000000000')).toBe('CP-7B1CDEAF')
   })
 })

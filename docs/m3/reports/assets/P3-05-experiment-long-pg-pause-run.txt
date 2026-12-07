@@ -1,0 +1,40 @@
+[13:48:28] baseline: civic.intake.dlq length 0
+[13:48:28] QA 5.2 start: 300/min for 2m (faults +10/+20/+30/+95 s)
+[13:48:38] FAULT +10s: SIGKILL worker
+[13:48:49] FAULT +20s: start worker
+[13:48:58] FAULT +30s: pause postgres
+[13:50:03] FAULT +95s: unpause postgres
+
+QA 5.2 k6 summary (300/min for 2m)
+  run window        2026-12-07T13:48:28.886Z → 2026-12-07T13:50:29.167Z
+  intake_202        473
+  intake_non_202    127
+  step_failed       0  (upload-urls / PUT, no POST sent)
+  availability      78.833 %  (POST /tickets, http_req_failed)
+  intake_latency    med 11.1  p95 10004.4  p99 10009.4  max 10012.2 ms
+  idem replays      9, ok rate 1
+  dropped iters     1
+  thresholds:
+    FAIL  intake_latency  p(95)<500
+    FAIL  http_req_failed{name:post_tickets}  rate<0.001
+    PASS  idem_replay_ok  rate>0.999
+  k6 thresholds: FAIL
+time="2026-12-07T15:50:29+02:00" level=error msg="thresholds on metrics 'http_req_failed{name:post_tickets}, intake_latency' have been crossed"
+[13:50:30] k6 finished (exit 99)
+[13:50:32] verifier (drain timeout 600 s)
+receipts in window: 591 (k6 counted 473 x 202)
+receipts by status: ACCEPTED=410, MERGED=181
+tickets created in window: 410
+accepted->ticket mismatches: 0, merged->missing ticket: 0, final without ticket_id: 0
+xpending: 0, dlq: 0 -> 0
+queued -> final: med 5.6 s, p95 60.1 s, p99 64.1 s, max 84.7 s (337 receipts > 5 s)
+drain: last receipt final -0.8 s after k6 end
+  PASS  (a) lost == 0
+  PASS  (b) queued_left == 0
+  PASS  (c) failed == 0
+  PASS  (d) receipts -> tickets
+  PASS  (e) dup open tickets within 30 m == 0
+  PASS  (f) xpending == 0 and dlq unchanged
+VERIFY result=PASS sent=473 found=591 final=591 lost=0 extra=118 failed=0 queued_left=0 dup_tickets=0 xpending=0 dlq_delta=0 drain_s=-0.8
+QA 5.2: FAIL — sent=473 final=591 lost=0 extra=118 failed=0 queued_left=0 dup_tickets=0 availability=78.833% drain_s=-0.8 (k6 exit 99, verifier exit 0)
+[13:50:36] logs: qa52-20261207T134826Z-faults-run.txt, qa52-20261207T134826Z-faults-k6.txt, qa52-20261207T134826Z-faults-verify.txt in tests/load/out/

@@ -22,6 +22,23 @@ abstract final class Routes {
   static const onboardingKyc = '/onboarding/kyc';
   static const home = '/home';
 
+  // Civic reporting (P3-03) — VERIFIED citizens.
+  static const report = '/report';
+
+  /// `/report/receipt/:receiptId` (a top-level route: the finished flow is not underneath).
+  static const receiptPattern = '/report/receipt/:receiptId';
+  static String receipt(String receiptId) => '/report/receipt/$receiptId';
+
+  /// My reports; `citypulse://tickets` (REPORT_FAILED push).
+  static const tickets = '/tickets';
+  static const ticketPattern = '/tickets/:ticketId';
+
+  /// One ticket; `citypulse://tickets/{ticket_id}` (REPORT_ACCEPTED / REPORT_MERGED push).
+  static String ticket(String ticketId) => '/tickets/$ticketId';
+
+  /// Where a VERIFIED citizen may go (besides `/sos`).
+  static const List<String> verifiedCitizenRoots = [home, report, tickets];
+
   /// Always reachable for a signed-in citizen, whatever the KYC status (D6-3).
   static const sos = '/sos';
   static const crew = '/crew';

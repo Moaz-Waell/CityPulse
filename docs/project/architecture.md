@@ -1,6 +1,6 @@
 # CityPulse — Living Software Architecture
 
-> Last synced: 2026-12-05 — **Gate G1 passed; Phase 1 prompts issued** (D-M3-17..20: no AI attribution, auth guard codes, migrate/seed jobs on every `up`, release-PR checks). 2026-12-04 — Phase 0 complete (P0-01..P0-05 merged to `dev`, PRs #5–#9). ADR-014 (National ID digit recognizer) added. Earlier M3 changes: ADR-011 (FR-13 in-app WebRTC, supersedes ADR-010), ADR-012 (SMS Gateway for Android, OpenFreeMap + MapLibre, Nominatim), ADR-013 (laptop-hosted local + demo, MinIO everywhere). As-built Phase 0 facts: §12. Implementation rules: repo `CLAUDE.md`; M3 tracker: `docs/m3/progress_implementation.md`; UI: `docs/design/DESIGN_SYSTEM.md`. C4 **and Deployment** diagrams in Mermaid `.mmd`; State/Sequence/ERD in PlantUML.
+> Last synced: 2026-12-07 (evening) — **Gate G4 passed; Phase 4 prompts issued** (§18 Phase 3 as-built, D-M3-28; §19 emergency contract for SOS, tracking, dispatcher feed and the WebRTC call, D-M3-29). 2026-12-07 — **Gate G3 passed; Phase 3 prompts issued** (§16 Phase 2 as-built, D-M3-26; §17 civic intake rules, D-M3-27; ADR-014 amended: HOG + k-NN without `cv2.ml`). 2026-12-05 — **Gate G1 passed; Phase 1 prompts issued** (D-M3-17..20: no AI attribution, auth guard codes, migrate/seed jobs on every `up`, release-PR checks). 2026-12-04 — Phase 0 complete (P0-01..P0-05 merged to `dev`, PRs #5–#9). ADR-014 (National ID digit recognizer) added. Earlier M3 changes: ADR-011 (FR-13 in-app WebRTC, supersedes ADR-010), ADR-012 (SMS Gateway for Android, OpenFreeMap + MapLibre, Nominatim), ADR-013 (laptop-hosted local + demo, MinIO everywhere). As-built Phase 0 facts: §12. Implementation rules: repo `CLAUDE.md`; M3 tracker: `docs/m3/progress_implementation.md`; UI: `docs/design/DESIGN_SYSTEM.md`. C4 **and Deployment** diagrams in Mermaid `.mmd`; State/Sequence/ERD in PlantUML.
 
 ## 0. Architectural Style (ADR-001)
 
@@ -458,3 +458,187 @@ These fill gaps the SAD leaves open. None adds an endpoint, field, state or erro
 
 **Storage access.** Services and the worker sign URLs locally with `citypulse_common.presign` against `STORAGE_PUBLIC_ENDPOINT`. The worker reads KYC objects server-side through the internal endpoint `STORAGE_ENDPOINT` (`http://minio:9000`) and never sends them anywhere else.
 
+
+---
+
+## 16. Phase 2 as-built decisions (Gate G3 passed 2026-12-07 — D-M3-26)
+
+Phase 2 merged to `dev` as P2-01 (#26) → P2-03 (#28) → P2-02 (#27) → P2-04 (#29) → P2-05 (#30). No Alembic revision was needed (all identity tables existed since P1-01). No new endpoint, field, state or error code beyond the items marked below.
+
+| Topic | As built / decided | Source |
+|---|---|---|
+| OTP `RESET` for an unknown phone | Stores a normal `otp_attempts` row (purpose `RESET`, Argon2id hash of a random code that is never sent) and applies the same 60 s and 5-per-hour limits; no `notify.sms`; same `202`. `/auth/password-reset` with that `otp_id` → `422 OTP_INVALID`. Replaces "no row" in §15, so a second request within 60 s gives `429` for every number and reveals nothing | P2-01 §9 |
+| OTP attempt counting | Each try reserves an attempt **before** verification (race-safe). `attempt_count` counts tries, including the successful one; the 5th wrong code returns `429 OTP_ATTEMPTS_EXCEEDED`, and so does every later try | P2-01 §6 #3 |
+| `errors[].field` | Bare field path, no location prefix, nested parts joined with `.` (`password`, `home.lat`, `Idempotency-Key`). `errors[].code` may carry a field-level reason (e.g. `ALREADY_USED` on `kyc_record_id`). Implemented in `citypulse_common.problems.field_path` | P2-01 §9, P2-02 §8 |
+| `SERVICE_UNAVAILABLE` | Shared code (SAD Table 4.10 "Shared" family): `503`, `retryable: true`, used when a stream publish fails (`POST /otp/request`, `POST /kyc`) | P2-02 §9 |
+| Staff `{user}` body | `POST`/`PATCH /staff` return the staff item shape `{id, full_name, phone_number, role, is_active, created_at}` | P2-01 §9 |
+| `kyc.verify` timing | The consumer re-reads a missing `kyc_records` row up to `KYC_RECORD_WAIT_ATTEMPTS` (5) times, `KYC_RECORD_WAIT_INTERVAL_S` (0.5 s) apart, before raising (publish-before-commit race seen live). Live verdict ≈ 7 s | P2-02 §6 #9 |
+| Selfie-copy guard | Face distance ID photo ↔ selfie below `KYC_SELFIE_COPY_DISTANCE` (default 0.2) → `LIVENESS_FAILED` (a copy of the card photo is not a live selfie). Checked in the liveness step | P2-02 §6 #8 |
+| ADR-014 classifier | HOG + normalised glyph pixels + 3 size ratios → PCA → k-NN, on OpenCV core + numpy (`cv2.ml` and `HOGDescriptor` are not in the OpenCV 5 main wheel). Trained in the worker image build from 18 fonts, model at `/opt/citypulse/models/digits.yml` (`KYC_DIGIT_MODEL`, `KYC_DIGIT_THRESHOLD`) | ADR-014 amendment |
+| Worker runtime hooks | `raise PermanentError` → dead-letter at once; `Consumer(on_dead=…)` runs once after a dead letter (used for "dead-lettered → user-visible FAILED/REJECTED"); `Consumer(scrub=…)` redacts the dead-letter copy | P2-03 §9 |
+| Notify templates | Registry in `worker/identity/notify/templates.py`; name constants live next to the producer. SMS `console`/`android_gateway`, push `log`/`fcm`. SAD Table 4.8 "Twilio SMS sent" reads as "SMS sent through the SMS gateway (ADR-012)" | P2-03 §9–10 |
+| Presigned uploads (clients) | Mobile `PresignedUploader` (own Dio, no interceptors, exactly the returned headers; `PresignedUrlExpired` → ask for a new URL once) | P2-05 §10 |
+| Client problem handling | Mobile `Problem.retryAfter` drives "wait N s" on `429`/`503`. Phone and OTP inputs turn Arabic-Indic/Persian digits into ASCII before sending (server accepts ASCII only, P1-06). `tool/check_layers.sh` checks `domain/` folders at any depth | P2-04 §9 |
+| Camera ownership (mobile) | One camera controller per flow, frame handlers swapped on the same stream, the old lens's `dispose()` awaited before the next opens, release on `inactive` / reopen on `resumed` | P2-05 §10 |
+| Access logs | Nginx logs the path only (`$uri`), with `/api/identity/me/devices/{fcm_token}` masked. Uvicorn access lines still carried query strings (`lat`/`lng` of `/address/lookup`) → fixed for every service in P3-01 (`citypulse_common.logging`) | P2-04 §6 #12 |
+
+**Accepted limits for M3 (no change):** a presigned `PUT` cannot cap the object size, so the worker checks size/type with a `HEAD` before using an object; the owner can overwrite their own KYC objects for the rest of the 15 minutes after `POST /kyc`; push to several devices is at-least-once; the FCM registration-token API stays (Installation IDs not adopted in M3); a crash between the KYC verdict commit and the push publish loses that one push (the app polls `GET /kyc/status`).
+
+**Follow-ups scheduled:** narrow `DEAD_TOKEN_ERRORS` and mask path segments in problem `instance` → **P6-04**; mobile `TraceInterceptor` logs route templates instead of raw paths → **P3-03**; OTP "resend allowed at" absolute time (P2-04 §6 #5) → **P7-05** polish.
+
+---
+
+## 17. Phase 3 civic intake rules (kickoff, 2026-12-07 — D-M3-27)
+
+These fill gaps the SAD leaves open for FR-03, FR-04, FR-05 and QA 5.2. None adds an endpoint, field, state or error code; read shapes below only name existing columns.
+
+**Media keys.** The key a client sees and sends is `uploads/{sub}/{uuid}.jpg` (the SAD §4.9 pattern `^uploads/[0-9a-f-]{36}/[0-9a-f-]{36}\.jpg$`). The object lives in bucket `media` at `civic-media/` + that key. `ticket_media.storage_key` stores the client key. `POST /media/upload-urls` returns `max_bytes: 1048576`; the presigned `PUT` cannot enforce it, so the worker `HEAD`s every object before linking it: missing (after 3 tries, 1 s apart), larger than 1 MiB, or not `image/jpeg` → receipt `FAILED` + `MEDIA_MISSING`. Rules per `media_type`: `INITIAL` → CITIZEN with `kyc_status = VERIFIED` (else `403 KYC_REQUIRED`); `DISPUTE` → the ticket's reporter (else `403 NOT_TICKET_REPORTER`, also for an unknown ticket); `COMPLETION` → a WORKER in the crew of the ticket's `ACTIVE` work order (else `403 NOT_ASSIGNED_CREW`, also for an unknown ticket); a role that cannot use the type → `403 AUTH_ROLE_FORBIDDEN`; `ticket_id` missing for `DISPUTE`/`COMPLETION` or `count` outside 1–3 → `422 VALIDATION_FAILED`.
+
+**Idempotency (`POST /tickets`, D6-10).** Header `Idempotency-Key` (UUID) is required; missing or not a UUID → `422 VALIDATION_FAILED` with `errors[].field = "Idempotency-Key"` (framework mapping, D-M3-14). Redis `civic:idem:{sub}:{key}` (24 h) = JSON `{receipt_id, body_hash}`; `body_hash` = SHA-256 hex of the validated body as canonical JSON (sorted keys, separators `,` `:`, UTF-8) — `citypulse_common.idempotency`, reused by P4-01. Same key + same hash → `202` with the first `receipt_id` (status `QUEUED`). Same key + different hash → `422 IDEMPOTENCY_KEY_REUSED`. The key claim, the `QUEUED` receipt and the `XADD civic.intake` happen in **one atomic Redis step** (a Lua script); any Redis error → `503 INTAKE_UNAVAILABLE`, `retryable: true`, `Retry-After: 5`.
+
+**Receipt.** Redis hash `civic:receipt:{receipt_id}`: `status` (`QUEUED|ACCEPTED|MERGED|FAILED`), `reporter_id`, `ticket_id`, `failure_code`, `created_at`, `updated_at`; TTL 24 h, refreshed on every change. `GET /receipts/{id}` for a receipt that is not the caller's, or older than 24 h → `404 RECEIPT_NOT_FOUND` (no existence leak).
+
+**`POST /tickets` validation (API).** Exactly one of `category_id` / `upvote_ticket_id`; report = 1–3 `media_keys`, upvote = 0–3, no duplicates; `landmark_text` trimmed, ≤ 200 chars, empty → `null`; `location` inside Egypt (lat 22.0–31.8, lng 24.6–37.0, same box as identity); `category_id` must be an active category in the cached list (else `422 VALIDATION_FAILED`, field `category_id`). A key with another user's `{sub}` → `403 MEDIA_KEY_NOT_OWNED`; a malformed key → `422`. The API does not look up `upvote_ticket_id` (the worker does). Role CITIZEN + `VERIFIED` (`403 KYC_REQUIRED`).
+
+**Worker (`civic.intake` / `civic-workers`).** Concurrency `CIVIC_INTAKE_CONCURRENCY` (default 4). Per message: (1) a ticket already holding this `intake_receipt_id` → receipt `ACCEPTED` again, stop (redelivery); (2) `HEAD` the media (above); (3) category active (for an upvote: the target's category) → else `CATEGORY_INACTIVE`; (4) one PostgreSQL transaction at **READ COMMITTED**: first `pg_advisory_xact_lock` on the 3 × 3 block of geohash-7 cells around the point (cell ≈ 153 m × 132 m in Cairo, > 30 m, so any two points ≤ 30 m apart share a locked cell), keyed by `(category_id, cell)` hashed to a signed 64-bit integer, taken in sorted order (no deadlocks), in its own statement **before** the 30 m query (so the query sees rows committed by the previous lock holder); then the §3.A query. **Upvote:** target still open → merge into the target. Target closed or unknown → with photos it is handled as a report of the target's category at the upvoter's location; without photos → `FAILED` + `UPVOTE_TARGET_CLOSED`. **Report:** open match ≤ 30 m → merge; none → new ticket. **Merge** = `ticket_subscribers (UPVOTE)` insert `ON CONFLICT DO NOTHING`, `upvote_count + 1` only if a row was inserted (the reporter merging into their own ticket, or a repeat upvote, changes nothing), photos linked as `INITIAL` with `uploaded_by` = submitter (`ON CONFLICT (storage_key) DO NOTHING`), `updated_at = now()`; receipt `MERGED` + the ticket id. **New ticket** = `tickets` (`SUBMITTED`, `upvote_count = 0` — the reporter is not an upvote, `zone_id` = lowest-id active zone whose boundary `ST_Covers` the point, else `NULL`, `intake_receipt_id` = receipt id) + `ticket_subscribers (REPORTER)` + `ticket_status_history` (`NULL → SUBMITTED`, actor = reporter, `actor_role = CITIZEN`) + `ticket_media (INITIAL)`; receipt `ACCEPTED`. (5) After `COMMIT`: update the receipt, then publish `notify.push` to the submitter (`dedupe_key` = receipt id). A Redis error after the commit raises, so the redelivery takes step (1) or finds the same merge. Malformed payload → `PermanentError`; `on_dead` (bad payload or 5 failed deliveries) → receipt `FAILED` + `INTAKE_FAILED` + push. Storage or database unreachable = transient (raise, retry).
+
+**Push templates (civic, push only).** `REPORT_ACCEPTED {ticket_ref}`, `REPORT_MERGED {ticket_ref}` → deep link `citypulse://tickets/{ticket_id}`; `REPORT_FAILED {failure_code}` → `citypulse://tickets`. `ticket_ref` = `"CP-"` + the first 8 hex digits of the ticket id, upper case (clients compute the same label; it is not an API field). Names live in `civic.domain.notifications`; texts in the worker registry.
+
+**Read shapes (Table 4.4 rows, columns only).**
+- `GET /categories` → `[{id, code, name, department_id, sla_hours}]`, active only, by `sort_order`; Redis `civic:categories` `SET … EX 60`, no explicit clear (D5-2); Redis down → read PostgreSQL. Any signed-in role.
+- `GET /zones` (MANAGER) → `[{id, name, is_active, boundary}]` (`boundary` = GeoJSON Polygon). Built read-only in P3-01 for the console zone filter; P6-01 adds `POST`/`PATCH` with the same item shape.
+- `GET /tickets/nearby` → `{match: null}` or `{match: {ticket_id, status, distance_m, upvote_count, photo_url}}`; `photo_url` = presigned `GET` (15 min) of the ticket's earliest `INITIAL` photo, `null` if none. Same §3.A query and code as the worker.
+- `GET /tickets/mine?limit&cursor` (CITIZEN) → `{items: [{id, category_id, status, location, landmark_text, upvote_count, source, created_at, updated_at}], next_cursor}`; `source` = `REPORTER|UPVOTE` from `ticket_subscribers`; newest first.
+- `GET /tickets?status&zone_id&category_id&bbox&limit&cursor` (DISPATCHER, MANAGER; Workflow tag, read-only in P3-01 — P5-01 adds the actions) → `{items: [{id, category_id, status, severity, location, landmark_text, upvote_count, zone_id, created_at, updated_at}], next_cursor}`; `status` repeatable; `bbox = min_lng,min_lat,max_lng,max_lat`; newest first; `limit` default 20, max 100.
+- `GET /tickets/{id}` → the list item fields + `resolved_at`, `closed_at`, `source` (citizens: their relation; staff: `null`), `history: [{from_status, to_status, actor_role, reason, changed_at}]`, `photos: [{id, media_type, url, expires_at, captured_at, created_at}]` (presigned `GET`, 15 min). Visibility: a citizen sees a ticket only with a `ticket_subscribers` row for them; DISPATCHER/MANAGER see all; a WORKER sees tickets that have a work order for a crew they belong to; anything else → `404 TICKET_NOT_FOUND`. No response ever carries `reporter_id` of another user or any phone number.
+- Cursor = opaque URL-safe base64 of `(created_at, id)`; a bad cursor → `422 VALIDATION_FAILED`.
+
+**Console photos.** The gateway adds the origin of `STORAGE_PUBLIC_ENDPOINT` to the console CSP `img-src` at container start (P3-04), so presigned photo URLs load.
+
+**QA 5.2 test harness (P3-05).** `tests/load/qa-5-2-civic-spike.js` (k6, 300 reports/min) + `tests/load/run-qa52.sh` (worker `SIGKILL` + restart, PostgreSQL pause) + `tests/load/verify_qa52.py` (receipts and tickets of the run window: 0 left `QUEUED`, 0 `FAILED`, every `ACCEPTED` receipt has its ticket row). The gateway's per-IP limit (30 r/s) is respected: the photo `PUT` goes straight to MinIO, so a report costs 2 gateway requests.
+
+---
+
+## 18. Phase 3 as-built decisions (Gate G4 passed 2026-12-07 — D-M3-28)
+
+Phase 3 merged to `dev` as P3-01 A (#33) → P3-01 B (#34) → P3-02 (#35) → P3-04 (#37) → P3-03 (#38) → P3-05 (#36). No Alembic revision. No new endpoint, field, state or error code beyond the rows marked below.
+
+| Topic | As built / decided | Source |
+|---|---|---|
+| `GET /receipts/{id}` when Redis is down | `503 SERVICE_UNAVAILABLE` (shared code, `retryable: true`, `Retry-After`) | P3-01 §9 |
+| Client wait on `503` | Wait `max(back-off step, Retry-After)`, capped at 30 s, and resend with the **same** `Idempotency-Key`. "Try again" stays disabled while "wait N s" is shown. A `503` problem shows the server's meaning ("Reporting is temporarily unavailable"), not the connection text | P3-03 §6 #1, #9, #11 |
+| Generated web API types | A task that changes a service's OpenAPI regenerates **both** `docs/api/openapi-<service>.json` (`make openapi`) and `frontend/web/src/shared/api/generated/openapi-<service>.ts` (`npm run gen:api`) and commits both; the `web` CI job compares them | P3-01 §9 |
+| Media `HEAD` retries | 3 tries in total, 1 s apart (≈ 2 s worst case), only the still-missing keys retried together | P3-02 §6 #2 |
+| Merge guard | `UPDATE tickets SET updated_at = now() WHERE id = :id AND status IN (<open>) RETURNING id`; 0 rows → a report with photos becomes a new ticket, a photo-less upvote → `FAILED UPVOTE_TARGET_CLOSED`. The upvote target is read `FOR UPDATE`; P5 status changes stay single-row `UPDATE`s on `tickets` so they serialise with intake | P3-02 §10 |
+| `on_dead` (civic intake) | Before `FAILED INTAKE_FAILED`, look for committed work: (a) a photo key already in `ticket_media` → `MERGED` (or `ACCEPTED` if that ticket holds this receipt id), (b) an upvote subscription on the target → `MERGED`, (c) a ticket with this `intake_receipt_id` → `ACCEPTED` | P3-02 §6 #1 |
+| Consumer read-ahead | `civic.intake` consumer `batch = concurrency` (a killed worker costs at most that many extra deliveries) | P3-02 §10 |
+| Console page roles | `/civic` = DISPATCHER + MANAGER | P3-04 §9 |
+| Overlay layers (web) | Sticky table headers z-10, drawers/dialogs z-40, toasts z-50 (DESIGN_SYSTEM §6) | P3-04 §9 |
+| QA 5.2 finding → **P3-06** | `POST /tickets` waited on PostgreSQL when the 60 s category cache expired (availability 78.8 % with a 65 s PostgreSQL pause; 0 lost). Fix (no ADR — it carries out SAD Table 3.8 "no request waits on the DB"): the category catalog keeps an in-process copy and a Redis copy `civic:categories:last_good` (no TTL, rewritten after every successful PostgreSQL read); the PostgreSQL read has a 300 ms timeout; on timeout/error it serves the in-process copy, then `last_good`; only when neither exists → `503 INTAKE_UNAVAILABLE`. The worker stays authoritative (`CATEGORY_INACTIVE`). Redis down: one shared 5 s "Redis down" memo for the category cache and the intake script, so after the first failure intake answers `503` in < 1 s | P3-05 §6 #1, §9 |
+| Second VERIFIED demo citizen | Seed user `Nour Citizen` `7c1a0000-0000-4000-8000-000000000011`, `+201000000011`, CITIZEN, VERIFIED (P3-06), so the "Upvoted" chip and two-citizen checks need no sign-up | P3-03 §6 #7 |
+| QA 5.2 evidence run (P7-02) | `--duration 5m --faults 60,90,100,170` (the 70 s PostgreSQL pause always covers a cache expiry); start from `make reset` or report the merge ratio with its caveat; expect `drain_s` up to ~90 s after a late kill | P3-05 §6 #2, #5, §9 |
+
+**Declined:** `receipt_id` in the `REPORT_*` push params (one extra receipt poll is harmless); `reporter_id` on `ReceiptStore.mark_*` (a receipt re-created after 24 h answering 404 matches §17).
+**Accepted limits for M3:** on Docker Desktop a stopped Redis takes ~4 s to fail DNS (first request only, after P3-06); console has no language switch and shows API category/zone names (web shows category names by `code` from P5-05 on); main JS chunk 1.8 MB (MapLibre).
+**Follow-ups scheduled:** `tickets (created_at DESC, id DESC)` index if k6 shows the need → P5-01; cold-start push tap may land on `/home` (hold the launch route until session restore) → P5-04; console language switch → P6-02; `make help` regex skips names with digits → P7-01.
+
+---
+
+## 19. Phase 4 emergency contract (kickoff, 2026-12-07 — D-M3-29)
+
+These fill gaps the SAD leaves open for FR-06, FR-07, FR-08, FR-13 and QA 5.1. They add **no table, column, endpoint, state or error code**. They add one Redis key (`emergency:active:{user_id}`), the alert-hash fields below, the `emergency:dispatch` message shape, and the ADR-011 frame details (`ice_servers`, `reason` on `call.hangup`, alert `id` on console call frames).
+
+### 19.1 Emergency kernel (P4-01 Part A — small PR, merged first)
+| Module | Holds |
+|---|---|
+| `emergency/domain/alerts.py` | `Branch`, `Priority`, `AlertStatus` (Table 1.4), `SUB_TYPES` catalog + default priority (19.2), `Alert` dataclass (all hash fields of 19.3), `Alert.snapshot()` (Table 4.8), `AlertView` (19.5) |
+| `emergency/domain/emergency_state_machine.py` | Transition table of 19.5; `apply(alert, action, actor, body, now) -> Change` (new fields, archive events, dispatch messages); domain errors carrying the problem `code` |
+| `emergency/domain/call_state.py` | `CallStatus`, call transitions of 19.8 (pure), `end_for_final(alert)` used by final transitions |
+| `emergency/domain/events.py` | Archive event types + `build_event(type, alert, seq, detail)` → `Envelope` data (19.6) |
+| `emergency/domain/dispatch.py` | `DispatchMessage` (19.7) + frame builders: `alert.new`, `alert.updated`, `status`, `position`, `signal.lost`/`signal.back`, `call.updated`, `call.incoming` |
+| `emergency/domain/ports.py` | `AlertStore` (`create`, `get`, `get_active_for`, `mutate`), `DispatchBus` (`publish`), `CallSignalling` (19.8), `HistoryReader` |
+| `emergency/adapters/realtime/keys.py` · `codec.py` · `redis_client.py` · `alert_store.py` | Key names + TTLs; `Alert` ⇄ hash codec (empty string = null); Redis client with connect timeout 0.5 s, socket timeout 1 s and a shared 5 s "Redis down" memo; `RedisAlertStore` (intake `MULTI`, `mutate` with `WATCH`) + `RedisDispatchBus` |
+| `emergency/config.py`, `emergency/main.py` | All Phase 4 settings (19.10) and a lifespan that builds the Redis client and runs the `BACKGROUND_TASKS` list (each later task appends one line) |
+
+The Realtime Gateway (D5-4) is the `emergency/adapters/realtime/` package: it stays the only code that touches Redis.
+
+### 19.2 Sub-types and default priority (FR-06, project_overview Path 2)
+| Branch | `sub_type` codes (default priority) |
+|---|---|
+| POLICE | `TRAFFIC_ACCIDENT` (P2) · `VIOLENT_CRIME` (P1) · `ROBBERY_THEFT` (P2) · `PUBLIC_DISTURBANCE` (P3) |
+| AMBULANCE | `SEVERE_BLEEDING` (P1) · `UNCONSCIOUS` (P1) · `HEART_BREATHING` (P1) · `BURNS_POISONING` (P1) |
+| FIRE | `BUILDING_FIRE` (P1) · `VEHICLE_FIRE` (P2) · `GAS_LEAK` (P1) · `TRAPPED_COLLAPSE` (P1) |
+| UNCLASSIFIED | no sub-type (`null`), always P1 (panic "Immediate SOS / Unsure") |
+
+The dispatcher may change branch, sub-type and priority on `acknowledge`. Client labels are l10n strings keyed by code.
+
+### 19.3 Redis keys (SAD Table 3.18 + clarifications)
+| Key | Type | Lifetime | Content |
+|---|---|---|---|
+| `emergency:alert:{id}` | Hash | 24 h after a final state | `id, reporter_id, reporter_phone, reporter_kyc_status, branch, sub_type, priority, status, lat, lng, accuracy_m, audio_key, handled_by, seq, created_at, acknowledged_at, dispatched_at, on_scene_at, closed_at, signal_lost (0/1), call_id, call_status, call_dispatcher_id, call_requested_at, call_answered_at, call_ended_at` |
+| `emergency:active:{user_id}` (**new**) | String | deleted at the final state | The citizen's one active alert id (SAD "1 active alert per citizen") |
+| `emergency:idem:{user_id}:{key}` | String | 24 h | `{"emergency_id": …, "body_hash": …}` (`citypulse_common.idempotency`) |
+| `emergency:live` | GEO | member removed at final state | Latest position per active alert; its members = the active alert ids |
+| `emergency:pos:{id}` | String | `EX 15` | Latest point JSON; its expiry = signal lost |
+| `emergency:trail:{id}` | List | deleted by the archive consumer; `EXPIRE` 7 days at final as a safety net | Points `{"seq","lat","lng","acc","ts"}` (intake point `seq` 0), `LTRIM -2000 -1` |
+| `emergency:dispatch` | Pub/Sub | — | `DispatchMessage` JSON (19.7) |
+
+Only status/audio/call changes touch the alert hash; GPS never does (so `WATCH` on the hash is not disturbed every 3 s). Last position = `LINDEX emergency:trail:{id} -1`.
+
+### 19.4 SOS intake (`POST /sos`, P4-01, QA 5.1)
+1. CITIZEN with any `kyc_status` (D6-3). Raw body > 10 240 bytes → `413 SOS_PAYLOAD_TOO_LARGE` (checked before parsing; Nginx caps at 16 KB). `Idempotency-Key` required (UUID) → else `422 VALIDATION_FAILED` field `Idempotency-Key`.
+2. Body `{branch, sub_type?, location: {lat, lng, accuracy_m}, client_time}`: `sub_type` must belong to `branch` (UNCLASSIFIED → must be null); `lat` −90..90, `lng` −180..180, `accuracy_m` 0..10 000; **an SOS is never refused for being outside Egypt or for a mock location**. Unknown fields are ignored.
+3. `WATCH emergency:idem:{sub}:{key}` and `emergency:active:{sub}`; same key + same body hash → the first `201` body again; same key + other hash → `422 IDEMPOTENCY_KEY_REUSED`; an active alert under another key → `200` with that alert (app re-attaches).
+4. Otherwise **one `MULTI … EXEC` (D7-1)**: idempotency `SET … EX 86400`, `SET emergency:active:{sub}`, `HSET` alert (`seq` 1), `SET emergency:pos:{id} EX 15`, `RPUSH` trail (point `seq` 0), `GEOADD emergency:live`, `XADD emergency.archive` `ALERT_RECEIVED`, `PUBLISH emergency:dispatch` (`alert.new`). `WatchError` → retry once.
+5. Response `201 {emergency_id, status: "RECEIVED", priority, track_url: "/ws/emergency/{id}/track"}` (the `200` re-attach has the same shape). Any Redis error or timeout → `503 SOS_UNAVAILABLE`, `retryable: true`, `Retry-After: 5`, within 1 s once the "Redis down" memo is set.
+6. Panic audio (C-07): `POST /{id}/audio-url` (owner; final alert → `409 ALERT_FINAL`) → `200 {key: "sos/{id}/audio.m4a", url, method: "PUT", headers: {"Content-Type": "audio/mp4"}, expires_at}` (object `emergency-media/` + key in bucket `media`, 15 min, `citypulse_common.presign`). `POST /{id}/audio {key}` (owner, else `403 NOT_ALERT_OWNER`; key must equal the issued key, else `422`) → `204`, `audio_key` set, `AUDIO_ATTACHED` event, allowed on a final alert. Nobody checks the object (D7-3): a missing clip shows "Audio not available".
+
+### 19.5 Lifecycle (P4-01)
+| Action (path) | From → to | Who | Rules |
+|---|---|---|---|
+| `acknowledge` | RECEIVED → ACKNOWLEDGED | DISPATCHER | Sets `handled_by` = caller. Body `{branch?, sub_type?, priority?}`; an UNCLASSIFIED alert **must** get a `branch` (`422`, field `branch`); `sub_type` must fit the resulting branch. Not RECEIVED: handled by another dispatcher → `409 ALREADY_HANDLED_BY_OTHER`, else `409 EMERGENCY_INVALID_TRANSITION` |
+| `dispatch` · `on-scene` · `close` | ACKNOWLEDGED → DISPATCHED → ON_SCENE → CLOSED | DISPATCHER, handler only (`403 NOT_HANDLER`) | Body `{note?}` (≤ 500 chars, kept in the event detail) |
+| `false-alarm` | RECEIVED or ACKNOWLEDGED → FALSE_ALARM | DISPATCHER (from ACKNOWLEDGED: handler only; from RECEIVED: any dispatcher, who becomes the handler) | `{reason}` required, 1–500 chars |
+| `cancel` | RECEIVED or ACKNOWLEDGED → CANCELLED | CITIZEN owner (`403 NOT_ALERT_OWNER`) | `{reason?}` ≤ 500 chars |
+
+- Each state sets its timestamp (`acknowledged_at`, `dispatched_at`, `on_scene_at`, `closed_at` for all three final states). An unknown alert, or one whose hash expired → `404 EMERGENCY_NOT_FOUND`. `409 EMERGENCY_INVALID_TRANSITION` carries `current_status`.
+- **Write path for every durable change** (`AlertStore.mutate`): `WATCH` the alert hash → read → domain `apply` → `MULTI`: `HSET` changed fields + `seq`, one `XADD` per event (each its own `seq`), one `PUBLISH` per dispatch message → `EXEC`; `WatchError` → retry up to 5 times, then `503 SERVICE_UNAVAILABLE`.
+- **Final state** (CLOSED, CANCELLED, FALSE_ALARM), same `MULTI`: events `STATUS_CHANGED` then `ALERT_CLOSED`; `ZREM emergency:live`, `DEL emergency:pos:{id}`, `DEL emergency:active:{reporter}`, `EXPIRE` alert 24 h, `EXPIRE` trail 7 days; an active call ends (19.8); dispatch `alert.updated` to consoles + `status` to the citizen + `close_citizen: 4000`.
+- **`AlertView`** (every lifecycle `200`, `GET /mine/active` `alert`, `GET /active` items, `GET /{id}` `alert`): `{id, branch, sub_type, priority, status, location: {lat, lng}, accuracy_m, reporter_kyc_status, handled_by, audio_available, seq, created_at, acknowledged_at, dispatched_at, on_scene_at, closed_at}`. **Never** `reporter_phone`, never `reporter_id`.
+- **Reads:** `GET /mine/active` → `200 {alert: AlertView, track_url}` or `204`. `GET /active` (DISPATCHER) → `[{alert: AlertView, last_position: {lat, lng, acc, ts}, signal_lost, call: {call_id, status} | null}]`, newest first, from Redis. `GET /{id}` (DISPATCHER, MANAGER) → `{alert, history: [{from_status, to_status, actor_id, changed_at}], calls: [{id, status, requested_at, answered_at, ended_at, duration_sec}], audio_url}` — `alert` from Redis while the hash exists, else PostgreSQL; history and calls from PostgreSQL (the archive may lag a second); `audio_url` = presigned `GET` (15 min) or `null`. `GET /history?from&to&branch&status&limit&cursor` (DISPATCHER, MANAGER) → `{items: [AlertView], next_cursor}` from PostgreSQL, `created_at` window ≤ 90 days (default last 7 days), newest first, `limit` 20 (max 100), cursor as civic (§17).
+
+### 19.6 Archive events (`emergency.archive`, Table 4.8)
+`data = {emergency_id, seq, snapshot, detail}`; `snapshot` = all Table 4.8 fields incl. `reporter_phone`, `initial_location {lat, lng}` and every timestamp. `detail` per type:
+
+| Type | `detail` | Consumer child write (P4-03) |
+|---|---|---|
+| `ALERT_RECEIVED` | `{to_status: "RECEIVED", actor_id: reporter_id, actor_role: "CITIZEN"}` | history `NULL → RECEIVED` |
+| `STATUS_CHANGED` | `{from_status, to_status, actor_id, actor_role, note?, reason?}` (`actor_role` CITIZEN / DISPATCHER / SYSTEM) | history row; DISPATCHER → `audit_log` (`EMERGENCY_<ACTION>`) |
+| `AUDIO_ATTACHED` | `{audio_key}` | parent only |
+| `CALL_REQUESTED` | `{call: {call_id, dispatcher_id, status: "QUEUED", requested_at}}` | `emergency_calls` insert + `audit_log` `EMERGENCY_CALL` |
+| `CALL_STATUS` | `{call: {call_id, dispatcher_id, status, requested_at, answered_at, ended_at, duration_sec}, reason?}` | `emergency_calls` upsert guarded by its own `last_event_seq` (`twilio_call_sid` stays NULL) |
+| `ALERT_CLOSED` | `{final_status}` | `emergency_tracks` from `emergency:trail:{id}` (points ordered by `seq`, then `ts`; 1 point → used twice; 0 → no row), then `DEL` the trail after `COMMIT` |
+
+Every event's parent upsert is `INSERT … ON CONFLICT (id) DO UPDATE … WHERE emergencies.last_event_seq < :seq`; history is idempotent on `source_event_id` (= stream entry id); `audit_log` rows are written only if no row has the same `details->>'source_event_id'`. The dead-letter copy is scrubbed of `reporter_phone`; a dead letter is only logged (Table 4.11).
+
+### 19.7 Dispatch channel message (`emergency:dispatch`)
+`{"emergency_id": "<uuid>", "console": <frame> | null, "console_to": "<user_id>" | null, "citizen": <frame> | null, "close_citizen": 4000 | null}` — the Feed Hub sends `console` to every console socket (or only the sockets of user `console_to`); each Live Tracking Handler sends `citizen` to the sockets of that alert and closes them with `close_citizen`. Never carries `reporter_phone`, SDP is passed through untouched and never logged.
+
+### 19.8 WebSockets (P4-02 transport) and the FR-13 call (P4-03, ADR-011)
+- **Both channels:** first frame `{"type":"auth","token"}` within 5 s (else close `4408`; bad token `4401`). Track: not the reporter `4403`, unknown or expired alert `4404`, final alert → one `status` frame then close `4000`. Console: role DISPATCHER or MANAGER (else `4403`). Text frames ≤ 16 KB (else close `1009`); malformed or unknown frames are dropped and counted, not echoed. Server `ping` every 20 s on both channels, 3 missed `pong`s close the socket.
+- **Track:** after auth → `ready {status, last_seq}` (`last_seq` = `seq` of the newest trail point). `gps` frames < 2 s apart (server time) are dropped; accepted points: one `MULTI` with `GEOADD`, `SET pos EX 15`, `RPUSH`/`LTRIM` trail, `PUBLISH` `position`. `gps_batch` (≤ 50 points): all go to the trail in `seq` order, only the newest goes to `live`/`pos`/consoles. `ack {seq}` after every 5th accepted point. A point for an alert that is already final is not stored; the socket gets `status` + `4000`.
+- **Signal-lost sweep (D6-9):** every 5 s over the members of `emergency:live`: `pos` key missing and `signal_lost = 0` → `HSET signal_lost 1` + `signal.lost {id, last_ts}`; key back and `signal_lost = 1` → `HSET 0` + `signal.back {id}`.
+- **Call frames.** Console → server: `call.offer {id, call_id, sdp}`, `call.ice {id, call_id, candidate}`, `call.hangup {id, call_id, reason?}`, `call.connected {id, call_id}`. App → server: `call.answer {call_id, sdp}`, `call.reject {call_id}`, `call.ice`, `call.hangup {call_id, reason?}`, `call.connected {call_id}`. Server → app: `call.incoming {call_id, emergency_id, ice_servers}` and the relayed `call.offer`/`call.ice`/`call.hangup`. Server → console (only `console_to` = the call's dispatcher): relayed `call.answer`/`call.reject`/`call.ice`/`call.hangup` with `id`; `call.updated {id, call_id, status}` goes to every console. P4-02 parses frames and hands them to the `CallSignalling` port (`console_frame(alert_id, user_id, frame)`, `citizen_frame(alert_id, user_id, frame)`, `delivered(alert_id, call_id)`); **P4-03 implements it** and owns the sender checks: the `call_id` is the alert's current call, the console sender is `call_dispatcher_id`, the app sender is the reporter; anything else is dropped.
+- **`POST /{id}/call`** (DISPATCHER): unknown → `404 EMERGENCY_NOT_FOUND`; final → `409 ALERT_FINAL`; a call QUEUED/RINGING/IN_PROGRESS → `409 CALL_IN_PROGRESS` → else `202 {call_id, status: "QUEUED", ice_servers}` (`ice_servers` = `WEBRTC_ICE_SERVERS`), `CALL_REQUESTED` event, `call.incoming` to the citizen. (`502 TELEPHONY_UNAVAILABLE` is not used with WebRTC.)
+- **Call status (`VOICE_PROVIDER=webrtc`):** QUEUED → RINGING when the track handler delivered `call.incoming`; QUEUED 5 s with no delivery → FAILED (`reason CITIZEN_OFFLINE`); RINGING 30 s → NO_ANSWER (`NO_ANSWER`); `call.reject` → NO_ANSWER (`DECLINED`); `call.connected` from both peers → IN_PROGRESS (`answered_at`); `call.hangup` while IN_PROGRESS → COMPLETED (`ended_at`, `duration_sec`), before → NO_ANSWER (`CANCELLED`), with `reason: "ICE_FAILED"` → FAILED (`ICE_FAILED`); the alert reaches a final state → COMPLETED if IN_PROGRESS, else NO_ANSWER (`ALERT_FINAL`), and `call.hangup` to both peers. Every change → `CALL_STATUS` event + `call.updated`. One timer task in the emergency service checks call deadlines every 1 s. **`fake`:** RINGING after 1 s, IN_PROGRESS after 3 s, COMPLETED after 8 s, no frames to the app.
+
+### 19.9 Worker (P4-03)
+`emergency.archive` / `archive-workers`, `EMERGENCY_ARCHIVE_CONCURRENCY` (default 4, `batch = concurrency`), login `emergency_archive`, one transaction per event, `XACK` after `COMMIT`, `scrub` removes `reporter_phone` from the dead-letter copy. Timer `emergency.purge_phone` (hourly): `UPDATE emergencies SET reporter_phone = NULL WHERE closed_at < now() - interval '90 days' AND reporter_phone IS NOT NULL` (D4-7).
+
+### 19.10 Settings (emergency service, all added by the kernel)
+`SOS_MAX_BODY_BYTES` 10240 · `EMERGENCY_REDIS_CONNECT_TIMEOUT_S` 0.5 · `EMERGENCY_REDIS_SOCKET_TIMEOUT_S` 1.0 · `REDIS_DOWN_MEMO_S` 5 · `WS_AUTH_TIMEOUT_S` 5 · `WS_PING_INTERVAL_S` 20 · `WS_MAX_FRAME_BYTES` 16384 · `GPS_MIN_INTERVAL_S` 2 · `SIGNAL_SWEEP_INTERVAL_S` 5 · `CALL_DELIVERY_TIMEOUT_S` 5 · `CALL_RING_TIMEOUT_S` 30 · `VOICE_PROVIDER` · `WEBRTC_ICE_SERVERS` · `MEDIA_BUCKET` `media` · `EMERGENCY_MEDIA_PREFIX` `emergency-media/`.
+
+### 19.11 Clients
+- **App (P4-05):** one new `Idempotency-Key` per SOS attempt, reused on every retry of it; `503`/`504`, or no answer within 3 s → the direct-dial panel (122 Police, 123 Ambulance, 180 Fire) at once while the app keeps retrying in the background (`max(back-off, Retry-After)`, cap 30 s); opening `/sos` calls `GET /mine/active` first and re-attaches. Tracking runs in an Android foreground service (type `location`), 1 point / 3 s, buffered offline (max 2 000, oldest dropped) and sent as `gps_batch` chunks of ≤ 50 after reconnect; the buffer is cut at each `ack`. Close `4000` → stop tracking and the service, show the final screen. Mock locations never block an SOS.
+- **Console (P4-04):** `GET /active` on start and after every reconnect, then the socket; `alert.updated` applied only when `seq` is newer; new `RECEIVED` alert → sound (one per alert, mutable) + row pulse until acknowledged; signal-lost overlay per DESIGN_SYSTEM §3.2; call panel in `shared/call` (offer right after the `202`, trickle ICE, mute, hang up, status from `call.updated`); history drawer on `GET /history` + `GET /{id}`.
+- **QA 5.1 hook:** P4-01 measures 50 sequential `POST /sos` through the gateway (p95 < 500 ms); the k6 evidence run (receipt < 500 ms, console < 1 s) is P7-01.

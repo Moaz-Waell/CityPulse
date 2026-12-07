@@ -12,7 +12,9 @@ One JSON object per line on stdout: ``ts``, ``level``, ``service``, ``trace_id``
 
 The masking runs on the message, on every extra value and once more on the serialized line, so
 tracebacks and uvicorn access lines are covered too. ``configure_logging`` also takes over the
-``uvicorn`` loggers, whose default format would otherwise bypass it.
+``uvicorn`` loggers, whose default format would otherwise bypass it, and makes uvicorn access
+lines carry the **path only**: the query string is dropped (P3-01 R11), so the ``lat``/``lng`` of
+``/address/lookup`` and ``/tickets/nearby`` never reach a log.
 
 Exception: the dev ``ConsoleSmsSender`` prints the OTP on purpose when ``APP_ENV=local``
 (CLAUDE.md §9); it must write through its own explicit channel, not through this formatter.
@@ -143,6 +145,38 @@ class JsonFormatter(logging.Formatter):
 
 _HANDLER_MARK = "_citypulse_handler"
 _UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
+ACCESS_LOGGER = "uvicorn.access"
+#: Position of the request target in uvicorn's access record args
+#: ``(client_addr, method, full_path, http_version, status_code)``.
+_ACCESS_PATH_ARG = 2
+
+
+def strip_query(target: str) -> str:
+    """``/api/civic/tickets/nearby?lat=30.1&lng=31.2`` → ``/api/civic/tickets/nearby``."""
+    return target.split("?", 1)[0].split("#", 1)[0]
+
+
+class PathOnlyAccessFilter(logging.Filter):
+    """Drops the query string from uvicorn access lines (path only, every service)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) > _ACCESS_PATH_ARG:
+            target = args[_ACCESS_PATH_ARG]
+            if isinstance(target, str) and ("?" in target or "#" in target):
+                record.args = (
+                    *args[:_ACCESS_PATH_ARG],
+                    strip_query(target),
+                    *args[_ACCESS_PATH_ARG + 1 :],
+                )
+        return True
+
+
+def install_path_only_access_log() -> None:
+    """Add :class:`PathOnlyAccessFilter` to ``uvicorn.access`` once (idempotent)."""
+    access = logging.getLogger(ACCESS_LOGGER)
+    if not any(isinstance(f, PathOnlyAccessFilter) for f in access.filters):
+        access.addFilter(PathOnlyAccessFilter())
 
 
 def configure_logging(
@@ -167,13 +201,18 @@ def configure_logging(
         uv_logger = logging.getLogger(name)
         uv_logger.handlers.clear()
         uv_logger.propagate = True
+    install_path_only_access_log()
 
 
 __all__ = [
+    "ACCESS_LOGGER",
     "REDACTED",
     "SENSITIVE_KEYS",
     "JsonFormatter",
+    "PathOnlyAccessFilter",
     "configure_logging",
+    "install_path_only_access_log",
     "redact",
     "redact_text",
+    "strip_query",
 ]
