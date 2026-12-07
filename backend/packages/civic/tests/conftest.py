@@ -11,7 +11,7 @@ import asyncio
 import os
 import secrets
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn
@@ -21,6 +21,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from docker.errors import DockerException  # type: ignore[import-untyped]
+from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -177,3 +178,36 @@ def manifest_path() -> Path:
 @pytest.fixture
 def docker_missing() -> Callable[[str], NoReturn]:
     return no_docker
+
+
+# ---------------------------------------------------------------- Redis (P3-01)
+@dataclass(frozen=True)
+class RedisServer:
+    host: str
+    port: int
+
+
+@pytest.fixture(scope="session")
+def redis_server() -> Iterator[RedisServer]:
+    """One ``redis:8.10`` container for the whole civic test session (shared by every file)."""
+    try:
+        docker.from_env().ping()
+    except DockerException as exc:
+        no_docker(type(exc).__name__)
+    container = DockerContainer("redis:8.10").with_exposed_ports(6379)
+    with container:
+        deadline = time.monotonic() + 60
+        while container.exec(["redis-cli", "ping"]).exit_code != 0:
+            if time.monotonic() > deadline:
+                pytest.fail("Redis did not start")
+            time.sleep(0.2)
+        yield RedisServer(container.get_container_host_ip(), int(container.get_exposed_port(6379)))
+
+
+@pytest.fixture
+async def redis(redis_server: RedisServer) -> AsyncIterator[Redis]:
+    """An empty database on the shared server, decoded like the services' clients."""
+    client = Redis(host=redis_server.host, port=redis_server.port, decode_responses=True)
+    await client.flushdb()
+    yield client
+    await client.aclose()

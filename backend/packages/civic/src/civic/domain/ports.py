@@ -1,0 +1,46 @@
+"""Ports of the civic intake kernel (P3-01 R0). Implemented in ``civic.adapters``.
+
+Imported by the Civic API (P3-01), the ``civic.intake`` worker (P3-02) and the edge-case suites
+(P3-05): change a signature only together with them.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Protocol
+from uuid import UUID
+
+from civic.domain.geo import NearbyRow
+from civic.domain.receipts import Receipt
+
+
+@dataclass(frozen=True, slots=True)
+class Category:
+    """An active report category (``civic.categories``)."""
+
+    id: int
+    code: str
+    name: str
+    department_id: int
+    sla_hours: int
+    sort_order: int
+
+
+class NearbyFinder(Protocol):
+    async def find_open_nearby(
+        self, *, lat: float, lng: float, category_id: int
+    ) -> NearbyRow | None: ...
+
+
+class ReceiptStore(Protocol):
+    async def get(self, receipt_id: UUID) -> Receipt | None: ...
+    async def mark_accepted(self, receipt_id: UUID, ticket_id: UUID) -> None: ...
+    async def mark_merged(self, receipt_id: UUID, ticket_id: UUID) -> None: ...
+    async def mark_failed(self, receipt_id: UUID, failure_code: str) -> None: ...
+
+
+class CategoryCatalog(Protocol):
+    async def active(self) -> list[Category]: ...
+
+
+__all__ = ["Category", "CategoryCatalog", "NearbyFinder", "NearbyRow", "ReceiptStore"]
