@@ -5,7 +5,7 @@ SHELL := bash
 .DEFAULT_GOAL := help
 S := infra/scripts
 
-.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration
+.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration load-qa52
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -72,3 +72,6 @@ openapi: ## Export docs/api/openapi-*.json from the services
 
 test-integration: ## Cross-boundary tests (testcontainers; needs Docker)
 	cd backend && uv run pytest -q -m integration tests/integration
+
+load-qa52: ## QA 5.2 k6 spike + faults + 0-lost check: make load-qa52 ARGS="--duration 2m --faults 20,40,70,90"
+	bash tests/load/run-qa52.sh $(ARGS)
