@@ -6,8 +6,13 @@ Life of an entry:
 2. The handler commits its own transaction and returns → ``XACK``.
 3. The handler raises → no ACK. The entry stays pending; once idle for ``min_idle_ms`` the
    reclaimer takes it with ``XAUTOCLAIM`` (delivery 2, 3, …), whichever worker it belonged to.
-4. Delivery ``max_deliveries`` fails → dead letter + ACK, then ``on_dead``. Malformed entries and
-   unknown schema versions are dead-lettered at once, because a retry cannot fix them (SAD §4.6).
+4. Delivery ``max_deliveries`` fails → dead letter + ACK, then ``on_dead``. Malformed entries,
+   unknown schema versions and handlers raising :class:`PermanentError` are dead-lettered at once,
+   because a retry cannot fix them (SAD §4.6).
+
+A consumer may pass ``scrub``: it gets the raw fields before the dead-letter copy and returns the
+fields to keep plus whether the original entry must also be deleted (D6-8: no OTP code may stay
+in ``notify.outbound`` or its ``.dlq``). Without ``scrub`` the entry is copied unchanged.
 
 Entries being held are kept fresh with ``XCLAIM … 0 <ids> JUSTID`` (resets the idle time, leaves
 the delivery count alone), so a handler slower than ``min_idle_ms`` is not run a second time.
@@ -48,6 +53,13 @@ class HandlerContext:
 
 Handler = Callable[[Envelope, HandlerContext], Awaitable[None]]
 DeadHook = Callable[[Envelope], Awaitable[None]]
+#: ``scrub(fields) -> (fields to dead-letter, delete the original entry?)``. If it raises, the
+#: dead letter keeps no ``data`` and the original is deleted (fail closed).
+Scrubber = Callable[[Mapping[str, str]], tuple[Mapping[str, str], bool]]
+
+
+class PermanentError(Exception):
+    """Raised by a handler when no retry can succeed: the entry is dead-lettered at once."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +74,8 @@ class Consumer:
     versions: frozenset[int] = frozenset({1})
     #: Called once after the entry was dead-lettered, if its envelope could be parsed.
     on_dead: DeadHook | None = None
+    #: Optional redaction of the dead-letter copy (see the module docstring).
+    scrub: Scrubber | None = None
 
     def __post_init__(self) -> None:
         if self.concurrency < 1 or self.batch < 1:
@@ -303,7 +317,7 @@ class ConsumerRunner:
                 error=exc,
                 deliveries=held.deliveries,
             )
-            if held.deliveries >= self._config.max_deliveries:
+            if isinstance(exc, PermanentError) or held.deliveries >= self._config.max_deliveries:
                 await self._bury(held, envelope, exc, held.deliveries)
             return
         await self._redis.xack(self.consumer.stream, self.consumer.group, held.entry_id)
@@ -311,14 +325,16 @@ class ConsumerRunner:
     async def _bury(
         self, held: _Held, envelope: Envelope | None, error: Exception, deliveries: int
     ) -> None:
+        fields, delete_source = self._scrubbed(held)
         await dead_letter(
             self._redis,
             stream=self.consumer.stream,
             group=self.consumer.group,
             entry_id=held.entry_id,
-            fields=held.fields,
+            fields=fields,
             error=type(error).__name__,
             deliveries=deliveries,
+            delete_source=delete_source,
         )
         self._log(
             logging.ERROR,
@@ -334,6 +350,15 @@ class ConsumerRunner:
         except Exception as exc:
             self._log(logging.ERROR, "on_dead failed", entry_id=held.entry_id, error=exc)
 
+    def _scrubbed(self, held: _Held) -> tuple[Mapping[str, str], bool]:
+        if self.consumer.scrub is None:
+            return held.fields, False
+        try:
+            return self.consumer.scrub(held.fields)
+        except Exception as exc:
+            self._log(logging.ERROR, "scrub failed", entry_id=held.entry_id, error=exc)
+            return {k: v for k, v in held.fields.items() if k != "data"}, True
+
     def _log(
         self, level: int, message: str, *, error: Exception | None = None, **extra: Any
     ) -> None:
@@ -348,7 +373,9 @@ __all__ = [
     "DeadHook",
     "Handler",
     "HandlerContext",
+    "PermanentError",
     "RuntimeConfig",
+    "Scrubber",
     "UnsupportedVersionError",
     "WorkerLostError",
 ]

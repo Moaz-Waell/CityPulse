@@ -10,15 +10,17 @@ import 'package:citypulse_mobile/core/network/problem.dart';
 import 'package:citypulse_mobile/core/network/problem_mapper.dart';
 import 'package:citypulse_mobile/features/auth/domain/login_failure.dart';
 import 'package:citypulse_mobile/features/auth/presentation/controllers/login_controller.dart';
+import 'package:citypulse_mobile/features/auth/presentation/controllers/reset_flow_controller.dart';
+import 'package:citypulse_mobile/features/auth/presentation/widgets/ascii_digits_formatter.dart';
+import 'package:citypulse_mobile/features/onboarding/account/presentation/controllers/signup_flow_controller.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
-/// Sign-up arrives in P2-04; the row stays hidden until then.
-const kSignUpEnabled = false;
+/// Sign-up (P2-04): the "Create account" row.
+const kSignUpEnabled = true;
 
 /// `/login` (P1-05 R4): phone + password → `POST /api/identity/auth/login`.
 /// On success the session changes and the router redirects by role.
@@ -77,7 +79,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 autofillHints: const [AutofillHints.telephoneNumber],
                 // Digits read left-to-right in Arabic too.
                 textDirection: TextDirection.ltr,
-                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s\-().]'))],
+                // Arabic-Indic / Persian digits → ASCII (the server accepts ASCII only).
+                inputFormatters: [AsciiDigitsFormatter.phone()],
                 decoration: InputDecoration(
                   labelText: l10n.loginPhoneLabel,
                   hintText: l10n.loginPhoneHint,
@@ -115,9 +118,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 expand: true,
                 onPressed: _submit,
               ),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: CpButton(
+                  key: const Key('login.forgot'),
+                  label: l10n.resetForgotPassword,
+                  variant: CpButtonVariant.ghost,
+                  onPressed: () {
+                    ref.read(resetFlowControllerProvider.notifier).start();
+                    unawaited(context.push(Routes.resetPhone));
+                  },
+                ),
+              ),
               if (kSignUpEnabled) ...[
                 const SizedBox(height: CpSpace.s4),
-                CpButton(label: l10n.loginSignUpPrompt, variant: CpButtonVariant.ghost, expand: true, onPressed: null),
+                CpButton(
+                  key: const Key('login.signup'),
+                  label: l10n.loginSignUpPrompt,
+                  variant: CpButtonVariant.secondary,
+                  expand: true,
+                  onPressed: () {
+                    ref.read(signupFlowControllerProvider.notifier).start();
+                    unawaited(context.push(Routes.signup));
+                  },
+                ),
               ],
               if (kDebugMode) ...[
                 const SizedBox(height: CpSpace.s8),

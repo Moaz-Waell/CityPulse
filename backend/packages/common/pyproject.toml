@@ -8,6 +8,7 @@ dependencies = [
     "pydantic-settings",
     "pyjwt[crypto]",
     "httpx",
+    "boto3>=1.44.17",
 ]
 
 [build-system]

@@ -76,7 +76,7 @@ def test_login_validation_is_problem_json(api: TestClient) -> None:
     resp = api.post(f"{PREFIX}/auth/login", json={"phone_number": "01000000001"})
     body = problem(resp, 422, "VALIDATION_FAILED")
     assert "01000000001" not in resp.text
-    assert body["errors"][0]["field"] == "body.password"
+    assert body["errors"][0]["field"] == "password"
 
 
 def test_login_audit_has_no_password_and_masked_phone(api: TestClient, world: World) -> None:

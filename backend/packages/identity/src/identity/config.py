@@ -31,6 +31,13 @@ class Settings(BaseServiceSettings):
     argon2_memory_cost_kib: int = 65536
     argon2_parallelism: int = 4
 
+    # --- Reverse geocoding (ADR-012, SAD Table 4.12); provider + contact email are shared settings.
+    nominatim_base_url: str = "https://nominatim.openstreetmap.org"
+    geocoder_timeout_s: float = 2.0
+    geocoder_retries: int = 1
+    geocoder_breaker_threshold: int = 5
+    geocoder_breaker_open_s: float = 30.0
+
     # --- identity.cli seed-users (compose job seed-identity)
     seed_user_password: SecretStr | None = None
 

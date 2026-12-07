@@ -4,8 +4,23 @@ Service-neutral plumbing shared by ``worker.civic``, ``worker.identity`` and ``w
 it must not import any service package (import-linter contract 5d).
 """
 
-from worker.runtime.consumer import Consumer, HandlerContext, RuntimeConfig
+from worker.runtime.consumer import (
+    Consumer,
+    HandlerContext,
+    PermanentError,
+    RuntimeConfig,
+    Scrubber,
+)
 from worker.runtime.registry import Registry, WorkerRuntime
 from worker.runtime.timers import Timer
 
-__all__ = ["Consumer", "HandlerContext", "Registry", "RuntimeConfig", "Timer", "WorkerRuntime"]
+__all__ = [
+    "Consumer",
+    "HandlerContext",
+    "PermanentError",
+    "Registry",
+    "RuntimeConfig",
+    "Scrubber",
+    "Timer",
+    "WorkerRuntime",
+]

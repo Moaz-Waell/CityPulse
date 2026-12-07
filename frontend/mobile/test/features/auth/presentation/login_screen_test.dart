@@ -83,9 +83,20 @@ void main() {
     expect(field().obscureText, isFalse);
   });
 
-  testWidgets('no sign-up row while the feature flag is off', (tester) async {
+  testWidgets('P2-04: "Create account" and "Forgot password?" are shown', (tester) async {
     await _pumpLogin(tester);
-    expect(kSignUpEnabled, isFalse);
-    expect(find.text('New to CityPulse? Create an account'), findsNothing);
+    expect(kSignUpEnabled, isTrue);
+    expect(find.text('New to CityPulse? Create an account'), findsOneWidget);
+    expect(find.text('Forgot password?'), findsOneWidget);
+  });
+
+  testWidgets('P2-04: Arabic-Indic digits typed in the phone field are sent as ASCII', (tester) async {
+    final identity = await _pumpLogin(tester);
+    identity.loginReply = FakeReply.problem(401, ProblemCodes.invalidCredentials);
+    // ٠١٠٠٠٠٠٠٠٠٩ (Arabic-Indic digits)
+    await _signIn(tester, phone: '٠١٠٠٠٠٠٠٠٠٩');
+    final field = tester.widget<TextField>(find.byKey(const Key('login.phone')));
+    expect(field.controller!.text, '01000000009');
+    expect(find.text('Phone number or password is wrong.'), findsOneWidget);
   });
 }

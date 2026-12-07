@@ -5,6 +5,340 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/identity/otp/request": {
+      "post": {
+        "tags": [
+          "Onboarding"
+        ],
+        "summary": "Send a one-time code by SMS (sign-up or password reset)",
+        "description": "Public. Queues a 6-digit code (valid 300 s) on `notify.outbound`.\n\n409 `PHONE_ALREADY_REGISTERED` (SIGNUP for a registered phone); 429 `OTP_LIMIT` (a code for\nthe same phone and purpose in the last 60 s, or 5 codes for the phone in the last hour; see\n`Retry-After`). RESET for a phone with no account answers the same 202 and sends nothing.",
+        "operationId": "request_otp_api_identity_otp_request_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OtpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpRequestResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/identity/signup": {
+      "post": {
+        "tags": [
+          "Onboarding"
+        ],
+        "summary": "Create a citizen account with a verified phone number",
+        "description": "Public. Role CITIZEN, `kyc_status` UNVERIFIED; returns a session like login.\n\n422 `OTP_INVALID` (unknown/used code, other phone or purpose, wrong code); 410 `OTP_EXPIRED`;\n429 `OTP_ATTEMPTS_EXCEEDED` (5 tries used); 422 `VALIDATION_FAILED` (weak password, name);\n409 `PHONE_ALREADY_REGISTERED`.",
+        "operationId": "signup_api_identity_signup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignupResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/identity/address/lookup": {
+      "get": {
+        "tags": [
+          "Address"
+        ],
+        "summary": "Reverse-geocode the home pin (governorate, district, street)",
+        "description": "CITIZEN. Any field may be null. 503 `GEOCODING_UNAVAILABLE` (retryable, `Retry-After`)\nwhen the provider is down or slow: the app then shows the manual fields.",
+        "operationId": "lookup_api_identity_address_lookup_get",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 31.8,
+              "minimum": 22.0,
+              "examples": [
+                30.0444
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 37.0,
+              "minimum": 24.6,
+              "examples": [
+                31.2357
+              ],
+              "title": "Lng"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressLookupResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/identity/me/address": {
+      "put": {
+        "tags": [
+          "Address"
+        ],
+        "summary": "Save the home address (pin + manual details)",
+        "description": "CITIZEN. `home` inside Egypt; governorate, district, street, building 1-100 characters;\nfloor and apartment at most 20. Returns the stored object (`GET /me` shows it too).",
+        "operationId": "put_address_api_identity_me_address_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeAddressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ]
+      }
+    },
     "/api/identity/auth/login": {
       "post": {
         "tags": [
@@ -187,6 +521,64 @@
         ]
       }
     },
+    "/api/identity/auth/password-reset": {
+      "post": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Set a new password with a RESET code; signs out every session",
+        "description": "Public. Uses an OTP from `POST /otp/request` with purpose RESET; also how a staff member\ncreated by a manager sets the first password. Revokes all the user's refresh tokens.\n\n422 `OTP_INVALID`; 410 `OTP_EXPIRED`; 429 `OTP_ATTEMPTS_EXCEEDED`; 422 `VALIDATION_FAILED`\n(weak password).",
+        "operationId": "password_reset_api_identity_auth_password_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/identity/.well-known/jwks.json": {
       "get": {
         "tags": [
@@ -257,10 +649,786 @@
           }
         ]
       }
+    },
+    "/api/identity/me/devices": {
+      "put": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Register this device's FCM token (upsert)",
+        "description": "Any role. A token already registered to another account moves to the caller.",
+        "operationId": "put_device_api_identity_me_devices_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ]
+      }
+    },
+    "/api/identity/me/devices/{fcm_token}": {
+      "delete": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Remove one of the caller's device tokens (idempotent)",
+        "description": "Any role. Only the caller's own token is removed; unknown tokens also return 204.",
+        "operationId": "delete_device_api_identity_me_devices__fcm_token__delete",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "fcm_token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "title": "Fcm Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/identity/staff": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "List staff accounts",
+        "description": "MANAGER. Workers, dispatchers and managers (never citizens), oldest first.",
+        "operationId": "list_staff_api_identity_staff_get",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "WORKER",
+                    "DISPATCHER",
+                    "MANAGER"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Create a staff account (sets its password through OTP RESET)",
+        "description": "MANAGER. The account has no usable password and `kyc_status` VERIFIED; the staff member\nsigns in after `POST /otp/request` (RESET) + `POST /auth/password-reset`.\n409 `PHONE_ALREADY_REGISTERED`.",
+        "operationId": "create_staff_api_identity_staff_post",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffUserResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/identity/staff/{user_id}": {
+      "patch": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Change a staff member's role or active flag",
+        "description": "MANAGER. A role change or a deactivation signs the user out everywhere. 404 for a citizen\nor an unknown id; 422 `VALIDATION_FAILED` when a manager changes their own role or\ndeactivates themselves.",
+        "operationId": "update_staff_api_identity_staff__user_id__patch",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffUserResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/identity/kyc/upload-urls": {
+      "post": {
+        "tags": [
+          "Onboarding"
+        ],
+        "summary": "Start an e-KYC attempt: presigned upload URLs for ID front, ID back and selfie",
+        "description": "Returns a new ``kyc_record_id`` and three 15-minute PUT URLs under\n``kyc-private/{user_id}/{kyc_record_id}/``. Creates no row. 409 ``KYC_ALREADY_VERIFIED`` /\n``KYC_IN_PROGRESS``.",
+        "operationId": "upload_urls_api_identity_kyc_upload_urls_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KycUploadUrlsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ]
+      }
+    },
+    "/api/identity/kyc": {
+      "post": {
+        "tags": [
+          "Onboarding"
+        ],
+        "summary": "Submit the uploaded ID and selfie for background verification",
+        "description": "Records the attempt as PENDING and queues ``kyc.verify``; the object keys are rebuilt from\nthe token's ``sub``. 403 ``KYC_KEY_NOT_OWNED``, 409 ``KYC_IN_PROGRESS`` /\n``KYC_ALREADY_VERIFIED``, 422 ``VALIDATION_FAILED``, 503 ``SERVICE_UNAVAILABLE`` (retryable,\nnothing saved).",
+        "operationId": "submit_api_identity_kyc_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KycSubmitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KycSubmitResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ]
+      }
+    },
+    "/api/identity/kyc/status": {
+      "get": {
+        "tags": [
+          "Onboarding"
+        ],
+        "summary": "The caller's e-KYC status (poll after submitting)",
+        "description": "``rejection_code`` only when ``status`` is REJECTED. After VERIFIED the app refreshes its\ntokens to get the new ``kyc_status`` claim (D7-2).",
+        "operationId": "kyc_status_api_identity_kyc_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KycStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ]
+      }
     }
   },
   "components": {
     "schemas": {
+      "AddressLookupResponse": {
+        "properties": {
+          "governorate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Governorate"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "street": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Street"
+          }
+        },
+        "type": "object",
+        "required": [
+          "governorate",
+          "district",
+          "street"
+        ],
+        "title": "AddressLookupResponse"
+      },
+      "AddressResponse": {
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/AddressView"
+          }
+        },
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "title": "AddressResponse"
+      },
+      "AddressView": {
+        "properties": {
+          "home": {
+            "$ref": "#/components/schemas/Coordinates"
+          },
+          "governorate": {
+            "type": "string",
+            "title": "Governorate"
+          },
+          "district": {
+            "type": "string",
+            "title": "District"
+          },
+          "street": {
+            "type": "string",
+            "title": "Street"
+          },
+          "building": {
+            "type": "string",
+            "title": "Building"
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor"
+          },
+          "apartment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apartment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "home",
+          "governorate",
+          "district",
+          "street",
+          "building"
+        ],
+        "title": "AddressView"
+      },
+      "Coordinates": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "maximum": 31.8,
+            "minimum": 22.0,
+            "title": "Lat",
+            "examples": [
+              30.0444
+            ]
+          },
+          "lng": {
+            "type": "number",
+            "maximum": 37.0,
+            "minimum": 24.6,
+            "title": "Lng",
+            "examples": [
+              31.2357
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "title": "Coordinates"
+      },
+      "DeviceRequest": {
+        "properties": {
+          "fcm_token": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Fcm Token",
+            "description": "FCM registration token."
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ANDROID",
+              "IOS"
+            ],
+            "title": "Platform"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fcm_token",
+          "platform"
+        ],
+        "title": "DeviceRequest"
+      },
       "FieldError": {
         "properties": {
           "field": {
@@ -284,6 +1452,84 @@
         ],
         "title": "FieldError",
         "description": "One entry of ``errors`` on a 422 validation problem."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HomeAddressRequest": {
+        "properties": {
+          "home": {
+            "$ref": "#/components/schemas/Coordinates",
+            "description": "The pin; must be inside Egypt."
+          },
+          "governorate": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Governorate"
+          },
+          "district": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "District"
+          },
+          "street": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Street"
+          },
+          "building": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Building"
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor"
+          },
+          "apartment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apartment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "home",
+          "governorate",
+          "district",
+          "street",
+          "building"
+        ],
+        "title": "HomeAddressRequest"
       },
       "Jwk": {
         "properties": {
@@ -343,6 +1589,150 @@
           "keys"
         ],
         "title": "JwksResponse"
+      },
+      "KycStatusResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNVERIFIED",
+              "PENDING",
+              "VERIFIED",
+              "REJECTED"
+            ],
+            "title": "Status"
+          },
+          "rejection_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "UPLOAD_MISSING",
+                  "LIVENESS_FAILED",
+                  "ID_UNREADABLE",
+                  "FACE_MISMATCH",
+                  "DUPLICATE_IDENTITY"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Code",
+            "description": "Only when status is REJECTED (SAD Table 4.11)"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "updated_at"
+        ],
+        "title": "KycStatusResponse"
+      },
+      "KycSubmitRequest": {
+        "properties": {
+          "kyc_record_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kyc Record Id",
+            "description": "The id returned by POST /kyc/upload-urls"
+          },
+          "liveness": {
+            "$ref": "#/components/schemas/LivenessIn"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kyc_record_id",
+          "liveness"
+        ],
+        "title": "KycSubmitRequest"
+      },
+      "KycSubmitResponse": {
+        "properties": {
+          "kyc_record_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kyc Record Id"
+          },
+          "status": {
+            "type": "string",
+            "const": "PENDING",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kyc_record_id",
+          "status"
+        ],
+        "title": "KycSubmitResponse"
+      },
+      "KycUploadUrlsResponse": {
+        "properties": {
+          "kyc_record_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Kyc Record Id"
+          },
+          "uploads": {
+            "$ref": "#/components/schemas/KycUploads"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kyc_record_id",
+          "uploads"
+        ],
+        "title": "KycUploadUrlsResponse"
+      },
+      "KycUploads": {
+        "properties": {
+          "id_front": {
+            "$ref": "#/components/schemas/PresignedUploadOut"
+          },
+          "id_back": {
+            "$ref": "#/components/schemas/PresignedUploadOut"
+          },
+          "selfie": {
+            "$ref": "#/components/schemas/PresignedUploadOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_front",
+          "id_back",
+          "selfie"
+        ],
+        "title": "KycUploads"
+      },
+      "LivenessIn": {
+        "properties": {
+          "challenge": {
+            "type": "string",
+            "const": "BLINK",
+            "title": "Challenge"
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Completed At",
+            "description": "UTC time the blink challenge was completed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "challenge",
+          "completed_at"
+        ],
+        "title": "LivenessIn"
       },
       "LoginRequest": {
         "properties": {
@@ -452,15 +1842,13 @@
           "address": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/AddressView"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Address",
-            "description": "Home address; null until the citizen sets it (P2-01)."
+            "description": "Home address; null until the citizen sets it."
           }
         },
         "type": "object",
@@ -471,6 +1859,137 @@
           "kyc_status"
         ],
         "title": "MeResponse"
+      },
+      "OtpRequest": {
+        "properties": {
+          "phone_number": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Phone Number",
+            "description": "Egyptian mobile number; 01xxxxxxxxx or +201xxxxxxxxx (normalised to E.164).",
+            "examples": [
+              "+201000000099"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "SIGNUP",
+              "RESET"
+            ],
+            "title": "Purpose",
+            "description": "SIGNUP for a new account, RESET for a forgotten (or first staff) password."
+          }
+        },
+        "type": "object",
+        "required": [
+          "phone_number",
+          "purpose"
+        ],
+        "title": "OtpRequest"
+      },
+      "OtpRequestResponse": {
+        "properties": {
+          "otp_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Otp Id"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In",
+            "description": "Seconds the code is valid.",
+            "examples": [
+              300
+            ]
+          },
+          "resend_after": {
+            "type": "integer",
+            "title": "Resend After",
+            "description": "Seconds before a new code may be asked.",
+            "examples": [
+              60
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "otp_id",
+          "expires_in",
+          "resend_after"
+        ],
+        "title": "OtpRequestResponse"
+      },
+      "PasswordResetRequest": {
+        "properties": {
+          "otp_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Otp Id"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "description": "The 6-digit code from the SMS."
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "New Password",
+            "description": "8-128 characters with at least one letter and one digit."
+          }
+        },
+        "type": "object",
+        "required": [
+          "otp_id",
+          "code",
+          "new_password"
+        ],
+        "title": "PasswordResetRequest"
+      },
+      "PresignedUploadOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Presigned PUT URL, valid 15 minutes. Send no Authorization."
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Object key in kyc-private: {user_id}/{kyc_record_id}/<doc>.jpg"
+          },
+          "method": {
+            "type": "string",
+            "const": "PUT",
+            "title": "Method"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Headers",
+            "description": "Send exactly these headers with the PUT"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "key",
+          "method",
+          "headers",
+          "expires_at"
+        ],
+        "title": "PresignedUploadOut"
       },
       "Problem": {
         "properties": {
@@ -565,6 +2084,232 @@
         ],
         "title": "RefreshRequest"
       },
+      "SignupRequest": {
+        "properties": {
+          "otp_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Otp Id"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "description": "The 6-digit code from the SMS."
+          },
+          "full_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Full Name",
+            "description": "2-100 characters, trimmed."
+          },
+          "phone_number": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Phone Number",
+            "description": "Egyptian mobile number; 01xxxxxxxxx or +201xxxxxxxxx (normalised to E.164).",
+            "examples": [
+              "+201000000099"
+            ]
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "description": "8-128 characters with at least one letter and one digit."
+          }
+        },
+        "type": "object",
+        "required": [
+          "otp_id",
+          "code",
+          "full_name",
+          "phone_number",
+          "password"
+        ],
+        "title": "SignupRequest"
+      },
+      "SignupResponse": {
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "access_token": {
+            "type": "string",
+            "title": "Access Token",
+            "description": "RS256 JWT, valid 900 s."
+          },
+          "refresh_token": {
+            "type": "string",
+            "title": "Refresh Token",
+            "description": "Opaque, 30 days, single use (rotated on refresh)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "user",
+          "access_token",
+          "refresh_token"
+        ],
+        "title": "SignupResponse"
+      },
+      "StaffCreateRequest": {
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Full Name",
+            "description": "2-100 characters, trimmed."
+          },
+          "phone_number": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Phone Number",
+            "description": "01xxxxxxxxx or +201xxxxxxxxx."
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "WORKER",
+              "DISPATCHER",
+              "MANAGER"
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "full_name",
+          "phone_number",
+          "role"
+        ],
+        "title": "StaffCreateRequest"
+      },
+      "StaffListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StaffMemberView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Pass as ?cursor= for the next page; null at end."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "StaffListResponse"
+      },
+      "StaffMemberView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "phone_number": {
+            "type": "string",
+            "title": "Phone Number",
+            "description": "E.164."
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "WORKER",
+              "DISPATCHER",
+              "MANAGER"
+            ],
+            "title": "Role"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name",
+          "phone_number",
+          "role",
+          "is_active",
+          "created_at"
+        ],
+        "title": "StaffMemberView"
+      },
+      "StaffUpdateRequest": {
+        "properties": {
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "WORKER",
+                  "DISPATCHER",
+                  "MANAGER"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          }
+        },
+        "type": "object",
+        "title": "StaffUpdateRequest"
+      },
+      "StaffUserResponse": {
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/StaffMemberView"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user"
+        ],
+        "title": "StaffUserResponse"
+      },
       "TokenPairResponse": {
         "properties": {
           "access_token": {
@@ -625,6 +2370,46 @@
         ],
         "title": "UserSummary",
         "description": "The signed-in user, as returned by login."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
       }
     },
     "securitySchemes": {

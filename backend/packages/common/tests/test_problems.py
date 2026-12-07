@@ -9,6 +9,7 @@ from citypulse_common.problems import (
     PROBLEM_MEDIA_TYPE,
     Problem,
     ProblemException,
+    field_path,
     problem_responses,
     problem_type,
 )
@@ -43,7 +44,7 @@ def test_validation_error_is_422_with_field_errors_and_no_input_echo(client: Tes
     assert body["type"] == "https://citypulse.local/problems/validation-failed"
     assert body["retryable"] is False
     assert body["errors"] == [
-        {"field": "body.quantity", "code": "int_parsing", "message": body["errors"][0]["message"]}
+        {"field": "quantity", "code": "int_parsing", "message": body["errors"][0]["message"]}
     ]
     assert "+201012345678" not in resp.text
     assert isinstance(body["detail"], str)
@@ -96,3 +97,20 @@ def test_problem_responses_document_problem_schema() -> None:
     assert set(responses) == {401, 422}
     assert responses[422]["model"] is Problem
     assert PROBLEM_MEDIA_TYPE in responses[422]["content"]
+
+
+@pytest.mark.parametrize(
+    ("loc", "field"),
+    [
+        (("body", "quantity"), "quantity"),
+        (("body", "home", "lat"), "home.lat"),
+        (("body", "items", 0, "name"), "items.0.name"),
+        (("query", "lat"), "lat"),
+        (("path", "user_id"), "user_id"),
+        (("header", "idempotency-key"), "idempotency-key"),
+        (("body",), "body"),  # the whole body is missing or not an object
+        (("password",), "password"),  # already bare
+    ],
+)
+def test_field_path_drops_the_location_prefix(loc: tuple[object, ...], field: str) -> None:
+    assert field_path(loc) == field

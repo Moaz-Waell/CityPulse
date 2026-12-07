@@ -4,6 +4,7 @@ import 'package:citypulse_mobile/app/app_settings.dart';
 import 'package:citypulse_mobile/app/router/app_router.dart';
 import 'package:citypulse_mobile/core/design_system/cp_theme.dart';
 import 'package:citypulse_mobile/core/l10n/gen/app_localizations.dart';
+import 'package:citypulse_mobile/core/notifications/push_registration.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,6 +15,8 @@ class CityPulseApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
+    // Push (P2-05 R7): device registration follows the session; a tapped KYC notification opens its screen.
+    ref.listen(pushOpenedEventsProvider, (_, next) => next.value == null ? null : router.go(next.value!.route));
     final locale = ref.watch(appLocaleProvider);
     final arabic = (locale ?? PlatformDispatcher.instance.locale).languageCode == 'ar';
 

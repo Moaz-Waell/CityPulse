@@ -15,7 +15,7 @@ and once per app: ``install_problem_handlers(app)``.
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from http import HTTPStatus
 from typing import Any
 
@@ -173,6 +173,22 @@ async def _handle_problem(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+#: Request locations FastAPI puts first in a validation error's ``loc`` (dropped from ``field``).
+_LOCATIONS = frozenset({"body", "query", "path", "header", "cookie"})
+
+
+def field_path(loc: Sequence[Any]) -> str:
+    """``("body", "home", "lat")`` → ``"home.lat"``; ``("query", "lat")`` → ``"lat"``.
+
+    Bare field path, nested parts joined with ``.`` (decided in the P2-01 architect review).
+    When the location itself is the error (e.g. a missing JSON body, ``("body",)``), it is kept.
+    """
+    parts = [str(part) for part in loc]
+    if len(parts) > 1 and parts[0] in _LOCATIONS:
+        parts = parts[1:]
+    return ".".join(parts)
+
+
 async def _handle_validation(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(
         exc, RequestValidationError
@@ -180,7 +196,7 @@ async def _handle_validation(request: Request, exc: Exception) -> JSONResponse:
         raise exc
     errors = [
         FieldError(
-            field=".".join(str(part) for part in err.get("loc", ())),
+            field=field_path(err.get("loc", ())),
             code=str(err.get("type", "invalid")),
             message=str(err.get("msg", "Invalid value")),
         )

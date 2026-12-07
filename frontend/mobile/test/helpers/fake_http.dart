@@ -6,26 +6,41 @@ import 'package:dio/dio.dart';
 
 /// What the fake server answers for one request.
 class FakeReply {
-  const new(this.status, this.text, {this.contentType = 'application/json', this.networkError = false, this.delay = Duration.zero});
+  const new(
+    this.status,
+    this.text, {
+    this.contentType = 'application/json',
+    this.networkError = false,
+    this.delay = Duration.zero,
+    this.headers = const {},
+  });
 
   new json(int status, Object? body, {Duration delay = Duration.zero}) : this(status, jsonEncode(body), delay: delay);
 
   /// problem+json body (RFC 9457 + `code`, `trace_id`, `retryable`).
-  new problem(int status, String code, {bool retryable = false, Map<String, Object?> extra = const {}, Duration delay = Duration.zero})
-    : this(
-        status,
-        jsonEncode({
-          'type': 'https://citypulse.local/problems/${code.toLowerCase().replaceAll('_', '-')}',
-          'title': code,
-          'status': status,
-          'code': code,
-          'trace_id': 'trace-$status',
-          'retryable': retryable,
-          ...extra,
-        }),
-        contentType: 'application/problem+json',
-        delay: delay,
-      );
+  /// [headers] e.g. `{'Retry-After': '42'}`.
+  new problem(
+    int status,
+    String code, {
+    bool retryable = false,
+    Map<String, Object?> extra = const {},
+    Duration delay = Duration.zero,
+    Map<String, String> headers = const {},
+  }) : this(
+         status,
+         jsonEncode({
+           'type': 'https://citypulse.local/problems/${code.toLowerCase().replaceAll('_', '-')}',
+           'title': code,
+           'status': status,
+           'code': code,
+           'trace_id': 'trace-$status',
+           'retryable': retryable,
+           ...extra,
+         }),
+         contentType: 'application/problem+json',
+         delay: delay,
+         headers: headers,
+       );
 
   const new noContent() : this(204, '');
 
@@ -40,6 +55,9 @@ class FakeReply {
   final String contentType;
   final bool networkError;
   final Duration delay;
+
+  /// Extra response headers.
+  final Map<String, String> headers;
 }
 
 typedef FakeHandler = FutureOr<FakeReply> Function(RequestOptions request);
@@ -66,6 +84,7 @@ class FakeAdapter implements HttpClientAdapter {
       reply.status,
       headers: {
         Headers.contentTypeHeader: [reply.contentType],
+        for (final h in reply.headers.entries) h.key.toLowerCase(): [h.value],
       },
     );
   }

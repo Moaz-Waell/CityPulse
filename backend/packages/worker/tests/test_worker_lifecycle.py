@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import queue
@@ -47,6 +48,10 @@ def _send_stop(proc: subprocess.Popen[str]) -> None:
 def test_worker_starts_and_stops_on_signal(tmp_path: Path) -> None:
     for name in ("identity_svc", "civic_svc", "emergency_archive"):
         (tmp_path / f"{name}_password").write_text("test")
+    for name in ("aes_key", "hmac_key"):  # identity module: kyc.verify vault (P2-02)
+        (tmp_path / name).write_text(base64.b64encode(os.urandom(32)).decode())
+    (tmp_path / "minio_root_user").write_text("test-user")
+    (tmp_path / "minio_root_password").write_text("test-password-123")
     env = {
         **os.environ,
         "PYTHONUNBUFFERED": "1",
@@ -75,7 +80,7 @@ def test_worker_starts_and_stops_on_signal(tmp_path: Path) -> None:
         record = json.loads(started[-1])
         assert record["service"] == "worker"
         assert record["modules"] == ["civic", "identity", "emergency"]
-        assert record["consumers"] == 0
+        assert record["consumers"] == 2  # identity: kyc.verify (P2-02) + notify.outbound (P2-03)
         assert record["timers"] == ["dlq-trim"]
 
         time.sleep(0.5)

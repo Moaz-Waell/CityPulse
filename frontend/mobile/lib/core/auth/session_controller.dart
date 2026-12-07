@@ -59,26 +59,36 @@ class SessionController extends _$SessionController implements AccessTokenSource
   /// `ACCOUNT_DISABLED`, `VALIDATION_FAILED`, `NETWORK_UNAVAILABLE`, …).
   /// [phoneNumber] is sent as given; the server normalises it to E.164.
   Future<void> login(String phoneNumber, String password) async {
-    final store = ref.read(sessionStoreProvider);
     final response = await ref.read(sessionApiProvider).login(LoginRequest(phoneNumber: phoneNumber, password: password));
+    await adoptSession(accessToken: response.accessToken, refreshToken: response.refreshToken, user: response.user);
+  }
+
+  /// Starts a session from tokens another endpoint issued (P2-04:
+  /// `POST /api/identity/signup` → 201 `{user, access_token, refresh_token}`).
+  /// Same storage and state as a successful [login]: refresh token + `user`
+  /// JSON to [SessionStore], access token in memory only, state signed in (the
+  /// router then redirects by role / KYC status). Throws a [Problem] and stays
+  /// signed out if the role is unknown.
+  Future<void> adoptSession({required String accessToken, required String refreshToken, required UserSummary user}) async {
+    final store = ref.read(sessionStoreProvider);
     _generation++;
-    await store.saveRefreshToken(response.refreshToken);
+    await store.saveRefreshToken(refreshToken);
     _hasRefreshToken = true;
-    _setAccessToken(response.accessToken);
+    _setAccessToken(accessToken);
     final claims = _claims;
-    final role = UserRole.fromWire(response.user.role) ?? claims?.role;
+    final role = UserRole.fromWire(user.role) ?? claims?.role;
     if (role == null) {
       await _endSession(store);
       throw const Problem(code: ProblemCodes.httpError, title: 'Unknown role');
     }
-    final user = SessionUser(
-      id: response.user.id,
-      fullName: response.user.fullName,
+    final sessionUser = SessionUser(
+      id: user.id,
+      fullName: user.fullName,
       role: role,
-      kycStatus: KycStatus.fromWire(response.user.kycStatus) ?? claims?.kycStatus ?? KycStatus.unverified,
+      kycStatus: KycStatus.fromWire(user.kycStatus) ?? claims?.kycStatus ?? KycStatus.unverified,
     );
-    await store.saveUser(user);
-    _set(SessionState.fromUser(user));
+    await store.saveUser(sessionUser);
+    _set(SessionState.fromUser(sessionUser));
     AppLog.info('session: signed in (role ${role.wire})');
   }
 
@@ -88,7 +98,12 @@ class SessionController extends _$SessionController implements AccessTokenSource
   /// Signs out locally **first** (always succeeds, also offline), then revokes
   /// the refresh token on the server, best effort (`POST /auth/logout` with an
   /// explicit Bearer: `authDio` has no auth interceptor).
+  ///
+  /// The [addBeforeSignOut] callbacks run first, before anything is cleared,
+  /// while the access token is still valid (P2-05: `DELETE /me/devices/{token}`).
+  /// A forced sign-out (refresh rejected, 401) does not run them.
   Future<void> logout() async {
+    if (state.loggedIn) await _runBeforeSignOut();
     final store = ref.read(sessionStoreProvider);
     final api = ref.read(sessionApiProvider);
     final accessToken = _accessToken;
@@ -110,6 +125,30 @@ class SessionController extends _$SessionController implements AccessTokenSource
 
   /// P0-05 name, kept for the existing screens.
   Future<void> signOut() => logout();
+
+  /// Time each [addBeforeSignOut] callback may take before sign-out goes ahead.
+  static const beforeSignOutTimeout = Duration(seconds: 3);
+
+  final List<Future<void> Function()> _beforeSignOut = [];
+
+  /// Registers [callback] to run (in registration order) at the start of a
+  /// user sign-out ([logout]). Best effort: an error or a timeout of
+  /// [beforeSignOutTimeout] is logged by type only, and sign-out goes ahead.
+  /// Returns a function that removes the callback.
+  void Function() addBeforeSignOut(Future<void> Function() callback) {
+    _beforeSignOut.add(callback);
+    return () => _beforeSignOut.remove(callback);
+  }
+
+  Future<void> _runBeforeSignOut() async {
+    for (final callback in List.of(_beforeSignOut)) {
+      try {
+        await callback().timeout(beforeSignOutTimeout);
+      } on Object catch (e) {
+        AppLog.warn('session: before-sign-out step failed (${e.runtimeType})');
+      }
+    }
+  }
 
   /// Access token valid for at least [margin] (refreshes first if needed).
   /// Used by the WebSocket client before (re-)authenticating (D6-5).

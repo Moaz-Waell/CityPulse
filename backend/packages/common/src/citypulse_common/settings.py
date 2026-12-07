@@ -91,8 +91,15 @@ class BaseServiceSettings(BaseSettings):
     redis_db: int = 0
     redis_password_secret: str = "redis_password"  # noqa: S105 - file name
 
-    # --- object storage (MinIO in every environment)
+    # --- object storage (MinIO in every environment; citypulse_common.presign)
+    #: Host the phone/browser reaches; presigned URLs are signed for it.
     storage_public_endpoint: str = "http://localhost:9000"
+    #: Internal endpoint for server-side reads (worker). Never in a URL given to a client.
+    storage_endpoint: str = "http://minio:9000"
+    storage_access_key_secret: str = "minio_root_user"  # noqa: S105 - file name
+    storage_secret_key_secret: str = "minio_root_password"  # noqa: S105 - file name
+    kyc_bucket: str = "kyc-private"
+    media_bucket: str = "media"
 
     # --- provider switches (CLAUDE.md §9)
     sms_provider: SmsProvider = SmsProvider.CONSOLE

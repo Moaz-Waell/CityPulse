@@ -25,6 +25,7 @@ abstract final class ProblemMapper {
       };
     }
     final status = response.statusCode ?? 0;
+    final retryAfter = (status == 429 || status == 503) ? parseRetryAfter(response.headers.value('retry-after')) : null;
     var data = response.data;
     if (data is String && data.trimLeft().startsWith('{')) {
       try {
@@ -34,9 +35,17 @@ abstract final class ProblemMapper {
       }
     }
     if (Problem.looksLikeProblem(data)) {
-      return Problem.fromJson(data! as Map<String, dynamic>, fallbackStatus: status);
+      return Problem.fromJson(data! as Map<String, dynamic>, fallbackStatus: status, retryAfter: retryAfter);
     }
-    return Problem.http(status);
+    return Problem.http(status, retryAfter: retryAfter);
+  }
+
+  /// `Retry-After` as delta-seconds (the form CityPulse services send).
+  /// The HTTP-date form, negative or non-numeric values → `null`.
+  static int? parseRetryAfter(String? value) {
+    if (value == null) return null;
+    final seconds = int.tryParse(value.trim());
+    return seconds == null || seconds < 0 ? null : seconds;
   }
 
   /// Plain-language message for [p], by `code` first, then by status.
