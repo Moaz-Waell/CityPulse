@@ -100,7 +100,23 @@ docker compose logs emergency worker | grep -E "\+20[0-9]{9}|a=candidate|v=0|eyJ
 cd frontend/web && npm run lint && npm run typecheck && npm test -- --run && npm run build
   eslint 0 warnings · tsc ok · Test Files 27 passed, Tests 328 passed · ✓ built in 2.21s
 ```
-AC2 queries (alert `fe82fd26-3290-43e5-b6a7-f1922294fee4`):
+AC2 queries (alert `fe82fd26-3290-43e5-b6a7-f1922294fee4`), run with
+`docker compose exec -T postgres psql -U postgres -d citypulse_db -c "…"`:
+```sql
+SELECT id, status, branch, last_event_seq, created_at, acknowledged_at, dispatched_at, on_scene_at,
+       closed_at, reporter_phone IS NOT NULL AS phone_kept
+  FROM emergency.emergencies WHERE id = 'fe82fd26-3290-43e5-b6a7-f1922294fee4';
+SELECT from_status, to_status, changed_at FROM emergency.emergency_status_history
+ WHERE emergency_id = 'fe82fd26-3290-43e5-b6a7-f1922294fee4' ORDER BY changed_at;
+SELECT emergency_id, point_count, ST_NPoints(trail::geometry) AS npoints, started_at, ended_at
+  FROM emergency.emergency_tracks WHERE emergency_id = 'fe82fd26-3290-43e5-b6a7-f1922294fee4';
+SELECT action, target_type, details FROM emergency.audit_log
+ WHERE target_id = 'fe82fd26-3290-43e5-b6a7-f1922294fee4' ORDER BY id;
+```
+```bash
+docker compose exec -T redis sh -c "REDISCLI_AUTH=\$(cat /run/secrets/redis_password) redis-cli EXISTS emergency:trail:fe82fd26-3290-43e5-b6a7-f1922294fee4"
+```
+Results:
 ```text
 emergencies: CLOSED | AMBULANCE | last_event_seq 6 | created 23:25:14.557 | ack 23:25:51.103 |
              dispatched 23:25:52.847 | on_scene 23:25:54.611 | closed 23:26:04.437 | phone_kept t
@@ -128,7 +144,7 @@ Not needed: Shahd's laptop ran the stack (AC2–AC6 above).
 | 1 | `from test_call_service import …` failed | pytest runs with `--import-mode=importlib` | Fake-voice tests merged into `test_call_service.py`; integration helpers in `tests/support/emergency_harness.py` |
 | 2 | `test_migrations_all::test_runtime_logins_find_their_tables[emergency]` failed only in the full run | My integration tests left rows in the shared session database | `archive` fixture truncates the 5 emergency tables before and after (civic pattern) |
 | 3 | Pub/Sub capture in the webrtc test was empty | `get_message(ignore_subscribe_messages=True)` returns `None` for the subscribe ack too, ending the loop | Stop on 3 quiet reads instead of the first `None` |
-| 4 | Live: Sara and Nour got `401 INVALID_CREDENTIALS` with the seed password; my driver later hit `429` on login | Their passwords were changed on this laptop's database; the driver logged in once per action | Used Ali (and Dina) for every live check; the driver now does all four actions on one login |
+| 4 | Live: the seed password returns `401 INVALID_CREDENTIALS` for Sara and Nour on this laptop (Ali, Dina, Karim and Mona log in fine); my driver later hit `429` on login | Cause not checked (`seed-identity` last ran 9 h before; Nour arrived with P3-06, so she may not be seeded in this database). The `429` was from the driver logging in once per action | Used Ali (and Dina) for every live check; the driver now does all four actions on one login. Re-running `seed-identity` may fix Sara/Nour |
 | 5 | AC5: a timed `SIGKILL` landed after the burst (18 events drained in ~100 ms) | Archive handlers are fast | Deterministic crash: an admin `LOCK TABLE emergency_status_history` held 20 s, worker started (4 handlers blocked), `docker compose pause redis`, lock released (transactions commit, `XACK` cannot), `docker compose kill -s KILL worker`, unpause, start → redelivery after `min_idle` 60 s |
 | 6 | Note 6 asked to switch `VOICE_PROVIDER` through `.env` | Reading `.env` is denied in this session, so I could not edit it safely | `VOICE_PROVIDER=webrtc docker compose up -d emergency` (a shell variable overrides `.env` in compose interpolation; `compose.yaml` unchanged), verified with `printenv` = `webrtc`, then `docker compose up -d emergency` back to `fake`. The variable switched is **`VOICE_PROVIDER`** |
 | 7 | `main.py` briefly had CRLF endings | A Python `write_text` on Windows | Converted back to LF before committing |
@@ -142,7 +158,8 @@ Not needed: Shahd's laptop ran the stack (AC2–AC6 above).
 | 4 | Relays of `offer`/`answer`/`ice` check the alert with one `HGETALL`, then publish (not atomic with a status change) | A frame racing a hangup may still be relayed; clients ignore frames for a call they ended | None |
 | 5 | The `audit_log` guard `details->>'source_event_id'` has no index | One sequential scan of `audit_log` per dispatcher/call event | M4: expression index (migration, Moaz) |
 | 6 | A dead letter whose `data` is not a JSON object keeps no `data` at all (scrub fails closed) | That entry cannot be replayed (it could not be parsed anyway) | None |
-| 7 | Main-stream entries still hold `reporter_phone` in their snapshot until `MAXLEN` trimming (unchanged design, Table 4.8) | Redis-only, trimmed | Already listed as M4 technical debt in ADR-011 |
+| 7 | **R8 gap:** when an alert reaches a final state during a call, the kernel's `end_for_final` ends the call inside the lifecycle `mutate` (`emergency_state_machine.apply`), not through `CallService` | No `call status` log line for those `ALERT_FINAL` / `COMPLETED` endings (the `CALL_STATUS` event, `call.updated` and both `call.hangup`s are still sent and archived) | P4-01 B / kernel: log `call status` in the lifecycle path when its `Change` sets `call_status`, or let `CallService` observe it |
+| 8 | Main-stream entries still hold `reporter_phone` in their snapshot until `MAXLEN` trimming (unchanged design, Table 4.8) | Redis-only, trimmed | Already listed as M4 technical debt in ADR-011 |
 
 ## 7. Manual human steps needed
 - None. To try webrtc locally see §10 "Switching `VOICE_PROVIDER`".
