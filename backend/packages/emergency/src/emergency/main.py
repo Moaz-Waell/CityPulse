@@ -26,7 +26,8 @@ from emergency.adapters.realtime.pubsub import listen_dispatch
 from emergency.adapters.realtime.redis_client import RealtimeRedis, create_redis
 from emergency.adapters.realtime.signal import RedisSignalStore
 from emergency.adapters.realtime.tracking import RedisTrackStore
-from emergency.api import console_ws, health, lifecycle, sos, track_ws
+from emergency.adapters.voice_fake import FakeVoice
+from emergency.api import call, console_ws, health, lifecycle, sos, track_ws
 from emergency.api.deps import (
     LIFECYCLE_SERVICE_ATTR,
     SOS_SERVICE_ATTR,
@@ -35,6 +36,7 @@ from emergency.api.deps import (
 from emergency.api.ws_hub import WsHub
 from emergency.config import Settings, get_settings
 from emergency.domain.alerts import EmergencyError
+from emergency.domain.call_service import CallService, VoiceMode, parse_ice_servers
 from emergency.domain.intake import AudioSigner, SosService
 from emergency.domain.lifecycle import LifecycleService
 from emergency.domain.ports import HistoryReader, NullCallSignalling
@@ -57,6 +59,7 @@ async def dispatch_listener(app: FastAPI) -> None:
 
 BACKGROUND_TASKS.append(dispatch_listener)  # P4-02
 BACKGROUND_TASKS.append(console_ws.signal_sweep)  # P4-02
+BACKGROUND_TASKS.append(call.call_deadlines)  # P4-03
 
 # One tag per L3 controller (SAD Table 3.5, CLAUDE.md §4.1).
 OPENAPI_TAGS: list[dict[str, Any]] = [
@@ -124,6 +127,22 @@ def install_services(
     setattr(app.state, LIFECYCLE_SERVICE_ATTR, LifecycleService(store, history, signer))
 
 
+def install_calls(app: FastAPI, settings: Settings, ice_servers: list[dict[str, Any]]) -> None:
+    """P4-03: the FR-13 :class:`CallService` as ``call_service`` and ``call_signalling``."""
+    mode = VoiceMode(settings.voice_provider.value)
+    service = CallService(
+        app.state.alert_store,
+        app.state.dispatch_bus,
+        mode=mode,
+        ice_servers=ice_servers,
+        delivery_timeout_s=settings.call_delivery_timeout_s,
+        ring_timeout_s=settings.call_ring_timeout_s,
+        fake_voice=FakeVoice() if mode is VoiceMode.FAKE else None,
+    )
+    setattr(app.state, call.CALL_SERVICE_ATTR, service)
+    app.state.call_signalling = service
+
+
 def create_app(
     settings: Settings | None = None,
     *,
@@ -142,6 +161,7 @@ def create_app(
     """
     settings = settings or get_settings()
     configure_logging(settings.service_name, settings.log_level)
+    ice_servers = parse_ice_servers(settings.webrtc_ice_servers)  # P4-03: fail fast at startup
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -150,6 +170,7 @@ def create_app(
         install_websockets(app, realtime)  # P4-02
         reader = history or SqlHistoryReader(settings.database_url)
         install_services(app, app.state.alert_store, reader, signer or PresignAudioSigner(settings))
+        install_calls(app, settings, ice_servers)  # P4-03
         async with AsyncExitStack() as stack:
             if keys is not None:
                 set_key_source(app, keys)
@@ -183,6 +204,7 @@ def create_app(
     app.include_router(health.router)
     app.include_router(sos.router, prefix=API_PREFIX)  # P4-01: before lifecycle (static paths)
     app.include_router(lifecycle.router, prefix=API_PREFIX)  # P4-01
+    app.include_router(call.router, prefix=API_PREFIX)  # P4-03: POST /{id}/call
     app.include_router(track_ws.router)  # P4-02: /ws/emergency/{id}/track
     app.include_router(console_ws.router)  # P4-02: /ws/emergency/console
     return app

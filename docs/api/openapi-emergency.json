@@ -1464,6 +1464,114 @@
           }
         }
       }
+    },
+    "/api/emergency/{id}/call": {
+      "post": {
+        "tags": [
+          "Call"
+        ],
+        "summary": "Start an in-app voice call with the reporter (FR-13, ADR-011)",
+        "description": "DISPATCHER. Unknown alert → 404 `EMERGENCY_NOT_FOUND`; final → 409 `ALERT_FINAL`; a call\nQUEUED/RINGING/IN_PROGRESS → 409 `CALL_IN_PROGRESS`. Then send `call.offer` on\n`/ws/emergency/console`; the status arrives as `call.updated` frames.",
+        "operationId": "start_call_api_emergency__id__call_post",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Emergency id (UUID).",
+              "examples": [
+                "0b6e…"
+              ],
+              "title": "Id"
+            },
+            "description": "Emergency id (UUID)."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallStartedOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1935,6 +2043,46 @@
           "duration_sec"
         ],
         "title": "CallRecordOut"
+      },
+      "CallStartedOut": {
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "title": "Call Id",
+            "description": "Id of the new call (UUID); every `call.*` frame carries it."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Always `QUEUED`.",
+            "examples": [
+              "QUEUED"
+            ]
+          },
+          "ice_servers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Ice Servers",
+            "description": "`RTCPeerConnection` `iceServers` (`WEBRTC_ICE_SERVERS`).",
+            "examples": [
+              [
+                {
+                  "urls": "stun:stun.l.google.com:19302"
+                }
+              ]
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "call_id",
+          "status",
+          "ice_servers"
+        ],
+        "title": "CallStartedOut"
       },
       "CancelIn": {
         "properties": {
