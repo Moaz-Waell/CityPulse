@@ -67,15 +67,17 @@ class ImageCompressor {
   }
 
   /// Compresses the file at [path] whose decoded size is [width] × [height].
+  /// [jpegQuality] defaults to [quality] (80); the civic report flow lowers it
+  /// to 70 / 60 when a photo is still over 1 MiB (P3-03 R2).
   /// Throws [ImageCompressionException] if the plugin fails or the output
   /// still carries EXIF.
-  Future<Uint8List> compressFile(String path, {required int width, required int height}) async {
+  Future<Uint8List> compressFile(String path, {required int width, required int height, int jpegQuality = quality}) async {
     final side = boundSide(width, height);
     final out = await _compress(
       path,
       minWidth: side,
       minHeight: side,
-      quality: quality,
+      quality: jpegQuality,
       format: CompressFormat.jpeg,
       keepExif: false,
       autoCorrectionAngle: true,

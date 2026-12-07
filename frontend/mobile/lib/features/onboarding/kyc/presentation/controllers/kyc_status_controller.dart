@@ -88,7 +88,7 @@ class KycStatusController extends _$KycStatusController {
     );
     ref
       ..listen(pushEventsProvider, (_, next) {
-        if (next.value != null) watcher.poke();
+        if (next.value != null && !next.value!.isReport) watcher.poke();
       })
       ..onDispose(watcher.stop);
     unawaited(Future.microtask(watcher.start));

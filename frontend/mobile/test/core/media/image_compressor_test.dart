@@ -74,6 +74,12 @@ void main() {
     });
   }
 
+  test('P3-03: the civic size loop can lower the JPEG quality (70, 60); EXIF still dropped', () async {
+    await compressor().compressFile('/x.jpg', width: 4000, height: 3000, jpegQuality: 60);
+    expect(calls.single, containsPair('quality', 60));
+    expect(calls.single, containsPair('keepExif', false));
+  });
+
   test('a small image is never upscaled', () async {
     await compressor().compressFile('/x.jpg', width: 1280, height: 720);
     final side = calls.single['minWidth']! as int;
