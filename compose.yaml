@@ -134,6 +134,7 @@ services:
     environment:
       <<: *service-env
       SERVICE_NAME: worker
+      CIVIC_INTAKE_CONCURRENCY: ${CIVIC_INTAKE_CONCURRENCY:-4}   # civic.intake handlers in parallel (P3-02)
       # One pool per module (P1): identity_svc -> identity_db, civic_svc -> civic schema,
       # emergency_archive -> emergency schema. The worker reads those secret files by name.
       SMS_GATEWAY_URL: ${SMS_GATEWAY_URL:-}

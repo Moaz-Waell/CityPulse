@@ -21,6 +21,12 @@ from typing import Any, Final
 from identity.domain.jobs import KYC_REJECTED, KYC_VERIFIED, OTP_RESET, OTP_SIGNUP
 from worker.runtime import PermanentError
 
+# Civic push names (P3-02). worker.identity may not import civic (import-linter 5b), so they are
+# repeated here; tests/civic/test_civic_templates.py keeps them equal to civic.domain.notifications.
+REPORT_ACCEPTED: Final = "REPORT_ACCEPTED"
+REPORT_MERGED: Final = "REPORT_MERGED"
+REPORT_FAILED: Final = "REPORT_FAILED"
+
 DEFAULT_LANG: Final = "en"
 LANGS: Final = frozenset({"en", "ar"})
 
@@ -91,6 +97,28 @@ KYC_REJECTION_REASONS: Mapping[str, _Texts] = MappingProxyType(
     }
 )
 
+#: Receipt failure codes (SAD Table 4.11, architecture.md §17), in plain words.
+REPORT_FAILURE_REASONS: Mapping[str, _Texts] = MappingProxyType(
+    {
+        "MEDIA_MISSING": _texts(
+            "Your photos didn't upload completely.",
+            "لم يكتمل رفع صورك.",
+        ),
+        "CATEGORY_INACTIVE": _texts(
+            "This report category is no longer available.",
+            "فئة البلاغ هذه لم تعد متاحة.",
+        ),
+        "UPVOTE_TARGET_CLOSED": _texts(
+            "The report you supported is already closed.",
+            "البلاغ الذي دعمته مغلق بالفعل.",
+        ),
+        "INTAKE_FAILED": _texts(
+            "We couldn't process your report.",
+            "لم نتمكن من معالجة بلاغك.",
+        ),
+    }
+)
+
 PUSH_TEMPLATES: Mapping[str, PushTemplate] = MappingProxyType(
     {
         KYC_VERIFIED: PushTemplate(
@@ -103,6 +131,21 @@ PUSH_TEMPLATES: Mapping[str, PushTemplate] = MappingProxyType(
             title=_texts("We couldn't verify your ID", "لم نتمكن من التحقق من بطاقتك"),
             body=_TRY_AGAIN,
             body_by=("rejection_code", KYC_REJECTION_REASONS),
+        ),
+        REPORT_ACCEPTED: PushTemplate(
+            title=_texts("Report received", "تم استلام البلاغ"),
+            body=_texts("Your report {ticket_ref} is now open.", "بلاغك {ticket_ref} مفتوح الآن."),
+        ),
+        REPORT_MERGED: PushTemplate(
+            title=_texts("Added to an existing report", "تمت إضافته إلى بلاغ قائم"),
+            body=_texts(
+                "Your report was added to {ticket_ref}.", "تمت إضافة بلاغك إلى {ticket_ref}."
+            ),
+        ),
+        REPORT_FAILED: PushTemplate(
+            title=_texts("Report not sent", "لم يتم إرسال البلاغ"),
+            body=_TRY_AGAIN,
+            body_by=("failure_code", REPORT_FAILURE_REASONS),
         ),
     }
 )
@@ -157,6 +200,10 @@ def is_otp_template(name: str) -> bool:
 __all__ = [
     "KYC_REJECTION_REASONS",
     "PUSH_TEMPLATES",
+    "REPORT_ACCEPTED",
+    "REPORT_FAILED",
+    "REPORT_FAILURE_REASONS",
+    "REPORT_MERGED",
     "SMS_TEMPLATES",
     "PushTemplate",
     "RenderedPush",
