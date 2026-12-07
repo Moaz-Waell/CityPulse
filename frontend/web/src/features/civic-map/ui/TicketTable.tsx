@@ -46,14 +46,19 @@ export function TicketTable({ tickets, selectedId, onSelect, ctx, emptyHelp }: T
               e.stopPropagation()
               onSelect(row)
             }}
-            className="rounded-xs font-mono text-mono tnum text-primary hover:underline"
+            className="rounded-xs font-mono text-mono tnum whitespace-nowrap text-primary hover:underline"
           >
             {ref}
           </button>
         )
       },
     },
-    { key: 'category', header: t('civic.table.category'), sortable: true, cell: (row) => ctx.categoryName(row.category_id) },
+    {
+      key: 'category',
+      header: t('civic.table.category'),
+      sortable: true,
+      cell: (row) => <span className="whitespace-nowrap">{ctx.categoryName(row.category_id)}</span>,
+    },
     {
       key: 'status',
       header: t('civic.table.status'),

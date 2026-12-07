@@ -26,7 +26,7 @@ export function CivicMapPage() {
         onClear={civic.clear}
       />
       <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
-        <section className="relative h-96 shrink-0 xl:h-auto xl:basis-3/5" aria-label={t('civic.map.label')}>
+        <section className="relative h-96 shrink-0 xl:h-auto xl:w-3/5" aria-label={t('civic.map.label')}>
           <TicketMap
             tickets={noGroups ? [] : items}
             categoryName={civic.ctx.categoryName}
@@ -47,7 +47,7 @@ export function CivicMapPage() {
           ) : null}
         </section>
         <section
-          className="flex min-h-0 flex-1 flex-col gap-2 border-border p-4 xl:basis-2/5 xl:border-s"
+          className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 border-border p-4 xl:w-2/5 xl:flex-none xl:border-s"
           aria-label={t('civic.table.caption')}
         >
           <p className="text-caption text-text-muted tnum" aria-live="polite">

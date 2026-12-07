@@ -101,7 +101,7 @@ function TicketDetailBody({ ticket, categoryName, zoneLabel, refetch }: BodyProp
     [
       t('civic.drawer.coordinates'),
       <span className="inline-flex items-center gap-2">
-        <span className="font-mono text-mono tnum">{coords}</span>
+        <span dir="ltr" className="font-mono text-mono tnum">{coords}</span>
         <button
           type="button"
           onClick={() => void copy()}
