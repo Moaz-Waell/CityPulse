@@ -1,0 +1,74 @@
+"""Lifespan wiring (task Part A ``main.py``): app state, background tasks, Redis down at start."""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from citypulse_common.auth import StaticKeySource
+from emergency import main
+from emergency.adapters.realtime.alert_store import RedisAlertStore, RedisDispatchBus
+from emergency.adapters.realtime.redis_client import RealtimeRedis
+from emergency.config import Settings
+from emergency.domain.ports import NullCallSignalling, RealtimeUnavailable
+
+UNREACHABLE = 1
+
+
+def down_settings(tmp_path: Path) -> Settings:
+    return Settings(redis_host="127.0.0.1", redis_port=UNREACHABLE, secrets_dir=tmp_path)
+
+
+def test_background_task_list_starts_empty() -> None:
+    assert main.BACKGROUND_TASKS == []
+
+
+async def test_starts_with_redis_down_and_wires_state(tmp_path: Path) -> None:
+    app = main.create_app(down_settings(tmp_path), keys=StaticKeySource([]))
+    started = time.monotonic()
+    async with app.router.lifespan_context(app):
+        assert time.monotonic() - started < 0.5  # no PING, no connection at startup
+        assert isinstance(app.state.alert_store, RedisAlertStore)
+        assert isinstance(app.state.dispatch_bus, RedisDispatchBus)
+        assert isinstance(app.state.call_signalling, NullCallSignalling)
+        assert isinstance(app.state.realtime, RealtimeRedis)
+        assert app.state.settings.redis_port == UNREACHABLE
+        with pytest.raises(RealtimeUnavailable):
+            await app.state.alert_store.get_active_for("u-1")
+        assert app.state.realtime.is_down
+
+
+def test_health_is_served_while_redis_is_down(tmp_path: Path) -> None:
+    app = main.create_app(down_settings(tmp_path), keys=StaticKeySource([]))
+    with TestClient(app) as client:
+        assert client.get("/healthz").status_code == 200
+
+
+async def test_background_tasks_run_and_are_cancelled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def ticker(app: FastAPI) -> None:
+        assert isinstance(app.state.alert_store, RedisAlertStore)
+        started.set()
+        try:
+            await asyncio.sleep(3600)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    async def crashes(app: FastAPI) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(main, "BACKGROUND_TASKS", [crashes, ticker])
+    app = main.create_app(down_settings(tmp_path), keys=StaticKeySource([]))
+    async with app.router.lifespan_context(app):
+        await asyncio.wait_for(started.wait(), 1)
+    assert cancelled.is_set()
