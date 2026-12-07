@@ -15,7 +15,7 @@
 - **Part B (API):** Intake (`GET /tickets/nearby`, `POST /tickets` 202, `GET /receipts/{id}`, `GET /tickets/mine`, `GET /tickets/{id}`), Media (`POST /media/upload-urls` with INITIAL, DISPUTE and COMPLETION rules), Admin (`GET /categories` cached 60 s with PostgreSQL fallback, `GET /zones`), Workflow (`GET /tickets` with status/zone/category/bbox filters and keyset cursor).
 - **Atomic intake:** one Lua script (`EVALSHA`, `EVAL` fallback on `NOSCRIPT`, `#!lua` shebang so an OOM Redis refuses it up front) claims `civic:idem:{sub}:{key}`, writes the `QUEUED` receipt and `XADD civic.intake MAXLEN ~ 100000`; Redis errors → `503 INTAKE_UNAVAILABLE` + `Retry-After: 5`.
 - **Common:** `citypulse_common.idempotency` (canonical JSON, SHA-256 body hash, `IdempotencyRecord` with the service's id field name) and path-only uvicorn access lines for every service (`PathOnlyAccessFilter`).
-- 192 new tests (kernel 77, civic API 103, common 12); the whole backend suite is green (902 passed, 1 pre-existing CV skip); live AC4/AC6 checks done on the member's stack.
+- 193 new tests (kernel 77, civic API 104, common 12); the whole backend suite is green (902 passed, 1 pre-existing CV skip); live AC4/AC6 checks done on the member's stack.
 
 ## 2. Files created / edited
 | Path | Action | What changed |
@@ -156,7 +156,7 @@ Not needed: the member's laptop ran the stack (AC4/AC6 above). No mobile step in
 
 ## 7. Manual human steps needed
 - [ ] Open the Part A PR "civic kernel" from `feat/P3-01-civic-kernel`, paste its CI checks, merge it first, and tell Shahd (P3-02) and Zeyad (P3-05) in the team chat.
-- [ ] After the squash-merge: `git fetch origin && git rebase --onto origin/dev feat/P3-01-civic-kernel feat/P3-01-civic-intake-api`, re-export OpenAPI, rerun §4, push the Part B branch, open its PR, paste CI checks in §4.
+- [ ] After the squash-merge: `git fetch origin && git rebase --onto origin/dev feat/P3-01-civic-kernel feat/P3-01-civic-intake-api`, re-export OpenAPI (commit if it changed), rerun §4, then update this report's Branch / "Rebased on" rows and §4 outputs (the rebase rewrites the Part B SHAs), commit, push the Part B branch, open its PR, paste CI checks in §4.
 - [ ] Windows: `make` is not installed; `make openapi` = `cd backend && uv run python scripts/export_openapi.py`, `make smoke` = `bash infra/scripts/smoke.sh`.
 
 ## 8. Contract & architecture checks
@@ -174,7 +174,7 @@ Not needed: the member's laptop ran the stack (AC4/AC6 above). No mobile step in
 | `GET /tickets/{id}` | CITIZEN; DISPATCHER, MANAGER, WORKER | 200 detail | 401, 404 `TICKET_NOT_FOUND`, 422 |
 | `GET /tickets` | DISPATCHER, MANAGER | 200 `{items, next_cursor}` | 401, 403, 422 |
 
-  Differences to note: (a) the 202 body adds `poll` to SAD §4.9's `Receipt` schema, as Table 4.4 says; (b) the IDEMPOTENCY_KEY_REUSED problem carries `errors[0].field = "Idempotency-Key"` (additive); (c) `GET /receipts` answers `503 SERVICE_UNAVAILABLE` (shared code) when Redis is down, which Table 4.4 doesn't list.
+  Differences to note: (a) the 202 body adds `poll` to SAD §4.9's `Receipt` schema, as Table 4.4 says; (b) the IDEMPOTENCY_KEY_REUSED problem carries `errors[0].field = "Idempotency-Key"` (additive); (c) `GET /receipts` answers `503 SERVICE_UNAVAILABLE` (shared code) when Redis is down, which Table 4.4 doesn't list; (d) R4 "one query": the 30 m search is one GiST query (`find_open_nearby`, shared with the worker); `photo_url` costs one more indexed lookup on `ticket_media`, only when there is a match. It is kept separate so the worker's query stays exactly §3.A.
 - [x] `uv run lint-imports` → 9 kept
 - [x] No secrets or PII in code, logs, fixtures, or commits (synthetic UUIDs; dummy storage credentials written to pytest tmp dirs; AC6 grep clean)
 - [x] OpenAPI export updated (`docs/api/openapi-civic.json`); to redo after the rebase
