@@ -6,9 +6,9 @@
 | Member | Moaz Wael (`Moaz-Waell`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | Part A `feat/P4-01-emergency-kernel` (PR #40, merged as `9df87bb`) · Part B `feat/P4-01-sos-lifecycle-api`: `8b07137` feature, `b764817` architect decisions, then the report commits |
-| PR | Part A: https://github.com/Moaz-Waell/CityPulse/pull/40 (merged) · Part B: opened after this commit (link added with the CI results) |
+| PR | Part A: https://github.com/Moaz-Waell/CityPulse/pull/40 (merged) · Part B: https://github.com/Moaz-Waell/CityPulse/pull/41 |
 | Rebased on `origin/dev` at | `9df87bb` |
-| Overall status | ⚠️ Complete, awaiting Part B PR CI |
+| Overall status | ✅ Complete |
 
 ## 1. Summary
 - **Part A (merged, #40):** the emergency kernel every Phase 4 task codes against. It holds the alert model and views, the §19.5 state machine, pure call transitions, the 6 archive event types, the `emergency:dispatch` frames (including `call.hangup`), the ports, and the Redis Realtime Gateway. `RedisAlertStore.create` uses `WATCH` plus one `MULTI`; `mutate` uses `WATCH` with 5 retries; a shared 5 s "Redis down" memo makes failures fast. It also adds every §19.10 setting and a lifespan with `BACKGROUND_TASKS`.
@@ -56,7 +56,7 @@ Part A files are in PR #40. Part B:
 | AC5 | ✅ | 50 sequential `POST /sos` through the gateway (Sara, new key each, cancel after each, only the POST timed): **p50 52.1 ms, p95 55.4 ms** (min 46.6, max 56.4). The server-side `duration_ms` in the log line is about 2 ms. The script lived in the session scratchpad, never in the repo. |
 | AC6 | ✅ | `docker compose stop redis` → `POST /sos` → `503`, `application/problem+json`, `code SOS_UNAVAILABLE`, `retryable: true`, `retry-after: 5` (through the gateway). Second call took **5 ms**. `docker compose start redis` and a wait past the 5 s memo → 3 × `201`. |
 | AC7 | ✅ | `docker compose logs emergency \| grep -cE "\+20[0-9]{9}\|eyJ\|X-Amz-"` → **0**; grep for the test coordinates → **0**. The `sos received` line has only `emergency_id, branch, priority, outcome, duration_ms`. Rerun after `b764817` on the rebuilt container (AC3 and AC4 run live again): still **0** and **0**. |
-| AC8 | ⚠️ | Report written; Part B PR CI results follow in §4. |
+| AC8 | ✅ | PR #41 CI: `backend ✅ · web ✅ · agent-docs ✅ · protected-docs ✅ · no-ai-attribution ✅`; report written. |
 
 ## 4. Verification commands — real results
 ```text
@@ -82,7 +82,7 @@ OpenAPI check (R10): all 13 routes have a summary and one tag (`SOS Intake` / `L
 
 Numbers above are from the rerun after `b764817` (the architect decisions); `export_openapi.py` + `gen:api` showed no diff.
 
-**PR CI:** Part A (#40): `backend ✅ · agent-docs ✅ · protected-docs ✅ · no-ai-attribution ✅`. Part B: awaiting the first CI run.
+**PR CI:** Part A (#40): `backend ✅ · agent-docs ✅ · protected-docs ✅ · no-ai-attribution ✅`. Part B (#41, run on `f012300`): `backend ✅ (2m49s) · web ✅ (55s) · agent-docs ✅ · protected-docs ✅ · no-ai-attribution ✅`.
 
 ### 4b. Live verification by proxy
 Not needed: Moaz ran the live checks (AC3 to AC7) on his own laptop.
