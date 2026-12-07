@@ -127,20 +127,29 @@ class FakeKycUploader implements KycFileUploader {
 /// A camera without a device: [emit] pushes frames, [takePicture] returns a
 /// cache path (read back through [MemoryKycTempStore]).
 class FakeCaptureCamera implements CaptureCamera {
-  new(this.facing);
+  new(this.facing, {List<String>? events}) : events = events ?? [];
 
   @override
   final CameraFacing facing;
   FutureOr<void> Function(CameraFrame frame)? _onFrame;
+  void Function()? _onRawFrame;
   bool initialized = false;
   bool disposed = false;
+  int disposeCalls = 0;
   int pictures = 0;
   Object? initError;
+
+  /// Shared log of open/close steps across cameras ("init back", "disposed back" …).
+  final List<String> events;
+
+  /// When set, `dispose()` waits for it (a slow platform release).
+  Completer<void>? disposeGate;
 
   bool get streaming => _onFrame != null;
 
   @override
   Future<void> initialize() async {
+    events.add('init ${facing.name}');
     if (initError != null) throw initError!;
     initialized = true;
   }
@@ -149,44 +158,79 @@ class FakeCaptureCamera implements CaptureCamera {
   Widget buildPreview() => const ColoredBox(key: Key('fake-preview'), color: Colors.black);
 
   @override
-  Future<void> startFrames(FutureOr<void> Function(CameraFrame frame) onFrame, {Duration minInterval = Duration.zero}) async =>
-      _onFrame = onFrame;
+  Future<void> startFrames(
+    FutureOr<void> Function(CameraFrame frame) onFrame, {
+    Duration minInterval = Duration.zero,
+    void Function()? onRawFrame,
+  }) async {
+    if (disposed) throw const CameraUnavailable();
+    _onFrame = onFrame;
+    _onRawFrame = onRawFrame;
+  }
 
   @override
-  Future<void> stopFrames() async => _onFrame = null;
+  Future<void> stopFrames() async {
+    _onFrame = null;
+    _onRawFrame = null;
+  }
 
-  Future<void> emit(LumaImage luma, DateTime at) async => await _onFrame?.call(
-    CameraFrame(
-      width: luma.width,
-      height: luma.height,
-      bytesPerRow: luma.width,
-      bytes: luma.pixels,
-      luma: luma,
-      rotationDegrees: 0,
-      at: at,
-    ),
-  );
+  /// A preview frame that arrives but is not analysed (keeps the watchdog quiet).
+  void tick() => _onRawFrame?.call();
+
+  Future<void> emit(LumaImage luma, DateTime at) async {
+    _onRawFrame?.call();
+    await _onFrame?.call(
+      CameraFrame(
+        width: luma.width,
+        height: luma.height,
+        bytesPerRow: luma.width,
+        bytes: luma.pixels,
+        luma: luma,
+        rotationDegrees: 0,
+        at: at,
+      ),
+    );
+  }
 
   @override
   Future<String> takePicture() async {
+    if (disposed) throw const CameraUnavailable();
     await stopFrames();
     pictures++;
     return 'cache/CAP$pictures.jpg';
   }
 
   @override
-  Future<void> dispose() async => disposed = true;
+  Future<void> dispose() async {
+    disposeCalls++;
+    if (disposed) return;
+    disposed = true;
+    _onFrame = null;
+    _onRawFrame = null;
+    await disposeGate?.future;
+    events.add('disposed ${facing.name}');
+  }
 }
 
 /// Scripted face results for the selfie screen.
 class FakeFaceAnalyzer implements FaceAnalyzer {
   List<FaceSample> next = const [FaceSample(leftEyeOpen: 0.9, rightEyeOpen: 0.9)];
 
-  @override
-  Future<List<FaceSample>> analyze(CameraFrame frame) async => next;
+  /// When set, every analysis throws it (like ML Kit rejecting a frame).
+  Object? error;
+  int analyses = 0;
+  bool closed = false;
 
   @override
-  Future<void> close() async {}
+  Future<List<FaceSample>> analyze(CameraFrame frame) async {
+    analyses++;
+    if (closed) throw StateError('analyzer used after close');
+    if (error != null) throw error!;
+    return next;
+  }
+
+  @override
+  Future<void> close() async => closed = true;
 }
 
 /// Still decoder that reports a fixed size and sample (no engine codec).
