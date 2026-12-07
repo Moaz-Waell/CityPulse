@@ -28,12 +28,19 @@ def registry(module: str = "civic") -> Registry:
     return Registry(module, engine=anything, redis=anything)
 
 
-@pytest.mark.parametrize("module", ["emergency"])
-def test_modules_register_nothing_yet(module: str) -> None:
-    reg = registry(module)
-    MODULES[module](reg, BaseServiceSettings(service_name="worker"))
-    assert reg.consumers == []
-    assert reg.timers == []
+def test_emergency_registers_the_archive_consumer_and_purge_timer() -> None:
+    reg = registry("emergency")
+    MODULES["emergency"](reg, BaseServiceSettings(service_name="worker"))
+    assert [(c.stream, c.group, c.concurrency) for c in reg.consumers] == [
+        ("emergency.archive", "archive-workers", 4)
+    ]
+    assert [t.name for t in reg.timers] == ["emergency.purge_phone"]
+
+
+def test_emergency_refuses_a_bad_archive_concurrency(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("EMERGENCY_ARCHIVE_CONCURRENCY", "0")
+    with pytest.raises(ValueError, match="EMERGENCY_ARCHIVE_CONCURRENCY"):
+        MODULES["emergency"](registry("emergency"), BaseServiceSettings(service_name="worker"))
 
 
 def worker_secrets(folder: Path) -> Path:
