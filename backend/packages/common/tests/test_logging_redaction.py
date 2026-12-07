@@ -9,7 +9,15 @@ from collections.abc import Iterator
 
 import pytest
 
-from citypulse_common.logging import REDACTED, JsonFormatter, configure_logging, redact, redact_text
+from citypulse_common.logging import (
+    REDACTED,
+    JsonFormatter,
+    PathOnlyAccessFilter,
+    configure_logging,
+    redact,
+    redact_text,
+    strip_query,
+)
 from citypulse_common.tracing import set_trace_id
 
 JWT = (
@@ -189,3 +197,40 @@ def test_configure_logging_takes_over_uvicorn_access_log() -> None:
     assert len(lines) == 1
     assert "X-Amz-Signature" not in lines[0]
     assert json.loads(lines[0])["service"] == "civic"
+
+
+# ---------------------------------------------------------------- P3-01 R11: path-only access lines
+def _access(stream: io.StringIO, target: str) -> dict[str, object]:
+    logging.getLogger("uvicorn.access").info(
+        '%s - "%s %s HTTP/%s" %d', "127.0.0.1:5000", "GET", target, "1.1", 200
+    )
+    line: dict[str, object] = json.loads(stream.getvalue().splitlines()[-1])
+    return line
+
+
+@pytest.mark.usefixtures("restore_root_logging")
+def test_access_lines_carry_the_path_only() -> None:
+    stream = io.StringIO()
+    configure_logging("civic", "INFO", stream=stream)
+    configure_logging("civic", "INFO", stream=stream)  # the filter is installed once
+    access = logging.getLogger("uvicorn.access")
+    assert sum(isinstance(f, PathOnlyAccessFilter) for f in access.filters) == 1
+
+    line = _access(stream, "/api/civic/tickets/nearby?lat=30.0444&lng=31.2357&category_id=1")
+    assert line["msg"] == '127.0.0.1:5000 - "GET /api/civic/tickets/nearby HTTP/1.1" 200'
+    for leaked in ("30.0444", "31.2357", "lat=", "category_id"):
+        assert leaked not in json.dumps(line)
+
+    line = _access(stream, "/api/identity/address/lookup?lat=30.05&lng=31.24#frag")
+    assert "30.05" not in str(line["msg"])
+    assert str(line["msg"]).endswith('"GET /api/identity/address/lookup HTTP/1.1" 200')
+
+    line = _access(stream, "/healthz")
+    assert line["msg"] == '127.0.0.1:5000 - "GET /healthz HTTP/1.1" 200'
+
+
+def test_path_only_filter_ignores_other_records() -> None:
+    record = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, "plain %s", ("x?y",), None)
+    assert PathOnlyAccessFilter().filter(record)
+    assert record.args == ("x?y",)  # not an access line shape: untouched
+    assert strip_query("/a/b?c=1") == "/a/b"
