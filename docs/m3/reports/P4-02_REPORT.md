@@ -6,9 +6,9 @@
 | Member | Zeyad Mohamed (`zeyadx911`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | `feat/P4-02-emergency-websockets` @ `ed5d3d7` (code) + this report commit |
-| PR | not opened yet (per instructions) |
+| PR | #44 — https://github.com/Moaz-Waell/CityPulse/pull/44 |
 | Rebased on `origin/dev` at | `27246b2` (P3-06 #42; includes P4-01 #40 kernel and #41 SOS/lifecycle) |
-| Overall status | ⚠️ Complete with open issues — all ACs met locally; AC6 (PR CI) pending because the PR is not opened yet; four source conflicts flagged in §6/§9 for the architect |
+| Overall status | ✅ Complete (all ACs met, PR CI green) |
 
 ## 1. Summary
 - **Live Tracking Handler** `/ws/emergency/{id}/track`:
@@ -64,7 +64,7 @@
 | AC3 | ✅ | Simulator re-attached with `--linger -1`; Dina via REST: acknowledge → dispatch → on-scene → close. Simulator printed `status` ACKNOWLEDGED (22:16:26.203), DISPATCHED (…29.265), ON_SCENE (…32.326), CLOSED (…35.392), then `socket closed code=4000` and stopped |
 | AC4 | ✅ | 20 live `position` frames, latency = console receive wall clock − frame `ts` (the simulator stamps `ts` right before sending; same laptop clock). ms: 18.1, 12.9, 10.7, 9.5, 42.8, 8.4, 7.3, 7.7, 7.3, 13.1, 9.0, 13.2, 8.7, 12.6, 12.8, 14.1, 11.1, 9.4, 10.5, 11.8 → **min 7.3 · p50 10.9 · p95 19.4 · max 42.8 ms** (< 1 s). The batch's newest point (old `ts`, 3019.5 ms) is excluded |
 | AC5 | ✅ | `docker compose logs emergency \| grep -E "\+20[0-9]{9}\|eyJ\|\"lat\"\|candidate\|sdp" \| wc -l` → **0** after AC2–AC4 and the `--answer-calls` run |
-| AC6 | ⚠️ pending | PR not opened yet (per instructions). The CI checks `backend`, `agent-docs`, `protected-docs` and `no-ai-attribution` will run on the PR. Local scan of the branch's commit messages for AI attribution: 0 hits |
+| AC6 | ✅ | `gh pr checks 44`: Graphify pass 2m3s · agent-docs pass 8s · backend pass 3m48s · no-ai-attribution pass 6s · protected-docs pass 8s |
 
 ## 4. Verification commands — real results
 ```text
@@ -102,7 +102,14 @@ docker compose logs emergency | grep -E "\+20[0-9]{9}|eyJ|\"lat\"|candidate|sdp"
   0
 ```
 
-**PR CI:** pending — PR not opened yet (per instructions).
+**PR CI** (`gh pr checks 44`):
+```text
+Graphify	pass	2m3s	https://app.graphify.com/moaz-s-workspace-adca1b/reviews?run=410317cf-6f01-4926-8961-1695f6e22d6d	
+agent-docs	pass	8s	https://github.com/Moaz-Waell/CityPulse/actions/runs/47933597259/job/147028222902	
+backend	pass	3m48s	https://github.com/Moaz-Waell/CityPulse/actions/runs/47933597223/job/147028221868	
+no-ai-attribution	pass	6s	https://github.com/Moaz-Waell/CityPulse/actions/runs/47933597259/job/147028222800	
+protected-docs	pass	8s	https://github.com/Moaz-Waell/CityPulse/actions/runs/47933597259/job/147028222309	
+```
 
 ### 4b. Live verification by proxy
 Not needed: this was live-checked on Zeyad's own laptop (task: "Live check by Zeyad").
