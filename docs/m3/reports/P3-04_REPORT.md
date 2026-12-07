@@ -5,7 +5,7 @@
 | Task | P3-04 — Web civic console: MapLibre ticket map, ticket table, detail drawer with presigned photos, filters (+ storage origin in the console CSP) |
 | Member | Moaz Wael (`Moaz-Waell`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | `feat/P3-04-web-civic-map` @ `1e839f5` (last code commit; this report is the commit after it) |
+| Branch | `feat/P3-04-web-civic-map` @ `c99eb22` (last code commit; the report update is the commit after it) |
 | PR | not opened yet (task says stop before the PR) |
 | Rebased on `origin/dev` at | `eb8da45` (P3-02 merge, #35) |
 | Overall status | ✅ Complete (PR CI pending — the PR is not opened) |
@@ -52,7 +52,7 @@
 |---|---|
 | `frontend/web/src/shared/design-system/components/CpMapContainer.tsx` (+ test) | Additive passthrough props (`initialViewState`, `interactiveLayerIds`, `cursor`, `onLoad`, `onMoveEnd`, `onClick`, `onMouseMove`, `onMouseLeave`, `mapRef`). R4 needs zoom 13 / URL view, clicks, hover and `flyTo`; the container hard-coded zoom 11 and exposed no events. Existing callers unchanged (new test "existing callers render exactly as before"). Approved by the member. |
 | `frontend/web/src/shared/design-system/components/CpErrorState.tsx` (+ test, export in `index.ts`) | DS §6 component did not exist. Props `title`, `description?`, `onRetry?` (button only when given); tokens + Phosphor. Approved by the member. |
-| `infra/scripts/smoke.sh` | R9 asks for a smoke check: `img-src` contains the storage origin and no `__STORAGE_ORIGIN__` placeholder is left. Approved by the member. |
+| `infra/scripts/smoke.sh` | R9 asks for a smoke check: `img-src` contains the storage origin and no `__STORAGE_ORIGIN__` placeholder is left. The expected origin is read from the **running gateway** (`docker compose exec -T gateway printenv STORAGE_PUBLIC_ENDPOINT`, default `http://localhost:9000`), so a LAN IP set in `.env` on the demo laptop does not make smoke fail. Approved by the member. |
 | `frontend/web/src/shared/auth/roles.ts` + `frontend/web/src/app/router.test.tsx` | `PAGE_ROLES['/civic']` was `['MANAGER']` (P1-03), but R1/AC3 require DISPATCHER. Added DISPATCHER (task prompt wins, CLAUDE.md order); the router test that asserted a dispatcher does **not** see "Civic map" was changed to assert they do, and a "DISPATCHER may open /civic" test was added. The DISPATCHER landing page stays `/dispatcher`; `/civic` is light for both roles (route-based theme). Router test map stub gained `Source`/`Layer`/`Popup`. |
 | `frontend/web/src/shared/design-system/components/{CpDrawer,CpDialog}.tsx` (+ `CpDrawer.test.tsx`) | Found in the live check: overlay + content had no z-index, so the table's sticky header (`z-10`) painted over the open drawer (screenshot before the fix showed Severity/Upvotes hidden). Added `z-40` (above sticky headers / map controls, below `CpToast` `z-50`). |
 
@@ -61,10 +61,10 @@
 |---|---|---|
 | AC1 | ✅ | `npm run lint` 0 problems · `npm run typecheck` clean · `npm test -- --run` 27 files / 328 tests passed · `npm run build` ✓ · `npm run gen:api && git diff --exit-code src/shared/api/generated` → no diff (§4) |
 | AC2 | ✅ | Tokens only (guard test passes: no hex, no arbitrary Tailwind values); Phosphor icons; badges = `CpStatusBadge` (labels per DS §3.1, existing `CpStatusBadge.test.tsx` covers all 12); pin colours from `CIVIC_PIN_TOKENS` resolved at runtime (`model.test.ts` "colours pins by status group"); light surface for both roles (live: `data-theme="light"`); Arabic RTL screenshot with the drawer open: `assets/P3-04-arabic-rtl-drawer.png` |
-| AC3 | ✅ | Live, stack up with P3-01 + P3-02 on `dev`, 11 tickets + 1 merge created with curl (§4). Dina: pins + table, **0** `/api/civic/zones` requests in the Playwright request log; Mona: `/zones` called, zone filter + Downtown outline, URL `zone=1`, request `zone_id=1`; filters change URL + request; drawer photos `200` from `localhost:9000`, **no CSP console error**; 16-min expiry: old URL 403 → exactly one detail refetch → fresh URLs (`X-Amz-Date=20261207T140130Z`) load 200 (§4 "AC3 expiry") |
+| AC3 | ✅ | Live, stack up with P3-01 + P3-02 on `dev`, 11 tickets + 1 merge created with curl (§4). Dina: pins + table, **0** `/api/civic/zones` requests in the Playwright request log; Mona: `/zones` called, zone filter + Downtown outline, URL `zone=1`, request `zone_id=1`; filters change URL + request; drawer photos `200` from `localhost:9000`, **no CSP console error**; 16-min expiry: old URL 403 → exactly one detail refetch → fresh URLs (`X-Amz-Date=20261207T140130Z`) load 200 (§4 "AC3 expiry"). Map interactions live: hover tooltip, pin click → drawer, cluster click → zoom in, lightbox, stacked layout < 1280 px (§4 "Map interactions"). Full-session Playwright records for Dina: 0 `/api/civic/zones`, 1 console error (the expected 401 before the token refresh) |
 | AC4 | ✅ | `curl -sI localhost:8080/` → `img-src 'self' data: blob: https://tiles.openfreemap.org http://localhost:9000`; `/api/civic/categories` CSP count `0`; `STORAGE_PUBLIC_ENDPOINT=not-a-url` → gateway restarting with `40-storage-origin.sh: STORAGE_PUBLIC_ENDPOINT must be a plain http(s)://host[:port] origin …; got 'not-a-url'` (§4) |
 | AC5 | ✅ | `docs/m3/reports/assets/P3-04-map-table-dispatcher.png`, `P3-04-drawer-photos.png`, `P3-04-manager-zone-filter.png`, `P3-04-arabic-rtl-drawer.png` |
-| AC6 | ⚠️ | Report written. PR CI cannot run before the PR exists (the task says stop before opening it): run `web`, `agent-docs`, `protected-docs`, `no-ai-attribution` on the PR and paste them here. Local equivalents green; commits have no trailers (§8). |
+| AC6 | ⚠️ | Report written. PR CI cannot run before the PR exists (the task says stop before opening it): paste `web`, `agent-docs`, `protected-docs`, `no-ai-attribution` from the PR here. Run locally on the branch: `web` commands green (§4); `protected-docs` logic → "No protected docs changed."; `.github/scripts/check-ai-attribution.sh` → "No AI attribution found in 5 commit(s) or the PR text." (`agent-docs` untouched: CLAUDE.md/AGENTS.md not edited.) |
 
 ## 4. Verification commands — real results
 ```text
@@ -132,6 +132,27 @@ Mona (MANAGER), separate browser context:
   console errors: none
 ```
 
+**Full-session Playwright records (Dina's page, MCP `browser_network_requests(all)` / `browser_console_messages(all)`):**
+```text
+filter "/api/civic/zones"                 → no requests   (same query with "/api/civic/(categories|tickets/)" lists 27 → the filter works)
+console, level error, whole session        → 1: "Failed to load resource: … 401 (Unauthorized) @ …/api/civic/tickets?…" (expired access token, refreshed and retried)
+console warnings                           → only the OpenFreeMap liberty style's highway-shield filter warnings; no CSP violation
+```
+
+**Map interactions (live, Dina, zoom 13, mouse on the map canvas):**
+```text
+hover a single pin            → tooltip "CP-76F8ADE1 · Street Lighting · Submitted"
+click that pin                → URL …&ticket=76f8ade1-…, drawer "CP-76F8ADE1" opens
+Esc                           → drawer closes, ticket= removed from the URL (other params kept)
+click the "2" cluster         → z 13.00 → 14.00 (getClusterExpansionZoom + easeTo), cluster splits
+drawer → "Open photo 1"       → lightbox "Photo 1 of 2", image naturalWidth 1280; Esc closes only the lightbox (drawer + ticket= stay)
+layout 1440 px                → map 864 px | table 576 px side by side, no page horizontal scroll
+layout 1200 px                → map and table stacked (both 1200 px wide)
+theme toggle on /civic         → data-theme dark (--cp-primary #74a2db), back to light (#1d4f94)
+```
+
+**Final pass after `git fetch && git rebase origin/dev` (branch already up to date with `eb8da45`):** `npm ci` (566 packages) · `gen:api` no diff · lint 0 problems · typecheck ok · 27 files / 328 tests passed · build ✓ · `docker compose up -d --build gateway civic && SMOKE_STRICT=1 make smoke` → all lines OK, "CSP img-src allows http://localhost:9000", "smoke: done" · `/` img-src `… http://localhost:9000` · `/api/civic/categories` CSP count 0 · `not-a-url` → refused with the script's message, restored → running healthy.
+
 **AC3 expiry (drawer left open 16 min):**
 ```text
 Dina's page (the first browser context) kept the drawer of CP-625020CD open from 13:44:51Z (URLs signed X-Amz-Date=20261207T134451Z).
@@ -165,6 +186,9 @@ Not needed — the stack and browser checks ran on Moaz's own laptop (task: "Liv
 | 6 | `react-hooks/set-state-in-effect` lint error (resetting failed photos when new URLs arrive) | setState inside an effect | Failed photos are keyed by **URL**, so fresh presigned URLs automatically get a new try — no effect needed |
 | 7 | Page test could not import the feature's fixtures (boundaries rule pages → features only via `index.ts`) | The rule has no carve-out for tests | One `/* eslint-disable boundaries/dependencies */ … enable` block around that single test-only import (commented); production code is unaffected |
 | 8 | Seed images are only synthetic ID cards | — | Generated plain synthetic JPEGs in a scratch folder (not committed) for the defect photos |
+| 9 | Smoke check would fail on the demo laptop | It read `STORAGE_PUBLIC_ENDPOINT` from the host shell, while compose reads `.env` | Read it from the running gateway container (review finding) |
+| 10 | First smoke edit contained a raw CR byte inside `tr -d '…'` | Escaping slip while generating the edit | Rewritten as a literal `''`; all changed files scanned: no CR bytes |
+| 11 | `npm ci` EPERM on `lightningcss…node` during the final pass | The Vite dev server used for the Arabic screenshot kept running after its task was stopped | Stopped that `vite.js` process, reran `npm ci` and all checks |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
@@ -174,6 +198,8 @@ Not needed — the stack and browser checks ran on Moaz's own laptop (task: "Liv
 | 3 | The selected ticket is a single pin only above the cluster zoom (15); row click flies to zoom 16, a pin click below zoom 15 is not possible (it would be a cluster) | By design of clustering | none |
 | 4 | Main JS chunk 1.8 MB (MapLibre) | Vite size warning (pre-existing) | Lazy-load the map pages later if needed |
 | 5 | 3 MapLibre console warnings from the OpenFreeMap liberty style (highway shield filters) | Noise only | none (third-party style) |
+| 6 | Esc pressed within ~50 ms of opening the photo lightbox closes the lightbox **and** the drawer (measured: 0 ms → both close; 50/150/400 ms → only the lightbox) | Not reachable by a person; Radix registers the new dismissable layer in an effect | none, or re-check after a Radix update |
+| 7 | The image retry runs once per drawer open. A drawer left open past a second expiry (~30 min) shows the "could not be loaded" tile instead of refreshing again | Minor; closing and reopening the drawer loads fresh URLs | If needed, reset the guard when `expires_at` of the loaded detail has passed |
 
 ## 7. Manual human steps needed
 - [ ] Open the PR (`feat/P3-04-web-civic-map` → `dev`) and paste the CI results into §3 AC6 / §4.
