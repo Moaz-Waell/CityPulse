@@ -74,6 +74,8 @@ abstract final class ReportMessages {
     if (f.uploadExpired || f.upload != null) return l10n.reportUploadFailed;
     final p = f.problem;
     if (p == null) return l10n.errorUnexpected;
+    // The server is up but intake is paused (stream publish failed): not the citizen's connection.
+    if (p.code == CivicProblemCodes.intakeUnavailable) return l10n.reportIntakeUnavailable;
     if (p.isNetwork || p.status == 503) return l10n.reportSendFailed;
     if (p.code == CivicProblemCodes.mediaKeyNotOwned) return l10n.reportUploadFailed;
     return ProblemMapper.message(l10n, p);

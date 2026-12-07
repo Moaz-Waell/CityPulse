@@ -101,6 +101,7 @@ class ReportFlowState {
     this.dismissedNearbyId,
     this.processingPhoto = false,
     this.lastSubmitted,
+    this.retryWaitSeconds = 0,
   });
 
   final ReportStep step;
@@ -125,6 +126,12 @@ class ReportFlowState {
   /// The draft that produced the receipt on screen (for "Try again" after FAILED).
   final ReportDraft? lastSubmitted;
 
+  /// The last failure asked to wait (`Retry-After`): Submit / "Try again"
+  /// stays disabled until those seconds have passed (P3-03 report §6 #9).
+  final int retryWaitSeconds;
+
+  bool get retryWaiting => retryWaitSeconds > 0;
+
   /// The nearby sheet should be offered for [nearby].
   bool get offerNearby => nearby != null && draft.kind == ReportKind.report && nearby!.ticketId != dismissedNearbyId;
 
@@ -144,6 +151,7 @@ class ReportFlowState {
     bool? processingPhoto,
     ReportDraft? lastSubmitted,
     bool clearLastSubmitted = false,
+    int? retryWaitSeconds,
   }) => ReportFlowState(
     step: step ?? this.step,
     draft: draft ?? this.draft,
@@ -155,6 +163,7 @@ class ReportFlowState {
     dismissedNearbyId: dismissedNearbyId ?? this.dismissedNearbyId,
     processingPhoto: processingPhoto ?? this.processingPhoto,
     lastSubmitted: clearLastSubmitted ? null : (lastSubmitted ?? this.lastSubmitted),
+    retryWaitSeconds: retryWaitSeconds ?? this.retryWaitSeconds,
   );
 
   @override
@@ -166,6 +175,9 @@ class ReportFlowState {
 @Riverpod(keepAlive: true)
 class ReportFlowController extends _$ReportFlowController {
   int _photoIds = 0;
+
+  /// Bumped per `Retry-After` hold, so an older hold never ends a newer one.
+  int _retryHold = 0;
 
   @override
   ReportFlowState build() => const ReportFlowState();
@@ -280,7 +292,7 @@ class ReportFlowController extends _$ReportFlowController {
   /// Submit / "Try again". Creates the `Idempotency-Key` on the first tap and
   /// keeps it (and the uploaded media keys) for every retry of this draft.
   Future<SubmitOutcome?> submit() async {
-    if (state.submitting || !state.draft.readyToSubmit) return null;
+    if (state.submitting || state.retryWaiting || !state.draft.readyToSubmit) return null;
     final newKey = ref.read(idempotencyKeyFactoryProvider);
     final session = state.session ?? SubmitSession(idempotencyKey: newKey());
     state = state.copyWith(session: session, submitting: true, clearOutcome: true, clearProgress: true);
@@ -323,10 +335,22 @@ class ReportFlowController extends _$ReportFlowController {
       state = ReportFlowState(lastSubmitted: draft);
       AppLog.info('report: submitted (${draft.kind.name}, ${draft.photos.length} photos)');
     } else {
-      state = state.copyWith(submitting: false, clearProgress: true, outcome: outcome);
+      final wait = switch (outcome) {
+        SubmitFailed(:final retryable, :final retryAfter) when retryable && (retryAfter ?? 0) > 0 => retryAfter!,
+        _ => 0,
+      };
+      state = state.copyWith(submitting: false, clearProgress: true, outcome: outcome, retryWaitSeconds: wait);
       AppLog.info('report: submit ended (${outcome.runtimeType})');
+      if (wait > 0) unawaited(_holdRetry(wait));
     }
     return outcome;
+  }
+
+  /// "Please wait N s": keeps Submit / "Try again" disabled for [seconds].
+  Future<void> _holdRetry(int seconds) async {
+    final hold = ++_retryHold;
+    await ref.read(reportSubmitSleepProvider)(Duration(seconds: seconds));
+    if (ref.mounted && hold == _retryHold && state.retryWaiting) state = state.copyWith(retryWaitSeconds: 0);
   }
 
   /// "Try again" on a FAILED receipt: reopens the flow with category, pin

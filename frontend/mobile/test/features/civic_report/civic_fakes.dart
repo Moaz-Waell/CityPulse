@@ -280,6 +280,9 @@ class CivicHarness {
   final files = MemoryPhotoFiles();
   final pushes = StreamController<PushEvent>.broadcast();
   final List<Duration> sleeps = [];
+
+  /// Runs inside the n-th submit sleep (1-based); return a pending future to hold it.
+  Future<void> Function(int n)? onSleep;
   final List<String> httpLogs = [];
   final List<FakeCaptureCamera> cameras = [];
   String? galleryPath = 'cache/gallery1.jpg';
@@ -329,7 +332,10 @@ class CivicHarness {
       reportPhotoFilesProvider.overrideWithValue(files),
       photoSizeReaderProvider.overrideWithValue((bytes) async => (width: 4000, height: 3000)),
       galleryPickerProvider.overrideWithValue(() async => galleryPath),
-      reportSubmitSleepProvider.overrideWithValue((d) async => sleeps.add(d)),
+      reportSubmitSleepProvider.overrideWithValue((d) async {
+        sleeps.add(d);
+        await onSleep?.call(sleeps.length);
+      }),
       pushEventsProvider.overrideWith((ref) => pushes.stream),
       reportPinMapBuilderProvider.overrideWithValue((context, initial, onReady, onIdle) {
         map.onIdle = onIdle;

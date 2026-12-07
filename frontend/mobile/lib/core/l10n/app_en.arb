@@ -356,5 +356,6 @@
   "@ticketsPhotoSwipe": {"placeholders": {"count": {"type": "int"}}},
   "ticketsNotFoundTitle": "Report not found",
   "ticketsNotFoundHelp": "It may have been removed, or it isn't linked to your account.",
-  "ticketsBackToList": "Back to My reports"
+  "ticketsBackToList": "Back to My reports",
+  "reportIntakeUnavailable": "Reporting is temporarily unavailable. Please try again in a few minutes; your report will not be sent twice."
 }

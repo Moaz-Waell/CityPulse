@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:citypulse_mobile/app/router/routes.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_address_pin_picker.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_button.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_toast.dart';
@@ -18,6 +19,7 @@ import 'package:citypulse_mobile/features/civic_report/presentation/widgets/near
 import 'package:citypulse_mobile/features/civic_report/presentation/widgets/report_pin_map.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
@@ -122,6 +124,9 @@ class _ReportLocationStepState extends ConsumerState<ReportLocationStep> {
     _sheetOpen = false;
     if (!mounted) return;
     switch (choice) {
+      case NearbyChoice.sos:
+        // No answer yet: the draft stays as it is behind the SOS screen.
+        unawaited(context.push(Routes.sos));
       case NearbyChoice.upvote:
         controller.chooseUpvote(match);
       case NearbyChoice.different || null:

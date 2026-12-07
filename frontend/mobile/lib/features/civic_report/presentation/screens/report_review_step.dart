@@ -110,13 +110,14 @@ class ReportReviewStep extends ConsumerWidget {
           icon: flow.outcome is SubmitFailed ? PhosphorIconsRegular.arrowClockwise : PhosphorIconsRegular.paperPlaneTilt,
           loading: flow.submitting,
           expand: true,
-          onPressed: draft.readyToSubmit && _canSubmit(flow.outcome) ? () => unawaited(submit(context, ref)) : null,
+          onPressed: draft.readyToSubmit && !flow.retryWaiting && _canSubmit(flow.outcome) ? () => unawaited(submit(context, ref)) : null,
         ),
       ],
     );
   }
 
-  /// "Try again" only when the failure is retryable.
+  /// "Try again" only when the failure is retryable (and, after a
+  /// `Retry-After`, only once the wait is over: `flow.retryWaiting`).
   static bool _canSubmit(SubmitOutcome? outcome) => switch (outcome) {
     SubmitFailed(:final retryable) => retryable,
     _ => true,
@@ -163,9 +164,10 @@ class _SubmitStatus extends StatelessWidget {
     final lines = switch (flow.outcome) {
       SubmitFailed() && final f => [
         ReportMessages.submitFailed(l10n, f),
-        if (f.retryAfter != null && f.retryAfter! > 0) l10n.reportWaitSeconds(f.retryAfter!),
+        if (flow.retryWaiting) l10n.reportWaitSeconds(flow.retryWaitSeconds),
       ],
       SubmitInvalid(:final problem) => [l10n.reportFixFields, ...ReportMessages.fieldErrors(l10n, problem)],
+      _ when flow.retryWaiting => [l10n.reportWaitSeconds(flow.retryWaitSeconds)],
       _ => const <String>[],
     };
     if (lines.isEmpty) return const SizedBox.shrink();

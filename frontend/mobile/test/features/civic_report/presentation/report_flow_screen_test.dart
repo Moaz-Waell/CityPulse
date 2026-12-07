@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:citypulse_mobile/app/router/routes.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_button.dart';
 import 'package:citypulse_mobile/core/design_system/components/cp_photo_capture_tile.dart';
@@ -132,6 +134,25 @@ void main() {
     expect(body.containsKey('upvote_ticket_id'), isFalse);
   });
 
+  testWidgets('§6 #10 (D6-3): with the nearby sheet open the SOS bar is visible and tappable → SOS', (tester) async {
+    h.api.nearbyMatch = {'ticket_id': ticketA, 'status': 'SUBMITTED', 'distance_m': 20.0, 'upvote_count': 4, 'photo_url': null};
+    await h.pump(tester, size: const Size(900, 1600)); // 360 × 640 dp: the smallest supported phone
+    await chooseRoads(tester);
+    await shoot(tester, 1);
+    await toLocation(tester);
+
+    expect(key('nearby.sheet'), findsOneWidget);
+    expect(find.text('Emergency SOS'), findsWidgets);
+    expect(key('nearby.sos').hitTestable(), findsOneWidget, reason: 'on screen and not covered by the barrier');
+    await tester.tap(key('nearby.sos'));
+    await settle(tester);
+
+    expect(h.location, Routes.sos);
+    expect(flow().dismissedNearbyId, isNull, reason: 'SOS is not an answer to the sheet');
+    expect(flow().draft.upvoteTarget, isNull);
+    expect(flow().draft.photos, hasLength(1), reason: 'the draft is kept behind SOS');
+  });
+
   testWidgets('a failed nearby check never blocks the flow', (tester) async {
     h.api.nearbyReplies.add(FakeReply.problem(503, 'SERVICE_UNAVAILABLE', retryable: true));
     await h.pump(tester);
@@ -216,7 +237,9 @@ void main() {
     await tap(tester, 'review.submit');
 
     expect(h.sleeps, [const Duration(seconds: 2), const Duration(seconds: 4), const Duration(seconds: 8)]);
-    expect(find.textContaining('it will not be sent twice'), findsOneWidget);
+    // §6 #11: the server answered 503 INTAKE_UNAVAILABLE — not the connection text.
+    expect(find.textContaining('Reporting is temporarily unavailable'), findsOneWidget);
+    expect(find.textContaining('Check your connection'), findsNothing);
     expect(find.text('Try again'), findsOneWidget);
     await tap(tester, 'review.submit');
 
@@ -225,6 +248,53 @@ void main() {
     expect(h.api.submitKeys.toSet(), hasLength(1));
     expect(h.api.uploadUrlCounts, [2]);
     expect(h.api.storagePuts, hasLength(2));
+  });
+
+  testWidgets('§6 #11: a network error keeps the connection text (not "temporarily unavailable")', (tester) async {
+    h.api.submitReplies.addAll(List.generate(4, (_) => const FakeReply.offline()));
+    await h.pump(tester);
+    await chooseRoads(tester);
+    await shoot(tester, 1);
+    await toLocation(tester);
+    await tap(tester, 'location.continue');
+    await tap(tester, 'review.submit');
+
+    expect(find.textContaining('Check your connection and try again'), findsOneWidget);
+    expect(find.textContaining('Reporting is temporarily unavailable'), findsNothing);
+    expect(enabled(tester, 'review.submit'), isTrue, reason: 'no Retry-After → no wait');
+  });
+
+  testWidgets('§6 #9: after Retry-After, "Try again" is disabled while "Please wait N s" shows, then enables', (tester) async {
+    h.api.submitReplies.addAll(List.generate(4, (_) => FakeCivicApi.intakeUnavailable())); // Retry-After: 5
+    final hold = Completer<void>();
+    // The 3 back-offs run at once; the 4th sleep is the "wait N s" hold.
+    h.onSleep = (n) async {
+      if (n > 3) await hold.future;
+    };
+    await h.pump(tester);
+    await chooseRoads(tester);
+    await shoot(tester, 1);
+    await toLocation(tester);
+    await tap(tester, 'location.continue');
+    await tap(tester, 'review.submit');
+
+    expect(h.sleeps.last, const Duration(seconds: 5), reason: 'held for exactly Retry-After');
+    expect(find.text('Please wait 5 s before trying again.'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(enabled(tester, 'review.submit'), isFalse);
+    await tester.tap(key('review.submit'), warnIfMissed: false);
+    await settle(tester);
+    expect(h.api.submitKeys, hasLength(4), reason: 'a tap during the wait sends nothing');
+
+    hold.complete();
+    await settle(tester);
+    expect(enabled(tester, 'review.submit'), isTrue);
+    expect(find.text('Please wait 5 s before trying again.'), findsNothing);
+    expect(find.textContaining('Reporting is temporarily unavailable'), findsOneWidget);
+
+    await tap(tester, 'review.submit');
+    expect(h.location, Routes.receipt(receiptA));
+    expect(h.api.submitKeys.toSet(), hasLength(1), reason: 'same Idempotency-Key');
   });
 
   testWidgets('403 KYC_REQUIRED → onboarding', (tester) async {
