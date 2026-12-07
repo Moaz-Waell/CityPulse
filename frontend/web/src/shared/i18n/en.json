@@ -108,5 +108,91 @@
   },
   "map": {
     "label": "Map of Cairo"
+  },
+  "civic": {
+    "filters": {
+      "label": "Ticket filters",
+      "status": "Status",
+      "category": "Category",
+      "allCategories": "All categories",
+      "zone": "Zone",
+      "allZones": "All zones",
+      "inView": "Only tickets in the map view",
+      "clear": "Clear all",
+      "noGroups": "Pick at least one status to see tickets."
+    },
+    "groups": {
+      "open": "Open",
+      "inWork": "In work",
+      "fixed": "Fixed",
+      "disputed": "Disputed",
+      "closed": "Closed"
+    },
+    "map": {
+      "label": "Civic ticket map",
+      "truncated": "Showing the newest 500 — zoom in",
+      "loading": "Loading tickets…",
+      "clusterHint": "{{count}} tickets — click to zoom in"
+    },
+    "table": {
+      "caption": "Tickets on the map",
+      "count": "{{count}} tickets",
+      "ref": "Ref",
+      "category": "Category",
+      "status": "Status",
+      "severity": "Severity",
+      "upvotes": "Upvotes",
+      "zone": "Zone",
+      "created": "Created",
+      "landmark": "Landmark",
+      "open": "Open ticket {{ref}}",
+      "empty": "No tickets match these filters",
+      "emptyHelp": "Change the filters or move the map."
+    },
+    "severity": {
+      "LOW": "Low",
+      "MEDIUM": "Medium",
+      "HIGH": "High"
+    },
+    "roles": {
+      "CITIZEN": "Citizen",
+      "DISPATCHER": "Dispatcher",
+      "WORKER": "Field crew",
+      "MANAGER": "Manager",
+      "SYSTEM": "System"
+    },
+    "mediaType": {
+      "INITIAL": "Report photo",
+      "COMPLETION": "Completion photo",
+      "DISPUTE": "Dispute photo"
+    },
+    "drawer": {
+      "loading": "Loading ticket…",
+      "details": "Details",
+      "category": "Category",
+      "severity": "Severity",
+      "upvotes": "Upvotes",
+      "zone": "Zone",
+      "noZone": "Outside all zones",
+      "coordinates": "Coordinates",
+      "copy": "Copy coordinates",
+      "copied": "Coordinates copied",
+      "landmark": "Landmark",
+      "noLandmark": "None given",
+      "created": "Created",
+      "updated": "Updated",
+      "resolved": "Resolved",
+      "closed": "Closed",
+      "notYet": "Not yet",
+      "photos": "Photos",
+      "noPhotos": "No photos on this ticket.",
+      "photoAlt": "{{type}} {{n}} of ticket {{ref}}",
+      "openPhoto": "Open photo {{n}}",
+      "photoTitle": "Photo {{n}} of {{count}}",
+      "photoFailed": "This photo could not be loaded.",
+      "history": "History",
+      "by": "by {{role}}",
+      "created_event": "Reported"
+    }
   }
 }
