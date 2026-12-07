@@ -50,4 +50,29 @@ void main() {
       expect(all, isNot(contains(secret)));
     }
   });
+
+  test('P3-03: the nearby URL logs its path only, never the coordinates (AC3)', () async {
+    final logs = <String>[];
+    final client = ApiClient(
+      Dio(apiBaseOptions(baseUrl: 'http://gateway.test'))
+        ..httpClientAdapter = FakeAdapter((_) => FakeReply.json(200, {'match': null}))
+        ..interceptors.add(TraceInterceptor(log: logs.add)),
+    );
+    await client.get('/api/civic/tickets/nearby', query: {'lat': 30.0444, 'lng': 31.2357, 'category_id': 1});
+    expect(logs, ['HTTP GET /api/civic/tickets/nearby → 200']);
+    for (final secret in ['30.0444', '31.2357', 'lat', 'lng', 'category_id', '?']) {
+      expect(logs.single, isNot(contains(secret)));
+    }
+  });
+
+  test('P3-03: ids in the path become {id} (receipts, tickets); the route template stays readable', () {
+    String t(String path) => TraceInterceptor.pathTemplate(path);
+    expect(t('/api/civic/receipts/8ef9f280-1c2d-4e5f-8a9b-0c1d2e3f4a5b'), '/api/civic/receipts/{id}');
+    expect(t('/api/civic/tickets/7b1cdeaf-0000-4000-8000-0000000000a1'), '/api/civic/tickets/{id}');
+    expect(t('/api/civic/tickets/mine'), '/api/civic/tickets/mine');
+    expect(t('/api/civic/media/upload-urls'), '/api/civic/media/upload-urls');
+    expect(t('/api/identity/.well-known/jwks.json'), '/api/identity/.well-known/jwks.json');
+    expect(t('/api/emergency/42/call'), '/api/emergency/{id}/call');
+    expect(t('/api/civic/tickets/nearby?lat=30.0444&lng=31.2357'), '/api/civic/tickets/nearby');
+  });
 }

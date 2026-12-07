@@ -50,6 +50,9 @@ services:
       args:
         VITE_MAP_STYLE_URL: ${VITE_MAP_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
     restart: unless-stopped
+    environment:
+      # Origin of the presigned photo URLs, added to the console CSP img-src at start (P3-04 R9).
+      STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-http://localhost:9000}
     ports:
       - "8080:80"
     # No depends_on on the services: variable proxy_pass + Docker DNS lets nginx start (and

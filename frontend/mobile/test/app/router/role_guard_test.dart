@@ -118,6 +118,21 @@ void main() {
     }
   });
 
+  group('P3-03 civic routes', () {
+    final civic = [Routes.report, Routes.receipt('8ef9f280-0000-4000-8000-0000000000c1'), Routes.tickets, Routes.ticket('t-1')];
+    for (final route in civic) {
+      test('verified citizen can open $route', () => expect(guard(citizenVerified, route), isNull));
+      test('unverified citizen at $route → /onboarding', () => expect(guard(citizenUnverified, route), Routes.onboarding));
+      test('worker at $route → /crew', () => expect(guard(worker, route), Routes.crew));
+      test('signed out at $route → /login', () => expect(guard(signedOut, route), Routes.login));
+    }
+    test('/sos stays reachable for an unverified citizen', () => expect(guard(citizenUnverified, Routes.sos), isNull));
+    test('segment-aware: /reports and /ticketsx are not civic routes', () {
+      expect(guard(citizenVerified, '/reports'), Routes.home);
+      expect(guard(citizenVerified, '/ticketsx'), Routes.home);
+    });
+  });
+
   group('/dev/kit (debug builds only)', () {
     for (final s in [signedOut, citizenUnverified, citizenVerified, worker, dispatcher]) {
       test('open in debug for $s', () => expect(guard(s, Routes.devKit, devKit: true), isNull));
