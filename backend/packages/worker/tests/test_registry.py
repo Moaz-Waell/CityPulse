@@ -1,5 +1,5 @@
-"""Registration: identity registers kyc.verify + notify.outbound, the others nothing yet;
-duplicates are refused."""
+"""Registration: identity registers kyc.verify + notify.outbound, civic registers civic.intake
+(P3-02), emergency nothing yet; duplicates are refused."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def registry(module: str = "civic") -> Registry:
     return Registry(module, engine=anything, redis=anything)
 
 
-@pytest.mark.parametrize("module", ["civic", "emergency"])
+@pytest.mark.parametrize("module", ["emergency"])
 def test_modules_register_nothing_yet(module: str) -> None:
     reg = registry(module)
     MODULES[module](reg, BaseServiceSettings(service_name="worker"))
@@ -60,6 +60,28 @@ def test_identity_registers_kyc_and_notify_consumers(tmp_path: Path) -> None:
     assert notify.concurrency == 4
     assert notify.scrub is not None
     assert reg.timers == []
+
+
+def test_civic_registers_intake_consumer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CIVIC_INTAKE_CONCURRENCY", "6")
+    reg = registry("civic")
+    MODULES["civic"](
+        reg, BaseServiceSettings(service_name="worker", secrets_dir=worker_secrets(tmp_path))
+    )
+    assert [(c.stream, c.group) for c in reg.consumers] == [("civic.intake", "civic-workers")]
+    (intake,) = reg.consumers
+    assert intake.concurrency == 6
+    assert intake.on_dead is not None
+    assert reg.timers == []
+
+
+def test_civic_refuses_a_bad_concurrency(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CIVIC_INTAKE_CONCURRENCY", "0")
+    with pytest.raises(ValueError, match="CIVIC_INTAKE_CONCURRENCY"):
+        MODULES["civic"](
+            registry("civic"),
+            BaseServiceSettings(service_name="worker", secrets_dir=worker_secrets(tmp_path)),
+        )
 
 
 def test_identity_refuses_to_start_without_vault_keys(tmp_path: Path) -> None:
