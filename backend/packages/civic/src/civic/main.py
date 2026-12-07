@@ -26,6 +26,7 @@ from civic.adapters.geo_queries import SqlNearbyFinder
 from civic.adapters.intake_publisher import ApiReceiptReader, RedisIntakeQueue
 from civic.adapters.media_signer import PresignMediaSigner
 from civic.adapters.receipt_store import RedisReceiptStore
+from civic.adapters.redis_connection import ExecutorResolvedConnection
 from civic.adapters.redis_health import RedisHealth
 from civic.adapters.ticket_queries import SqlTicketQueries
 from civic.api import admin, health, intake, media, workflow
@@ -104,9 +105,11 @@ class CivicServices:
 
 def create_redis(settings: Settings) -> Redis:
     """Fail fast: short timeouts and one retry (redis-py 8 retries 10 times by default), so a
-    stopped Redis gives ``503 INTAKE_UNAVAILABLE`` in seconds, not a hanging request."""
+    stopped Redis gives ``503 INTAKE_UNAVAILABLE`` in seconds, not a hanging request. DNS is
+    resolved in the executor so a timed-out connect leaves no unread future (P3-06)."""
     return Redis.from_url(
         settings.redis_url(),
+        connection_class=ExecutorResolvedConnection,
         decode_responses=True,
         socket_timeout=settings.redis_socket_timeout_s,
         socket_connect_timeout=settings.redis_connect_timeout_s,
