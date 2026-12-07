@@ -5,17 +5,44 @@ Run with ``uvicorn civic.main:app``. OpenAPI 3.1 at ``/api/civic/openapi.json``.
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import AsyncExitStack, asynccontextmanager
+from dataclasses import dataclass
 from typing import Any
 
 from fastapi import FastAPI
+from redis.asyncio import Redis
+from redis.asyncio.retry import Retry
+from redis.backoff import ExponentialBackoff
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from citypulse_common.auth import jwks_lifespan
+from citypulse_common.auth import KeySource, jwks_lifespan, set_key_source
 from citypulse_common.logging import configure_logging
 from citypulse_common.problems import install_problem_handlers
 from citypulse_common.tracing import TraceMiddleware
 from civic import __version__
-from civic.api import health
+from civic.adapters.category_cache import CachedCategoryCatalog, SqlCategoryCatalog
+from civic.adapters.geo_queries import SqlNearbyFinder
+from civic.adapters.intake_publisher import ApiReceiptReader, RedisIntakeQueue
+from civic.adapters.media_signer import PresignMediaSigner
+from civic.adapters.receipt_store import RedisReceiptStore
+from civic.adapters.ticket_queries import SqlTicketQueries
+from civic.api import admin, health, intake, media, workflow
+from civic.api.deps import (
+    CATEGORY_SERVICE_ATTR,
+    INTAKE_SERVICE_ATTR,
+    MEDIA_SERVICE_ATTR,
+    RECEIPT_SERVICE_ATTR,
+    TICKET_READS_ATTR,
+    ZONE_READER_ATTR,
+    civic_error_handler,
+)
 from civic.config import Settings, get_settings
+from civic.domain.access import CivicError
+from civic.domain.categories import CategoryService, ZoneReader
+from civic.domain.intake_service import IntakeService, ReceiptQueryService
+from civic.domain.media_rules import MediaUploadService
+from civic.domain.ticket_reads import TicketReadService
 
 API_PREFIX = "/api/civic"
 
@@ -59,10 +86,106 @@ OPENAPI_TAGS: list[dict[str, Any]] = [
 ]
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """Build the Civic API application."""
+@dataclass
+class CivicServices:
+    """The use cases the controllers reach through ``app.state`` (P3-01)."""
+
+    categories: CategoryService
+    zones: ZoneReader
+    intake: IntakeService
+    receipts: ReceiptQueryService
+    reads: TicketReadService
+    media: MediaUploadService
+    #: Verification keys; ``None`` → the cached JWKS from Identity (ADR-008).
+    keys: KeySource | None = None
+    close: Callable[[], Awaitable[None]] | None = None
+
+
+def create_redis(settings: Settings) -> Redis:
+    """Fail fast: short timeouts and one retry (redis-py 8 retries 10 times by default), so a
+    stopped Redis gives ``503 INTAKE_UNAVAILABLE`` in seconds, not a hanging request."""
+    return Redis.from_url(
+        settings.redis_url(),
+        decode_responses=True,
+        socket_timeout=settings.redis_socket_timeout_s,
+        socket_connect_timeout=settings.redis_connect_timeout_s,
+        retry=Retry(ExponentialBackoff(cap=0.2, base=0.05), settings.redis_retries),
+    )
+
+
+async def build_services(
+    settings: Settings, *, engine: AsyncEngine | None = None, redis: Redis | None = None
+) -> CivicServices:
+    """Wire the adapters into the use cases. Clients passed in are not closed by ``close``."""
+    owned_engine = engine is None
+    owned_redis = redis is None
+    # hide_parameters: bound values (coordinates, user ids) never reach an error or a log line.
+    db = engine or create_async_engine(
+        settings.database_url(),
+        pool_pre_ping=True,
+        pool_size=settings.db_pool_size,
+        hide_parameters=True,
+    )
+    cache = redis or create_redis(settings)
+    queue = RedisIntakeQueue(cache)
+    await queue.load()
+    categories = CategoryService(CachedCategoryCatalog(cache, SqlCategoryCatalog(db)))
+    queries = SqlTicketQueries(db)
+    signer = PresignMediaSigner(settings)
+
+    async def close() -> None:
+        if owned_redis:
+            await cache.aclose()
+        if owned_engine:
+            await db.dispose()
+
+    return CivicServices(
+        categories=categories,
+        zones=queries,
+        intake=IntakeService(queue, categories),
+        receipts=ReceiptQueryService(ApiReceiptReader(RedisReceiptStore(cache))),
+        reads=TicketReadService(queries, SqlNearbyFinder(db), categories, signer),
+        media=MediaUploadService(signer, queries),
+        close=close,
+    )
+
+
+def install_services(app: FastAPI, services: CivicServices) -> None:
+    """Attach the use cases (and injected keys, if any) to ``app`` (lifespan and tests)."""
+    setattr(app.state, CATEGORY_SERVICE_ATTR, services.categories)
+    setattr(app.state, ZONE_READER_ATTR, services.zones)
+    setattr(app.state, INTAKE_SERVICE_ATTR, services.intake)
+    setattr(app.state, RECEIPT_SERVICE_ATTR, services.receipts)
+    setattr(app.state, TICKET_READS_ATTR, services.reads)
+    setattr(app.state, MEDIA_SERVICE_ATTR, services.media)
+    if services.keys is not None:
+        set_key_source(app, services.keys)
+
+
+def create_app(
+    settings: Settings | None = None, *, services: CivicServices | None = None
+) -> FastAPI:
+    """Build the Civic API application.
+
+    No side effects: the database engine, Redis client, intake script and signer are created in
+    the lifespan (so the OpenAPI export and tests need no secrets). Tests pass ``services``.
+    """
     settings = settings or get_settings()
     configure_logging(settings.service_name, settings.log_level)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        wired = services or await build_services(settings)
+        install_services(app, wired)
+        async with AsyncExitStack() as stack:
+            if wired.keys is None:
+                # cached JWKS from Identity (ADR-008, P1-03)
+                await stack.enter_async_context(jwks_lifespan()(app))
+            try:
+                yield
+            finally:
+                if wired.close is not None:
+                    await wired.close()
 
     app = FastAPI(
         title="CityPulse Civic API",
@@ -71,11 +194,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url=f"{API_PREFIX}/docs",
         redoc_url=None,
         openapi_tags=OPENAPI_TAGS,
-        lifespan=jwks_lifespan(),  # cached JWKS from Identity (ADR-008, P1-03)
+        lifespan=lifespan,
     )
     install_problem_handlers(app)
+    app.add_exception_handler(CivicError, civic_error_handler)
     app.add_middleware(TraceMiddleware)
     app.include_router(health.router)
+    app.include_router(admin.router, prefix=API_PREFIX)
+    app.include_router(media.router, prefix=API_PREFIX)
+    app.include_router(intake.router, prefix=API_PREFIX)
+    app.include_router(workflow.router, prefix=API_PREFIX)
     return app
 
 
