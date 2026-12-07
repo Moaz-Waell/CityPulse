@@ -31,7 +31,8 @@
     { "id": "7c1a0000-0000-4000-8000-000000000007", "full_name": "Mahmoud Waste Worker", "phone_number": "+201000000007", "role": "WORKER", "kyc_status": "VERIFIED" },
     { "id": "7c1a0000-0000-4000-8000-000000000008", "full_name": "Tarek Parks Worker", "phone_number": "+201000000008", "role": "WORKER", "kyc_status": "VERIFIED" },
     { "id": "7c1a0000-0000-4000-8000-000000000009", "full_name": "Sara Citizen", "phone_number": "+201000000009", "role": "CITIZEN", "kyc_status": "VERIFIED" },
-    { "id": "7c1a0000-0000-4000-8000-000000000010", "full_name": "Ali Citizen", "phone_number": "+201000000010", "role": "CITIZEN", "kyc_status": "UNVERIFIED" }
+    { "id": "7c1a0000-0000-4000-8000-000000000010", "full_name": "Ali Citizen", "phone_number": "+201000000010", "role": "CITIZEN", "kyc_status": "UNVERIFIED" },
+    { "id": "7c1a0000-0000-4000-8000-000000000011", "full_name": "Nour Citizen", "phone_number": "+201000000011", "role": "CITIZEN", "kyc_status": "VERIFIED" }
   ],
   "crews": [
     { "id": 1, "name": "Downtown Roads Crew", "zone_id": 1, "department_id": 1 },

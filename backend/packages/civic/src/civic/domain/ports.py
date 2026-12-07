@@ -39,8 +39,25 @@ class ReceiptStore(Protocol):
     async def mark_failed(self, receipt_id: UUID, failure_code: str) -> None: ...
 
 
+class CategoryCatalogUnavailableError(Exception):
+    """No category list can be served: the store failed and no last-good copy exists (P3-06).
+
+    Never carries PII. The API answers ``503`` (``INTAKE_UNAVAILABLE`` on intake,
+    ``SERVICE_UNAVAILABLE`` on ``GET /categories``).
+    """
+
+
 class CategoryCatalog(Protocol):
-    async def active(self) -> list[Category]: ...
+    async def active(self) -> list[Category]:
+        """Active categories; :class:`CategoryCatalogUnavailableError` when none can be served."""
+        ...
 
 
-__all__ = ["Category", "CategoryCatalog", "NearbyFinder", "NearbyRow", "ReceiptStore"]
+__all__ = [
+    "Category",
+    "CategoryCatalog",
+    "CategoryCatalogUnavailableError",
+    "NearbyFinder",
+    "NearbyRow",
+    "ReceiptStore",
+]

@@ -11,7 +11,9 @@ best effort) and ``EVAL`` when the server answers ``NOSCRIPT``. ``KEYS``:
 
 The ``#!lua`` shebang makes Redis treat the script as a write script, so it is refused up front
 (not half-run) when Redis is out of memory; ``XADD`` comes first anyway. Any Redis error →
-:class:`IntakeQueueError` (the API answers ``503 INTAKE_UNAVAILABLE``).
+:class:`IntakeQueueError` (the API answers ``503 INTAKE_UNAVAILABLE``) and marks the shared
+:class:`RedisHealth` memo down; while it is down the script is not sent at all, so a stopped
+Redis answers in milliseconds after the first failure (P3-06).
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from redis.exceptions import NoScriptError, RedisError
 from citypulse_common.idempotency import IDEMPOTENCY_TTL_S, IdempotencyRecord
 from citypulse_common.streams import Envelope
 from civic.adapters.receipt_store import RedisReceiptStore, iso_z, receipt_key
+from civic.adapters.redis_health import RedisHealth
 from civic.domain.intake import (
     MESSAGE_TYPE,
     PRODUCER,
@@ -73,8 +76,9 @@ def _text(value: Any) -> str:
 class RedisIntakeQueue:
     """:class:`civic.domain.intake_service.IntakeQueue` on Redis."""
 
-    def __init__(self, redis: Redis) -> None:
+    def __init__(self, redis: Redis, *, health: RedisHealth | None = None) -> None:
         self._redis = redis
+        self._health = health or RedisHealth()
         self._sha: str | None = None
 
     async def load(self) -> None:
@@ -92,6 +96,8 @@ class RedisIntakeQueue:
         body_hash: str,
         message: IntakeMessage,
     ) -> EnqueueResult:
+        if self._health.is_down():
+            raise IntakeQueueError("redis marked down")
         # Built before we know whether the key is new; on "replay"/"reused" it is discarded.
         envelope = Envelope(type=MESSAGE_TYPE, producer=PRODUCER, v=VERSION, data=message.to_data())
         fields: list[str] = []
@@ -117,6 +123,7 @@ class RedisIntakeQueue:
         try:
             reply = await self._run(keys, args)
         except RedisError as exc:
+            self._health.mark_down()
             raise IntakeQueueError(type(exc).__name__) from None
         outcome = EnqueueOutcome(_text(reply[0]))
         receipt = _text(reply[1]) if len(reply) > 1 else ""
