@@ -8,7 +8,7 @@
 | Branch | `feat/P2-05-onboarding-kyc-capture` @ `054d815` (+ report commits) |
 | PR | not opened yet |
 | Rebased on `origin/dev` at | `e6f9428` (P2-04 merged, PR #29) |
-| Overall status | ⚠️ Code complete (AC1, AC2 accepted); live checks AC3–AC5 in progress (§4b); PR not opened |
+| Overall status | ❌ Live check failed (2026-12-07, Moaz): the back-of-ID camera stays black after the front capture (emulator) and the selfie blink check never runs (phone), so no attempt could be submitted; AC3 ❌, AC4/AC5 partial (§4b, §6 #6–#8). AC1, AC2 accepted; PR not opened |
 
 ## 1. Summary
 - **The e-KYC flow is built under `features/onboarding/kyc`.** Its steps are intro → ID front → ID back → blink selfie → review (retake any photo) → upload and submit → status screen. The first `GET /kyc/status` on the intro routes PENDING to the status screen and VERIFIED to a refresh followed by home.
@@ -51,9 +51,9 @@
 |---|---|---|
 | AC1 | ✅ | §4 (after the rebase on P2-04): format exit 0, build_runner OK, analyze "No issues found!", 562 tests passed, check_layers OK |
 | AC2 | ✅ | Tokens only (`no_raw_colors` test green); every string is in both ARB files (key-parity test green); RTL: `cp_guided_camera_overlay_test` "renders in RTL", `kyc_screens_test` "Arabic: rejection copy renders right-to-left" |
-| AC3 | ⏳ pending | Live run: needs the member at the emulator (synthetic card, own face, demo card). Checklist in §7 |
-| AC4 | ⏳ pending | Same live run (`mc ls`, gateway log, `flutter logs` grep) |
-| AC5 | ⏳ pending | Same live run. Unit evidence: `push_registration_test` (PUT on sign-in/restore/token refresh, DELETE before clear, no calls without Firebase) |
+| AC3 | ❌ | Live run 2026-12-07 (§4b): intro, permission screen, ID-front hints and auto-capture pass; the ID-back preview never opens on the emulator (§6 #6), and on a USB phone the selfie blink check never starts (§6 #7). No attempt was submitted, so REJECTED / VERIFIED / `/home` were not reached |
+| AC4 | ⚠️ partial | App-log grep: 0 for every pattern in sign-up / sign-in / push / sign-out, and the gateway masks the FCM token. The upload path never ran (blocked by AC3), so `mc ls` and "no image bytes through `/api`" are not checked |
+| AC5 | ⚠️ partial | With `google-services.json`: `device_tokens` row after sign-up and sign-in (`PUT /me/devices` 204); sign-out → `DELETE /me/devices/[REDACTED]` 204 before `POST /auth/logout`, rows 2 → 1 ✅. Without the file: app runs, 0 `/me/devices` calls ✅. KYC verdict (push or `PUSH_PROVIDER=log` worker line) not reached (blocked by AC3) |
 | AC6 | ⏳ | Report written; CI runs once the PR is opened |
 
 ## 4. Verification commands — real results
@@ -89,23 +89,25 @@ The live commands (`make android-ports`, `flutter run --dart-define-from-file=en
 **PR CI:** not opened yet (the task says stop before the PR).
 
 ### 4b. Live verification
+Run 2026-12-07 on Moaz's laptop. Stack = this branch (backend identical to `dev` @ `e6f9428`: P2-01..P2-04 merged). Devices: emulator `Medium_Phone_API_37.0` (API 37, front + back = Webcam0); after the emulator ❌ in row 3, rows 3 (back) – 4 and the AC5 sign-out ran on a USB phone (Realme RMX3840, Android 16 / API 36, `adb reverse` 8080 + 9000); row 15 ran on the emulator again. Synthetic card = `infra/seed/sample-images/synthetic_id_*_1.png` shown on the laptop screen. Demo card regenerated with the P2-02 tool from Moaz's own photo into `local/kyc-demo/` (never used: blocked before the demo step). App logs in a scratch folder outside the repo. Test numbers only (+2010000002xx); OTPs read from the worker log, not recorded.
+
 | Step | Run by | Result | Evidence |
 |---|---|---|---|
-| Stack from `dev` @ `e6f9428` healthy; emulator API 33+ with Webcam0 front + back; `make android-ports` | Zeyad | pending | output |
-| In-app sign-up (P2-04) with the console OTP (read by the member, not recorded) → hub → address → "Verify identity" opens the KYC intro | Zeyad | pending | `P2-05-intro.png` |
-| ID front/back: hint chip reacts (dark / blurry / hold steady), frame turns green, auto-capture after ~600 ms | Zeyad | pending | `P2-05-overlay-hint.png` |
-| Selfie: no blink for 10 s → "We didn't see a blink…" + Try again; then blink → captured | Zeyad | pending | screenshot |
-| Synthetic card + live selfie → REJECTED (`FACE_MISMATCH` or `ID_UNREADABLE`, say which) | Zeyad | pending | `docs/m3/reports/assets/P2-05-rejected.png` |
-| "Try again" with the demo card (P2-02 tool, own photo) → VERIFIED → token refreshed → `/home` | Zeyad | pending | `P2-05-home.png` |
-| `mc ls` shows 3 objects under `kyc-private/{user_id}/{kyc_record_id}/` | Zeyad | pending | output |
-| Gateway access log: no image bytes through `/api` | Zeyad | pending | output |
-| `flutter run` log grep: `localhost:9000`, `X-Amz`, `kyc-private`, `+20`, `eyJ`, FCM token prefix, `/cache/` → 0 each | Zeyad | pending | counts |
-| `kyc_capture` sits in the app cache dir and is empty after submit / after × (`adb shell run-as … ls -R cache`) | Zeyad | pending | output |
-| Selfie still ≥1280 px with the emulator front webcam at `ResolutionPreset.high` | Zeyad | pending | if not: report as a conflict with R3 (do not lower the limit) |
-| Camera permission denied once → "Allow camera access…" + Open settings | Zeyad | pending | screenshot |
-| Android 13+: the notification dialog appears on the status screen | Zeyad | pending | screenshot |
-| AC5: device row after login, removed on logout; verdict as push or as the worker log line (`PUSH_PROVIDER=log`) | Zeyad | pending | SQL output |
-| Without `google-services.json`: app runs, no `/me/devices` calls | Zeyad | pending | log grep |
+| Stack from `dev` @ `e6f9428` healthy; emulator API 33+ with Webcam0 front + back; `make android-ports` | Moaz | ✅ | `docker compose ps`: 8 services healthy, `migrate-*` / `seed` / `seed-identity` / `minio-init` exited 0; `SMOKE_STRICT=1 make smoke` → `smoke: done`; AVD API 37, `hw.camera.front/back=webcam0`; `adb reverse` 8080 + 9000. (A leftover `citypulse-p202` stack held 8080/9000/6379 first; it was stopped, volumes kept) |
+| In-app sign-up (P2-04) with the console OTP (read by the member, not recorded) → hub → address → "Verify identity" opens the KYC intro | Moaz | ✅ | `P2-05-intro.png`; user CITIZEN / UNVERIFIED |
+| ID front/back: hint chip reacts (dark / blurry / hold steady), frame turns green, auto-capture after ~600 ms | Moaz | ❌ | Front ✅: webcam covered → "More light needed" (`P2-05-overlay-hint.png`), synthetic card → green → auto-capture. **Back ❌ (emulator, 2 of 2 tries):** the preview stays black with "Hold steady" and never captures. CameraX log: `Starting CameraGraph-12` (back screen) → `Closing UseCaseCamera-12` → `Closing Camera 10`, never reopened (§6 #6). On the phone the back preview opened |
+| Selfie: no blink for 10 s → "We didn't see a blink…" + Try again; then blink → captured | Moaz | ❌ | Phone: the front camera opens and streams 1280×720 `YUV_420_888` frames, but no blink hint, no 10 s timeout panel and no capture after a blink. Nothing is logged: frame errors are swallowed (§6 #7). Also `Unhandled Exception: A CameraController was used after being disposed` (`lockCaptureOrientation`) and `PlatformException(IllegalStateException … releaseFlutterSurfaceTexture() cannot be called …)` |
+| Synthetic card + live selfie → REJECTED (`FACE_MISMATCH` or `ID_UNREADABLE`, say which) | Moaz | blocked | No selfie → nothing submitted (row 4) |
+| "Try again" with the demo card (P2-02 tool, own photo) → VERIFIED → token refreshed → `/home` | Moaz | blocked | Row 4 |
+| `mc ls` shows 3 objects under `kyc-private/{user_id}/{kyc_record_id}/` | Moaz | blocked | `kyc_records` has 0 rows; no `/kyc/upload-urls` call was made |
+| Gateway access log: no image bytes through `/api` | Moaz | blocked | No upload ran |
+| `flutter run` log grep: `localhost:9000`, `X-Amz`, `kyc-private`, `+20`, `eyJ`, FCM token prefix, `/cache/` → 0 each | Moaz | ⚠️ partial | 0 for each pattern (+ `APA91b`) in all 4 app logs (2 emulator, phone, no-Firebase). Covered sign-up, password reset, sign-in, restore, push registration, sign-out and the camera screens; the upload path did not run |
+| `kyc_capture` sits in the app cache dir and is empty after submit / after × (`adb shell run-as … ls -R cache`) | Moaz | ⚠️ partial | After the front photo: `code_cache/kyc_capture/` empty, `cache/` empty. After ×: `kyc_capture` removed, no `.jpg` anywhere in the app data ✅. Note: it lives in `code_cache/` (`Directory.systemTemp`), not `cache/` (§6 #8). After submit: blocked |
+| Selfie still ≥1280 px with the emulator front webcam at `ResolutionPreset.high` | Moaz | blocked | No still was taken. The phone's front camera is configured for a 1280×720 JPEG still: exactly at the R3 limit, not below it |
+| Camera permission denied once → "Allow camera access…" + Open settings | Moaz | ✅ | `P2-05-camera-denied.png` ("Allow camera access to take the ID photos and the selfie." + Open settings, SOS bar visible). Granting in Settings restarts the app process (Android), session restored |
+| Android 13+: the notification dialog appears on the status screen | Moaz | blocked | The status screen was never reached |
+| AC5: device row after login, removed on logout; verdict as push or as the worker log line (`PUSH_PROVIDER=log`) | Moaz | ⚠️ partial | `device_tokens` row after sign-up and after sign-in (`PUT /api/identity/me/devices` 204, platform ANDROID) ✅; phone sign-out → `DELETE /api/identity/me/devices/[REDACTED]` 204 before `POST /api/identity/auth/logout` 204, rows 2 → 1 ✅. Verdict: blocked (no attempt submitted) |
+| Without `google-services.json`: app runs, no `/me/devices` calls | Moaz | ✅ | Emulator, `flutter clean` + fresh install: `push disabled (google-services.json not configured)`; sign-in, `/me`, sign-out OK; 0 `/me/devices` in the app log and at the gateway. File renamed back; `git status` clean for it |
 
 ## 5. Problems faced & how they were fixed
 | # | Problem | Root cause | Fix |
@@ -127,6 +129,9 @@ The live commands (`make android-ports`, `flutter run --dart-define-from-file=en
 | 3 | The foreground KYC push toast shows only on the status screen | Elsewhere a verdict push is not shown in-app (the hub picks it up later) | P5-04 (general push handling) |
 | 4 | A tapped notification while the app is killed may land on the hub, because `go()` fires while the session restores | One extra tap for the user | Check in the live run; fix in P5-04 if needed |
 | 5 | `firebase_messaging` 17 marks `getToken` / `onTokenRefresh` deprecated (in favour of `register()` / Installation IDs) | Kept on purpose with documented `// ignore`s, because the P2-03 worker sends to registration tokens | §9 |
+| 6 | **Live ❌, camera handover between KYC screens.** After the ID-front capture, `context.go(idBack)` builds the next screen, whose `initState` opens a new camera. The old screen's `dispose()` (`kyc_camera_host.dart`) runs `unawaited(cam?.dispose())`, and that dispose tears down the new screen's CameraX session (`Starting CameraGraph-12` → `Closing UseCaseCamera-12` → `Closing Camera 10`). The new screen still holds a "ready" camera, so no error state or retry is shown. The phone log has the matching `A CameraController was used after being disposed` and `releaseFlutterSurfaceTexture() cannot be called` exceptions. Fake-camera widget tests cannot catch this | Emulator: the ID back stays black (row 3). Phone: it surfaced as unhandled exceptions | Zeyad: make the next screen open its camera only after the previous controller's `dispose()` has finished (or share one controller across the steps), and add a live re-check |
+| 7 | **Live ❌, selfie blink check never runs.** `startFrames` (`camera_source.dart`) swallows every frame exception. `_onFrame` (`kyc_selfie_screen.dart`) feeds the blink detector, and with it the 10 s timeout, only after `faceAnalyzer.analyze(frame)` returns. So if `analyze` throws on every frame, nothing ever changes on screen. That is what was seen. Likely cause (not proven, the error is not logged): the stream arrives as 1280×720 `YUV_420_888` although `ImageFormatGroup.nv21` is requested, and `_toFrame` concatenates the three plane buffers, row padding included, into an "NV21" buffer that ML Kit `InputImage.fromBytes` rejects | Blocks submit: rows 5–8, 13, the submit half of 10, the verdict in 14 | Zeyad: log the exception class in the frame catch, convert YUV_420_888 → NV21 properly (or use one-plane NV21 output), and feed the timeout from a clock that keeps running even when frame analysis fails |
+| 8 | `kyc_capture` is under `code_cache/` (`Directory.systemTemp` on Android), not `cache/` | Still app-private and deleted by the app, but Android's "Clear cache" does not empty `code_cache/` | Optional: `getTemporaryDirectory()` (path_provider), or leave it as is and update the wording |
 
 ## 7. Manual human steps needed
 For the live run, on a stack built from `dev` @ `e6f9428` (P2-01..P2-04), with this branch checked out (no temporary changes):
