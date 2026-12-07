@@ -5,7 +5,7 @@
 | Task | P3-02 — `worker.civic` `civic.intake` consumer: geohash advisory locks, transactional 30 m recheck, insert / merge, photo linking, receipts, push |
 | Member | Shahd Osama (`shahd-soud`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | `feat/P3-02-civic-intake-worker` @ `7b94452` (code) + report commit |
+| Branch | `feat/P3-02-civic-intake-worker` @ `7b94452` (code), `701ae04` (report), + review follow-up commit (on_dead merge detection) |
 | PR | not opened yet (Task Prompt §6: do not open) |
 | Rebased on `origin/dev` at | `89efbb1` (P3-01 Part B, #34; Part A #33 underneath) |
 | Overall status | ⚠️ Complete with open issues: CI has not run (no PR yet). The HTTP leg of AC2 (`POST /tickets` from the app) still needs a check in the app (§4b) |
@@ -17,7 +17,7 @@
   - a merge only touches an open ticket (`UPDATE … WHERE status IN (open) RETURNING`);
   - a receipt-id conflict on insert re-reads the ticket and writes nothing else.
 - Photos are checked with `HEAD` on `media/civic-media/<key>` before linking. Only the keys still missing are retried, all together, with 3 tries 1 s apart (about 2 s worst case per message). Too large or not JPEG → `MEDIA_MISSING`. A storage error is raised, so the message is retried.
-- After COMMIT the handler updates the receipt and then publishes `notify.push` (producer `civic`, `dedupe_key` = receipt id). A Redis error raises, so there is no XACK; the redelivery is a no-op, which is tested. Dead letters end `FAILED INTAKE_FAILED` + push. If the dead-lettered delivery had already committed its ticket, the receipt ends `ACCEPTED` instead.
+- After COMMIT the handler updates the receipt and then publishes `notify.push` (producer `civic`, `dedupe_key` = receipt id). A Redis error raises, so there is no XACK; the redelivery is a no-op, which is tested. Dead letters end `FAILED INTAKE_FAILED` + push, unless the last delivery had already committed: `on_dead` finds that work without a schema change. A linked photo or an existing upvote subscription → `MERGED`; a ticket with this receipt id → `ACCEPTED`.
 - Three push templates (en + ar) are in the notify registry, and `CIVIC_INTAKE_CONCURRENCY` is validated at start.
 - Live on the stack:
   - Sara's report → `ACCEPTED` in 0.087 s, `zone_id = 1`; her own merge → `MERGED`, `upvote_count = 0`; missing photo → `MEDIA_MISSING`.
@@ -27,12 +27,12 @@
 ## 2. Files created / edited
 | Path | Action | What changed |
 |---|---|---|
-| `backend/packages/civic/src/civic/domain/dedup.py` | created | `decide()`, `Decision`, `UpvoteTarget`, `intake_category`, `needs_nearby`, `intake_lock_keys`; Protocols `MediaInspector`, `CivicNotifier`, `IntakeRepository`, `IntakeTransaction`; `NewTicket` |
+| `backend/packages/civic/src/civic/domain/dedup.py` | created | `decide()`, `Decision`, `UpvoteTarget`, `intake_category`, `needs_nearby`, `intake_lock_keys`; Protocols `MediaInspector`, `CivicNotifier`, `IntakeRepository`, `IntakeTransaction`; `NewTicket`, `LinkedMedia` |
 | `backend/packages/civic/src/civic/domain/notifications.py` | created | `REPORT_ACCEPTED/MERGED/FAILED`, `deep_link_for`, `push_for` |
-| `backend/packages/civic/src/civic/adapters/intake_repository.py` | created | `SqlIntakeRepository` (pre-reads + `transaction(lock_keys)`), `SqlIntakeTransaction` (receipt re-check, target `FOR UPDATE`, nearby, merge, insert) |
+| `backend/packages/civic/src/civic/adapters/intake_repository.py` | created | `SqlIntakeRepository` (pre-reads, `ticket_with_media`, `is_subscribed`, `transaction(lock_keys)`), `SqlIntakeTransaction` (receipt re-check, target `FOR UPDATE`, nearby, merge, insert) |
 | `backend/packages/civic/src/civic/adapters/media_inspector.py` | created | `S3MediaInspector` (`head_object` in a thread, retry rounds, size/type), `StorageError` |
 | `backend/packages/civic/src/civic/adapters/notify_publisher.py` | created | `RedisCivicNotifier` (`notify.push` v1, producer `civic`) |
-| `backend/packages/worker/src/worker/civic/intake.py` | created | `IntakeDeps`, `IntakeOutcome`, `handle_intake`, `mark_dead`, `build_intake_consumer` |
+| `backend/packages/worker/src/worker/civic/intake.py` | created | `IntakeDeps`, `IntakeOutcome`, `handle_intake`, `mark_dead` (committed-work checks (a)–(c)), `build_intake_consumer` |
 | `backend/packages/worker/src/worker/civic/__init__.py` | edited | `register()` wires the real deps; `intake_concurrency()` |
 | `backend/packages/worker/src/worker/identity/notify/templates.py` | edited | 3 push templates + `REPORT_FAILURE_REASONS` (4 codes, en + ar) |
 | `backend/packages/civic/tests/test_dedup_rules.py` | created | `decide()` table (13 rows + all 12 statuses), lock keys, push names |
@@ -40,7 +40,7 @@
 | `backend/packages/worker/tests/civic/test_media_inspector.py` | created | Prefix/bucket, retry rounds, limits, errors without keys |
 | `backend/packages/worker/tests/civic/test_civic_templates.py` | created | Names equal the civic domain's; every failure code renders in en + ar |
 | `backend/tests/integration/conftest.py` | edited | Opt-in session `minio` fixture (image tag read from `compose.yaml`); existing fixtures unchanged |
-| `backend/tests/integration/test_civic_intake.py` | created | R9 (a)–(g) + own-ticket merge + open upvote |
+| `backend/tests/integration/test_civic_intake.py` | created | R9 (a)–(g) + own-ticket merge + open upvote + `on_dead` after a committed merge / new ticket |
 | `compose.yaml` | edited (1 line) | worker `CIVIC_INTAKE_CONCURRENCY: ${CIVIC_INTAKE_CONCURRENCY:-4}` |
 | `docs/m3/reports/P3-02_REPORT.md` | created | this report |
 
@@ -53,7 +53,7 @@
 ## 3. Acceptance Criteria check
 | AC | Status | Evidence |
 |---|---|---|
-| AC1 | ✅ | ruff/format/mypy clean; `lint-imports` **9 kept, 0 broken**; unit tests 506 passed / 1 skipped (the skip already existed); integration tests 30 passed (§4) |
+| AC1 | ✅ | ruff/format/mypy clean; `lint-imports` **9 kept, 0 broken**; unit tests 510 passed / 1 skipped (the skip already existed); integration tests 32 passed (§4) |
 | AC2 | ⚠️ | Live from the stream onward (§4b): `ACCEPTED` in 0.087 s, `zone_id=1`, `SUBMITTED`, `upvote_count=0`; Sara 10 m away → `MERGED`, same ticket, `upvote_count` still 0; a never-uploaded key → `FAILED MEDIA_MISSING`; `push sent (log)` lines for `REPORT_ACCEPTED`, `REPORT_MERGED`, `REPORT_FAILED`. **Not done:** the same through `POST /api/civic/tickets` from the app (Sara's password is not in the seed). Pending — Shahd via the app |
 | AC3 | ✅ | Worker stopped, 50 queued (`QUEUED: 50`), started → `ACCEPTED 10, MERGED 40`, `XPENDING` 0. 50 more (10 with missing photos) → `docker compose kill -s KILL worker` with 4 entries pending → restart 12:36:29 → all final 12:37:43 (74 s): `MERGED 40, FAILED:MEDIA_MISSING 10`; `XPENDING` 0; DLQ length 0; duplicate-receipt query 0 rows |
 | AC4 | ✅ | Last 15 min of worker logs (317 lines, 103 from `worker.civic`): 0 matches for `uploads/`, `civic-media`, `http`, `"lat"`, `"lng"`, `location`, `30.0xxx`, `31.2xxx`, `X-Amz`, `Signature` |
@@ -68,20 +68,21 @@ Success: no issues found in 232 source files
 Contracts: 9 kept, 0 broken.
 
 $ uv run pytest packages/civic/tests packages/worker/tests -q
-506 passed, 1 skipped in 42.62s
+510 passed, 1 skipped in 43.15s
 
 $ uv run pytest tests/integration -q
-30 passed in 20.54s          (9 of them in test_civic_intake.py)
+32 passed in 21.06s          (11 of them in test_civic_intake.py)
 
 Mutation check (not a committed test): with the advisory locks removed, (f) failed 3 of 3 runs; restored → passes.
 
 $ docker compose up -d --build worker civic && SMOKE_STRICT=1 make smoke
 1st run, started while worker/civic were in their health start period: "smoke: FAILED (SMOKE_STRICT=1)"
 rerun (all healthy): ... "worker started" ... "consumers": 3 ... smoke: done
-after the final worker rebuild (7b94452): smoke: done
+after the final worker + civic rebuild (review follow-up): smoke: done
 
-$ redis-cli XINFO GROUPS civic.intake
-name civic-workers · consumers 1 · pending 0 · entries-read 103 · lag 0
+$ redis-cli XINFO GROUPS civic.intake                (after the review follow-up rebuild)
+name civic-workers · consumers 3 · pending 0 · entries-read 106 · lag 0
+(3 = consumer names left by earlier worker containers, one per hostname-pid; all with 0 pending)
 
 $ redis-cli XPENDING civic.intake civic-workers
 0
@@ -126,13 +127,13 @@ Run by the agent on Shahd's laptop (stack up, worker rebuilt from this branch). 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
 |---|---|---|---|
-| 1 | A **merge** that committed and then exhausted its deliveries before the receipt write leaves no trace in the database: merges store no receipt id. `on_dead` therefore marks it `FAILED INTAKE_FAILED` although the upvote and photos are in. (New tickets are detected and end `ACCEPTED`.) | Only when Redis fails for all 5 deliveries after a commit, or the worker dies on the 5th. P3-05's `verify_qa52.py` may count such a receipt as FAILED | P3-05: when a FAILED receipt shows up, check `ticket_subscribers`/`ticket_media` by the submitter. A full fix needs a receipt column on merges (schema change → architect) |
+| 1 | ~~A committed **merge** whose receipt write never happened was marked `FAILED INTAKE_FAILED`.~~ **Resolved without a schema change.** Before marking FAILED, `on_dead` checks, first match wins: (a) one of the message's photo keys is in `ticket_media.storage_key` → `MERGED` with that ticket (`ACCEPTED` if that ticket's `intake_receipt_id` is this receipt); (b) an upvote whose submitter has a `ticket_subscribers` row on the target → `MERGED` with the target; (c) a ticket with this `intake_receipt_id` → `ACCEPTED`; otherwise `FAILED INTAKE_FAILED`. A lookup error counts as nothing committed | Residual: in (b) a subscription that existed before (a repeat upvote, or the reporter upvoting their own ticket) also reads as `MERGED`. That is truthful, because that merge changes nothing anyway | Unit tests `test_on_dead_*`; integration `test_on_dead_finds_committed_merges_without_schema_change`, `test_on_dead_finds_a_committed_new_ticket` |
 | 2 | Wording mismatch: R2 step 3 says "retry 3 times", §17 says "after 3 tries" | — | Implemented as **3 tries in total**, 1 s apart (about 2 s worst case), as the member asked. Constant `civic.adapters.media_inspector.ATTEMPTS` |
 | 3 | `IntakeDeps.now` (required by R1) is not used: timestamps come from PostgreSQL `now()` and durations from `perf_counter` | none | Keep it for P5 timers or drop it in a later revision |
 | 4 | Live data left on Shahd's local stack: 11 tickets, 80 upvotes from random user ids, about 100 photo objects in MinIO. Sara now has ticket `CP-3B01A648` in "my tickets" | Local demo data only | §7 cleanup command |
 
 ## 7. Manual human steps needed
-- [ ] Shahd: run the AC2 flow from the app (Sara at Tahrir: report, a second report 10 m away, a report whose photo upload is aborted) and fill the pending §4b row.
+- [ ] Shahd: run the AC2 flow from the app (sign in as Sara with the seed password, see §10) (Sara at Tahrir: report, a second report 10 m away, a report whose photo upload is aborted) and fill the pending §4b row.
 - [ ] Optional cleanup of the live-check data on the local stack (removes **all** civic tickets): `docker compose exec -T postgres psql -U postgres -d citypulse_db -c "TRUNCATE civic.tickets CASCADE"`. To drop the photos as well: `make reset` (wipes every volume).
 - [ ] Open the PR and paste the CI result into §4.
 
@@ -148,7 +149,7 @@ Run by the agent on Shahd's laptop (stack up, worker rebuilt from this branch). 
 ## 9. Proposed design changes (for the architect → ADR)
 | Proposal | Reason | Affected docs |
 |---|---|---|
-| Optional: record the receipt id of merges (e.g. a nullable `intake_receipt_id` on `ticket_subscribers`, or a small `civic.intake_results` table) | Lets `on_dead` and the QA 5.2 verifier tell a committed merge from a failure (§6 #1) | architecture.md §4.2 / §17, SAD Table 3.16 |
+| none | §6 #1 was resolved without a schema change | — |
 
 ## 10. Notes for the next task / reviewer (P3-05, P5-02)
 
@@ -170,7 +171,9 @@ class IntakeOutcome:
 
 async def handle_intake(envelope, ctx, deps, *, repository: IntakeRepository | None = None) -> IntakeOutcome
 def build_intake_consumer(deps, *, concurrency: int = 4, repository: IntakeRepository | None = None) -> Consumer
-async def mark_dead(envelope, deps, repository=None) -> None   # the on_dead body
+async def mark_dead(envelope, deps, repository=None) -> None   # the on_dead body: checks (a) photo linked
+                                                                 # → MERGED, (b) upvote subscription → MERGED,
+                                                                 # (c) receipt id → ACCEPTED, else FAILED
 ```
 These add to R1 without breaking it: the keyword-only `repository=` (default SQL on `ctx.engine`), `batch = concurrency` (limits read-ahead, so a killed worker costs at most that many extra deliveries), and `repository` on the factory (production passes `SqlIntakeRepository(registry.engine)` so `on_dead` can find a committed ticket).
 
@@ -181,6 +184,7 @@ registry = Registry("civic", engines["civic_svc"], redis, consumers=[build_intak
 runtime = WorkerRuntime(redis, [registry], config=FAST, consumer_name="test-civic"); runtime.start()
 ```
 - Queue reports with `RedisIntakeQueue(redis).enqueue(...)` (the real Lua path), or `XADD` `Envelope(type="civic.report.submitted", producer="civic", data=msg.to_data())`.
+- A fake `IntakeRepository` needs `ticket_for_receipt`, `ticket_with_media(keys) -> LinkedMedia | None`, `is_subscribed(ticket_id, user_id) -> bool`, `category_active`, `upvote_target` and `transaction(lock_keys)`.
 - Pure handler tests: pass `repository=FakeRepo()` (see `packages/worker/tests/civic/test_intake_handler.py`).
 - For real photo checks use the opt-in `minio` fixture and `S3MediaInspector(minio.client, minio.settings.media_bucket, interval_s=0.05)`.
 
@@ -205,3 +209,5 @@ runtime = WorkerRuntime(redis, [registry], config=FAST, consumer_name="test-civi
 3. Add the name to the equality test in `packages/worker/tests/civic/test_civic_templates.py`.
 
 Use plain `{param}` placeholders only. A body chosen by a param uses `body_by=(param, {value: texts})`.
+
+**Seed accounts for live checks:** the demo users (`seed-identity` job, `identity.cli seed-users`) get the password from `SEED_USER_PASSWORD`, default `CityPulse-dev-2026` (refused outside `APP_ENV=local`). Sara (`7c1a0000-0000-4000-8000-000000000009`, CITIZEN, VERIFIED) can sign in with it, so the app leg of AC2 needs no password reset.

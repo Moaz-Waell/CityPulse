@@ -22,7 +22,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 
 from citypulse_common.streams import Envelope
 from civic.adapters.media_inspector import StorageError
-from civic.domain.dedup import NewTicket, UpvoteTarget, intake_lock_keys
+from civic.domain.dedup import LinkedMedia, NewTicket, UpvoteTarget, intake_lock_keys
 from civic.domain.geo import LatLng, NearbyRow
 from civic.domain.intake import GROUP, MESSAGE_TYPE, STREAM, IntakeMessage
 from civic.domain.receipts import (
@@ -154,6 +154,19 @@ class FakeRepo:
     async def ticket_for_receipt(self, receipt_id: UUID) -> UUID | None:
         self.events.append("receipt")
         return self.by_receipt(receipt_id)
+
+    async def ticket_with_media(self, media_keys: Sequence[str]) -> LinkedMedia | None:
+        self.events.append("dead.media")
+        for k in media_keys:
+            if k in self.state.media:
+                t = self.state.tickets[self.state.media[k][0]]
+                return LinkedMedia(t.id, t.receipt_id)
+        return None
+
+    async def is_subscribed(self, ticket_id: UUID, user_id: UUID) -> bool:
+        self.events.append("dead.subscribed")
+        t = self.state.tickets.get(ticket_id)
+        return t is not None and user_id in t.subscribers
 
     async def category_active(self, category_id: int) -> bool:
         self.events.append(f"category:{category_id}")
@@ -591,6 +604,66 @@ async def test_on_dead_keeps_a_committed_receipt() -> None:
     await mark_dead(envelope(msg), w.deps)
     assert w.receipts.receipts[msg.receipt_id].status is ReceiptStatus.ACCEPTED
     assert w.notifier.sent == []
+
+
+async def committed_then_receipt_lost(w: World, msg: IntakeMessage) -> None:
+    """The last delivery commits, then the receipt write fails (as if the worker died)."""
+    w.receipts.queued(msg.receipt_id, msg.reporter_id)
+    w.receipts.fail = True
+    with pytest.raises(RedisConnectionError):
+        await w.run(msg)
+    w.receipts.fail = False
+
+
+async def test_on_dead_a_photo_already_linked_means_merged() -> None:
+    w = World()
+    tid = cast(UUID, (await w.run(report(SARA))).ticket_id)
+    msg = report(OMAR, photos=2)
+    await committed_then_receipt_lost(w, msg)
+
+    await mark_dead(envelope(msg), w.deps, w.repo)
+    r = w.receipts.receipts[msg.receipt_id]
+    assert (r.status, r.ticket_id, r.failure_code) == (ReceiptStatus.MERGED, tid, None)
+    assert w.notifier.sent[-1]["template"] == "REPORT_MERGED"
+    assert w.notifier.sent[-1]["user_id"] == OMAR
+    assert w.repo.events[-1] == "dead.media"  # (a) decided; (b) and (c) not asked
+
+
+async def test_on_dead_photo_less_upvote_with_subscription_means_merged() -> None:
+    w = World()
+    tid = cast(UUID, (await w.run(report(SARA))).ticket_id)
+    msg = upvote(tid, OMAR)
+    await committed_then_receipt_lost(w, msg)
+    assert w.repo.state.tickets[tid].upvote_count == 1
+
+    await mark_dead(envelope(msg), w.deps, w.repo)
+    r = w.receipts.receipts[msg.receipt_id]
+    assert (r.status, r.ticket_id) == (ReceiptStatus.MERGED, tid)
+    assert w.repo.events[-2:] == ["dead.media", "dead.subscribed"]
+
+
+async def test_on_dead_upvote_without_subscription_is_failed() -> None:
+    w = World()
+    tid = cast(UUID, (await w.run(report(SARA))).ticket_id)
+    msg = upvote(tid, OMAR)  # never handled: nothing committed
+    w.receipts.queued(msg.receipt_id, OMAR)
+    await mark_dead(envelope(msg), w.deps, w.repo)
+    assert w.receipts.receipts[msg.receipt_id].failure_code == INTAKE_FAILED
+    assert w.repo.state.tickets[tid].upvote_count == 0
+
+
+async def test_on_dead_new_ticket_found_by_receipt_id_means_accepted() -> None:
+    w = World()
+    msg = report()
+    await committed_then_receipt_lost(w, msg)
+    tid = w.repo.by_receipt(msg.receipt_id)
+    # A payload that lost its photo keys: only (c), the receipt id, can find the ticket.
+    data = {"receipt_id": str(msg.receipt_id), "reporter_id": str(SARA)}
+
+    await mark_dead(Envelope(type=MESSAGE_TYPE, producer="civic", data=data), w.deps, w.repo)
+    r = w.receipts.receipts[msg.receipt_id]
+    assert (r.status, r.ticket_id) == (ReceiptStatus.ACCEPTED, tid)
+    assert w.repo.events[-2:] == ["dead.media", "receipt"]  # (a) no keys, (b) not an upvote, (c)
 
 
 async def test_on_dead_accepts_a_ticket_committed_by_the_last_delivery() -> None:

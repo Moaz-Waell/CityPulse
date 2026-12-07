@@ -27,14 +27,21 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from citypulse_common.streams import CIVIC_INTAKE, GROUPS, NOTIFY_OUTBOUND, Envelope, dlq
 from civic.adapters.intake_publisher import RedisIntakeQueue
+from civic.adapters.intake_repository import SqlIntakeRepository
 from civic.adapters.media_inspector import S3MediaInspector, StorageError
 from civic.adapters.notify_publisher import RedisCivicNotifier
-from civic.adapters.receipt_store import RedisReceiptStore
+from civic.adapters.receipt_store import RedisReceiptStore, receipt_key
 from civic.domain.geo import LatLng
 from civic.domain.intake import MESSAGE_TYPE, IntakeMessage
 from civic.domain.media import new_media_key
 from civic.domain.receipts import INTAKE_FAILED, MEDIA_MISSING, ReceiptStatus
-from worker.civic.intake import IntakeDeps, IntakeOutcome, build_intake_consumer, handle_intake
+from worker.civic.intake import (
+    IntakeDeps,
+    IntakeOutcome,
+    build_intake_consumer,
+    handle_intake,
+    mark_dead,
+)
 from worker.runtime import HandlerContext, Registry, RuntimeConfig, WorkerRuntime
 
 TAHRIR = LatLng(30.0444, 31.2357)
@@ -438,3 +445,59 @@ async def test_g_redelivery_of_committed_entry_adds_nothing(civic: Civic, redis:
     assert (await handle(civic, redis, merged_msg)).status is ReceiptStatus.MERGED
     assert await rows(civic.admin) == before
     assert (await ticket(civic.admin, first.ticket_id)).upvote_count == 1  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------- on_dead after a commit
+async def test_on_dead_finds_committed_merges_without_schema_change(
+    civic: Civic, redis: Redis
+) -> None:
+    """The last delivery committed, then died before the receipt: on_dead must not say FAILED."""
+    first = await handle(civic, redis, report(uuid4(), civic.pothole))
+    tid = first.ticket_id
+    assert tid is not None
+    merged_report = report(uuid4(), civic.pothole, await project(civic.admin, TAHRIR, 10, 0))
+    photo_less_upvote = IntakeMessage(
+        receipt_id=uuid4(),
+        reporter_id=uuid4(),
+        category_id=None,
+        location=TAHRIR,
+        landmark_text=None,
+        media_keys=(),
+        upvote_ticket_id=tid,
+        submitted_at=datetime.now(UTC),
+    )
+    never_handled = report(uuid4(), civic.light, await project(civic.admin, TAHRIR, 900, 0))
+    for msg in (merged_report, photo_less_upvote):
+        assert (await handle(civic, redis, msg)).status is ReceiptStatus.MERGED
+    for msg in (merged_report, photo_less_upvote, never_handled):  # receipt write "lost"
+        await redis.hset(receipt_key(msg.receipt_id), mapping={"status": "QUEUED"})
+        await redis.hdel(receipt_key(msg.receipt_id), "ticket_id")
+    before = await rows(civic.admin)
+
+    deps = deps_for(redis)
+    repo = SqlIntakeRepository(civic.worker)
+    for msg in (merged_report, photo_less_upvote, never_handled):
+        await mark_dead(envelope(msg), deps, repo)
+
+    store = RedisReceiptStore(redis)
+    a = await store.get(merged_report.receipt_id)  # (a) its photo is linked
+    b = await store.get(photo_less_upvote.receipt_id)  # (b) subscribed to the target
+    c = await store.get(never_handled.receipt_id)  # nothing committed
+    assert a is not None
+    assert (a.status, a.ticket_id) == (ReceiptStatus.MERGED, tid)
+    assert b is not None
+    assert (b.status, b.ticket_id) == (ReceiptStatus.MERGED, tid)
+    assert c is not None
+    assert (c.status, c.failure_code) == (ReceiptStatus.FAILED, INTAKE_FAILED)
+    assert await rows(civic.admin) == before
+    assert (await ticket(civic.admin, tid)).upvote_count == 2
+
+
+async def test_on_dead_finds_a_committed_new_ticket(civic: Civic, redis: Redis) -> None:
+    msg = report(uuid4(), civic.pothole)
+    out = await handle(civic, redis, msg)
+    await redis.hset(receipt_key(msg.receipt_id), mapping={"status": "QUEUED"})
+    await mark_dead(envelope(msg), deps_for(redis), SqlIntakeRepository(civic.worker))
+    found = await RedisReceiptStore(redis).get(msg.receipt_id)
+    assert found is not None
+    assert (found.status, found.ticket_id) == (ReceiptStatus.ACCEPTED, out.ticket_id)

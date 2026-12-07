@@ -12,6 +12,8 @@ Inside the transaction:
   nothing written); subscriber ``UPVOTE`` ``ON CONFLICT (ticket_id, user_id) DO NOTHING`` and
   ``upvote_count + 1`` only when a row was inserted; photos ``INITIAL`` ``ON CONFLICT
   (storage_key) DO NOTHING``.
+* dead-letter checks (``on_dead``, no schema change): :meth:`SqlIntakeRepository.ticket_with_media`
+  and :meth:`SqlIntakeRepository.is_subscribed` find a committed merge.
 * :meth:`insert_ticket`: ``tickets`` ``ON CONFLICT (intake_receipt_id) DO NOTHING RETURNING id``
   (no row → None, nothing else written); else ``REPORTER`` subscriber, history
   ``NULL → SUBMITTED`` (actor = reporter, ``CITIZEN``), photos.
@@ -30,7 +32,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from civic.adapters.geo_queries import find_open_nearby
-from civic.domain.dedup import NewTicket, UpvoteTarget
+from civic.domain.dedup import LinkedMedia, NewTicket, UpvoteTarget
 from civic.domain.geo import NearbyRow
 from civic.domain.tickets import OPEN_STATUSES, MediaType, TicketSource, TicketStatus
 
@@ -45,6 +47,20 @@ _POINT = "ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography"
 LOCK_SQL = text("SELECT pg_advisory_xact_lock(CAST(:key AS bigint))")
 
 TICKET_FOR_RECEIPT_SQL = text("SELECT id FROM civic.tickets WHERE intake_receipt_id = :receipt_id")
+
+TICKET_WITH_MEDIA_SQL = text(
+    """
+    SELECT m.ticket_id, t.intake_receipt_id
+    FROM civic.ticket_media m JOIN civic.tickets t ON t.id = m.ticket_id
+    WHERE m.storage_key = ANY(CAST(:keys AS text[]))
+    ORDER BY m.created_at, m.ticket_id
+    LIMIT 1
+    """
+)
+
+IS_SUBSCRIBED_SQL = text(
+    "SELECT 1 FROM civic.ticket_subscribers WHERE ticket_id = :ticket_id AND user_id = :user_id"
+)
 
 CATEGORY_ACTIVE_SQL = text(
     """
@@ -215,6 +231,22 @@ class SqlIntakeRepository:
     async def ticket_for_receipt(self, receipt_id: UUID) -> UUID | None:
         async with self._engine.connect() as conn:
             return await _ticket_for_receipt(conn, receipt_id)
+
+    async def ticket_with_media(self, media_keys: Sequence[str]) -> LinkedMedia | None:
+        if not media_keys:
+            return None
+        async with self._engine.connect() as conn:
+            row = (await conn.execute(TICKET_WITH_MEDIA_SQL, {"keys": list(media_keys)})).first()
+        if row is None:
+            return None
+        return LinkedMedia(_uuid(row.ticket_id), _uuid(row.intake_receipt_id))
+
+    async def is_subscribed(self, ticket_id: UUID, user_id: UUID) -> bool:
+        async with self._engine.connect() as conn:
+            row = (
+                await conn.execute(IS_SUBSCRIBED_SQL, {"ticket_id": ticket_id, "user_id": user_id})
+            ).first()
+        return row is not None
 
     async def category_active(self, category_id: int) -> bool:
         """Category and its department active. An unknown category counts as inactive."""

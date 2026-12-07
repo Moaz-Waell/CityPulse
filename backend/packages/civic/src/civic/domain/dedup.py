@@ -172,8 +172,22 @@ class IntakeTransaction(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class LinkedMedia:
+    """A ticket that already holds one of a message's photos."""
+
+    ticket_id: UUID
+    #: The receipt that created that ticket (equal to the message's → it created the ticket).
+    intake_receipt_id: UUID
+
+
 class IntakeRepository(Protocol):
     async def ticket_for_receipt(self, receipt_id: UUID) -> UUID | None: ...
+    async def ticket_with_media(self, media_keys: Sequence[str]) -> LinkedMedia | None:
+        """The ticket any of these photo keys is linked to (``storage_key`` is unique)."""
+        ...
+
+    async def is_subscribed(self, ticket_id: UUID, user_id: UUID) -> bool: ...
     async def category_active(self, category_id: int) -> bool: ...
     async def upvote_target(self, ticket_id: UUID) -> UpvoteTarget | None: ...
     def transaction(
@@ -187,6 +201,7 @@ __all__ = [
     "DecisionKind",
     "IntakeRepository",
     "IntakeTransaction",
+    "LinkedMedia",
     "MediaInspector",
     "NewTicket",
     "UpvoteTarget",

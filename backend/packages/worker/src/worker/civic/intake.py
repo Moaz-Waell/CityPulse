@@ -44,6 +44,7 @@ from civic.domain.dedup import (
     needs_nearby,
 )
 from civic.domain.intake import GROUP, MESSAGE_TYPE, STREAM, IntakeMessage
+from civic.domain.media import is_media_key
 from civic.domain.notifications import push_for
 from civic.domain.ports import ReceiptStore
 from civic.domain.receipts import (
@@ -229,9 +230,14 @@ async def mark_dead(
 
     The reporter comes from the payload or, if that is unreadable, from the receipt hash. A
     receipt that already says ``ACCEPTED``/``MERGED`` is left alone (the ticket was committed;
-    only a later step failed). With ``repository``, a ticket that already holds this receipt id
-    (committed by the last delivery, which then died before the receipt) ends ``ACCEPTED``
-    instead. A merge leaves no such trace in the database (see the P3-02 report §6)."""
+    only a later step failed). With ``repository``, work the last delivery committed before it
+    died is found without a schema change, first match wins:
+
+    (a) a ticket already holds one of the message's photos → ``MERGED`` with that ticket
+        (``ACCEPTED`` if that ticket's ``intake_receipt_id`` is this receipt: it created it);
+    (b) an upvote whose submitter is already subscribed to the target → ``MERGED`` with it;
+    (c) a ticket holds this ``intake_receipt_id`` → ``ACCEPTED``;
+    otherwise ``FAILED INTAKE_FAILED``."""
     try:
         data = envelope.data if isinstance(envelope.data, dict) else {}
         receipt_id = _uuid_or_none(data.get("receipt_id"))
@@ -247,13 +253,14 @@ async def mark_dead(
         reporter_id = _uuid_or_none(data.get("reporter_id"))
         if reporter_id is None and receipt is not None:
             reporter_id = receipt.reporter_id
-        ticket_id = await _committed_ticket(repository, receipt_id)
-        if ticket_id is not None:
-            await deps.receipts.mark_accepted(receipt_id, ticket_id)
-            outcome = IntakeOutcome.accepted(ticket_id)
-        else:
-            await deps.receipts.mark_failed(receipt_id, INTAKE_FAILED)
+        outcome = await _committed(repository, receipt_id, data, reporter_id)
+        if outcome is None:
             outcome = IntakeOutcome.failed(INTAKE_FAILED)
+            await deps.receipts.mark_failed(receipt_id, INTAKE_FAILED)
+        elif outcome.ticket_id is not None and outcome.status is ReceiptStatus.MERGED:
+            await deps.receipts.mark_merged(receipt_id, outcome.ticket_id)
+        elif outcome.ticket_id is not None:
+            await deps.receipts.mark_accepted(receipt_id, outcome.ticket_id)
         if reporter_id is None:
             logger.warning(
                 "civic intake dead letter without reporter", extra={"receipt_id": str(receipt_id)}
@@ -275,12 +282,38 @@ async def mark_dead(
         logger.error("civic intake on_dead failed", extra={"error": type(exc).__name__})
 
 
-async def _committed_ticket(repository: IntakeRepository | None, receipt_id: UUID) -> UUID | None:
-    """The ticket this receipt created, if any. A database error counts as none (best effort)."""
+def _media_keys(data: dict[str, Any]) -> list[str]:
+    """Well-formed photo keys of a payload that may not parse as a whole."""
+    value = data.get("media_keys")
+    if not isinstance(value, list):
+        return []
+    return [k for k in value if isinstance(k, str) and is_media_key(k)]
+
+
+async def _committed(
+    repository: IntakeRepository | None,
+    receipt_id: UUID,
+    data: dict[str, Any],
+    reporter_id: UUID | None,
+) -> IntakeOutcome | None:
+    """Steps (a)-(c) of :func:`mark_dead`. A database error counts as "nothing committed"."""
     if repository is None:
         return None
     try:
-        return await repository.ticket_for_receipt(receipt_id)
+        linked = await repository.ticket_with_media(_media_keys(data))  # (a)
+        if linked is not None:
+            if linked.intake_receipt_id == receipt_id:
+                return IntakeOutcome.accepted(linked.ticket_id)
+            return IntakeOutcome.merged(linked.ticket_id)
+        target = _uuid_or_none(data.get("upvote_ticket_id"))  # (b)
+        if (
+            target is not None
+            and reporter_id is not None
+            and await repository.is_subscribed(target, reporter_id)
+        ):
+            return IntakeOutcome.merged(target)
+        created = await repository.ticket_for_receipt(receipt_id)  # (c)
+        return None if created is None else IntakeOutcome.accepted(created)
     except Exception as exc:
         logger.warning(
             "civic intake dead letter lookup failed", extra={"error": type(exc).__name__}
