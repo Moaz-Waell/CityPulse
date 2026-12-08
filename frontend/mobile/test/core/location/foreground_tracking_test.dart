@@ -49,6 +49,15 @@ void main() {
     expect(p.calls, ['start', 'notification']);
   });
 
+  test('the service survives the app going to the background (dialer, home); only a task swipe ends it', () {
+    // flutter_foreground_task 11: stopWithTask: true stops the service when no activity is resumed
+    // (TrackVisibilityUtils), so the dialer froze the SOS retries. Unset → the manifest's
+    // android:stopWithTask="true" applies: Android stops it only when the task is removed.
+    final options = FlutterForegroundServicePlatform.taskOptions;
+    expect(options.stopWithTask, isNull);
+    expect(options.allowAutoRestart, isFalse);
+  });
+
   test('stop only when running', () async {
     final p = FakeForegroundPlatform();
     final t = ForegroundTracking(p);

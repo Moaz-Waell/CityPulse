@@ -1,6 +1,7 @@
 import 'package:citypulse_mobile/core/utils/logger.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:meta/meta.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'foreground_tracking.g.dart';
@@ -117,13 +118,17 @@ class FlutterForegroundServicePlatform implements ForegroundServicePlatform {
         onlyAlertOnce: true,
       ),
       iosNotificationOptions: const IOSNotificationOptions(showNotification: false),
-      foregroundTaskOptions: ForegroundTaskOptions(
-        eventAction: ForegroundTaskEventAction.nothing(),
-        allowAutoRestart: false,
-        stopWithTask: true,
-      ),
+      foregroundTaskOptions: taskOptions,
     );
   }
+
+  /// `stopWithTask` stays unset on purpose: in 11.0.3 `true` stops the service
+  /// as soon as no activity is resumed (dialer, home), and Android then
+  /// freezes the process. Unset, the manifest's `android:stopWithTask="true"`
+  /// applies: only removing the task (swipe from recents) stops it.
+  @visibleForTesting
+  static ForegroundTaskOptions get taskOptions =>
+      ForegroundTaskOptions(eventAction: ForegroundTaskEventAction.nothing(), allowAutoRestart: false);
 
   @override
   Future<bool> isRunning() => FlutterForegroundTask.isRunningService;
