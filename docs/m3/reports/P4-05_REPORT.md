@@ -6,9 +6,9 @@
 | Member | Youstina Mamdouh (`YoustinaM`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | `feat/P4-05-mobile-sos` @ `b9c703a` (+ this report update) |
-| PR | not opened yet (per brief: no push, no PR) |
+| PR | #47 https://github.com/Moaz-Waell/CityPulse/pull/47 |
 | Rebased on `origin/dev` at | `c186dd2` (P4-04 #46; `dev` has P4-01 A+B, P4-02, P4-03, P4-04) |
-| Overall status | ⚠️ Complete offline (AC1 ✅). AC2–AC7 **pending — live check by Moaz** (D-M3-22 / brief hard rule). AC8 pending PR |
+| Overall status | ⚠️ Complete offline, PR CI green; AC2–AC7 pending — live check by Moaz |
 
 ## 1. Summary
 - **SOS screen (`/sos`):**
@@ -94,7 +94,7 @@ None.
 | AC5 | pending — live check by Moaz | §4b step 5 |
 | AC6 | pending — live check by Moaz | §4b step 6 |
 | AC7 | pending — live check by Moaz | §4b step 7 |
-| AC8 | pending | PR not opened (brief). The report is written. No AI attribution in any commit (checked with `git log --format='%an %(trailers)'`) |
+| AC8 | ✅ | PR #47 checks on `3b6d413`: `Graphify` pass 2m23s; `agent-docs` pass 6s; `mobile` pass 10m32s; `no-ai-attribution` pass 6s; `protected-docs` pass 7s |
 
 R10 test map:
 
@@ -150,7 +150,14 @@ New tests only: `flutter test test/features/sos test/core/call test/core/locatio
 
 Note: running `dart format --set-exit-if-changed .` **after** `build_runner` reports the freshly generated, gitignored `*.g.dart` files (38 "changed", exit 1; `--output=none` lists 0 non-`.g.dart` files; `git status` clean). The CLAUDE.md §8 order (format **before** codegen) is green, and so is a format run after the generated files were formatted once.
 
-**PR CI:** not run yet (no push, no PR — brief). Expected checks: `mobile`, `agent-docs`, `protected-docs`, `no-ai-attribution`.
+**PR CI** (`gh pr checks 47`, on `3b6d413`):
+```text
+Graphify	pass	2m23s	https://app.graphify.com/moaz-s-workspace-adca1b/reviews?run=c67e1b8c-7c6b-41c8-beed-014c5ff58211	
+agent-docs	pass	6s	https://github.com/Moaz-Waell/CityPulse/actions/runs/48122764963/job/147677539031	
+mobile	pass	10m32s	https://github.com/Moaz-Waell/CityPulse/actions/runs/48122764472/job/147677538692	
+no-ai-attribution	pass	6s	https://github.com/Moaz-Waell/CityPulse/actions/runs/48122764963/job/147677538600	
+protected-docs	pass	7s	https://github.com/Moaz-Waell/CityPulse/actions/runs/48122764963/job/147677539061	
+```
 
 ### 4b. Live verification by proxy (D-M3-22) — **all pending — live check by Moaz**
 Youstina's laptop has 8 GB RAM, so per the architect's rule nothing live was run here. Moaz: check out `feat/P4-05-mobile-sos`, run the steps below and paste the results into this table (or into a PR comment that Youstina copies in) before the merge. Never log or screenshot a real phone number, token or SDP.
