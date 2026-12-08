@@ -5,10 +5,10 @@
 | Task | P4-04 — Web dispatcher live console (dark): alert queue, live map, detail drawer, lifecycle actions, signal-lost, new-alert sound, history, and the FR-13 in-browser WebRTC call (`shared/call`) |
 | Member | David Atif (`david-atef26`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | `feat/P4-04-dispatcher-console` @ `8365db4` (last code commit; this report is the commit after it) |
+| Branch | `feat/P4-04-dispatcher-console` @ `1d7c0c2` (last code commit, after the live-check fixes; the report commits follow it) |
 | PR | #46 https://github.com/Moaz-Waell/CityPulse/pull/46 |
 | Rebased on `origin/dev` at | `c510523` (P4-03 merge, #45). `origin/dev` did not move during the task |
-| Overall status | ✅ Complete: offline green, live check by Moaz passed (AC3–AC5, panic audio, AC7) after 2 web fixes found in the live check (`f0e12ff`, `96a590d`). One layout limitation left open (§6 #9, architect decision) |
+| Overall status | ✅ Complete: offline green, live check by Moaz passed (AC3–AC5, panic audio, AC7) after 4 web fixes found in the live check (`f0e12ff`, `96a590d`, `b65e7ff`, `1d7c0c2`) |
 
 ## 1. Summary
 - `/dispatcher` is now the live console:
@@ -65,6 +65,8 @@ All web paths are under `frontend/web/`.
 | `infra/nginx/snippets/csp.conf` | edited | `media-src 'self' __STORAGE_ORIGIN__` (+ comment) |
 | `src/features/emergency-live/model/useEmergencyLive.ts`, `src/pages/DispatcherConsolePage.test.tsx` | edited (live-check fix, Moaz, `f0e12ff`) | A terminal `call.updated` re-reads the open alert after `CALL_ARCHIVE_LAG_MS` (1.5 s), so the drawer's Calls list shows the ended call. New page test |
 | `src/shared/call/callSession.ts` (+ test) | edited (live-check fix, Moaz, `96a590d`) | Frames for the alert that arrive while `POST /call` is in flight are buffered (max 16) and replayed once the `202` names the call. A call that already ended sends no offer and no hang-up, and stops the mic. 3 new tests |
+| `src/features/emergency-live/ui/AlertQueueRow.tsx`, `src/shared/design-system/components/CpBranchTag.tsx` (+ test), `src/pages/DispatcherConsolePage.test.tsx` | edited (live-check fix, Moaz, `b65e7ff`) | Two-line 48 px queue row (architect decision). Line 1: chip, branch tag, elapsed, status badge (never shrinks). Line 2: sub-type (ellipsis), KYC hint, signal-lost and call icons; new test ids `row-line-1` / `row-line-2`. `CpBranchTag` wraps its label in a `min-w-0 truncate` span, so the label ellipsizes only when a parent gives it less room (looks the same everywhere else; its test finds the tag through `closest('[data-branch]')`). New page test |
+| `src/features/emergency-live/ui/CallPanel.tsx` (+ test), `src/features/emergency-live/ui/AlertDrawer.tsx`, `src/pages/DispatcherConsolePage.test.tsx` | edited (live-check fix, Moaz, `1d7c0c2`) | While this console's own call is active, a previous call's final status (other `call_id`) is ignored, so Call shows "Calling…" at once. `data-testid="calls-empty"` on "No calls yet." |
 
 ### Out-of-scope edits (files not listed in the Task Prompt; all approved in the plan reply unless noted)
 | Path | Why it was necessary |
@@ -78,9 +80,9 @@ All web paths are under `frontend/web/`.
 ## 3. Acceptance Criteria check
 | AC | Status | Evidence |
 |---|---|---|
-| AC1 | ✅ | §4: lint 0 problems, typecheck 0 errors, 458/458 tests, build ok; boundaries rules are part of `npm run lint`; `gen:api` diff empty after the final rebase |
+| AC1 | ✅ | §4 (rerun on the final branch): lint 0 problems, typecheck 0 errors, 464/464 tests, build ok; boundaries rules are part of `npm run lint`; `gen:api` diff empty |
 | AC2 | ✅ | §5 maps every R9 item to its tests |
-| AC3 | ✅ live (Moaz) | §4b: visible 9 ms after the `201` (regression on the final build: ≈1 ms), one tone, pulse in the real build, track +1 point every ~3.0 s, signal lost 19.7 s / 17.9 s after the last point, cleared on resume. Row layout limitation: §6 #9 |
+| AC3 | ✅ live (Moaz) | §4b: visible 9 ms after the `201` (regression on the final build: ≈1 ms), one tone, pulse in the real build, track +1 point every ~3.0 s, signal lost 19.7 s / 17.9 s after the last point, cleared on resume. Queue row overflow found and fixed (two-line row, `b65e7ff`, §5 #7) |
 | AC4 | ✅ live (Moaz) | §4b: UNCLASSIFIED → AMBULANCE / HEART_BREATHING / P1 → dispatch → on scene → close; simulator got 4 `status` frames + `4000`; Karim got a real `409 ALREADY_HANDLED_BY_OTHER` through the UI; history timeline has all 5 statuses |
 | AC5 | ✅ live (Moaz), after fix `96a590d` | §4b: fake Calling… → Ringing → In call → Call ended; webrtc decline → "No answer", no offer sent after the decline; mic prompt confirmed by Moaz |
 | AC6 | n/a here | Checked in P4-05 AC6 / Gate G5 |
@@ -88,10 +90,10 @@ All web paths are under `frontend/web/`.
 | AC8 | ✅ | Report written. PR #46 CI: `agent-docs` pass 5s · `no-ai-attribution` pass 5s · `protected-docs` pass 6s · `web` pass 1m12s |
 
 ## 4. Verification commands — real results
-Rerun by Moaz on the final branch (after the live-check fixes `f0e12ff` and `96a590d`), 2026-12-08:
+Rerun by Moaz on the final branch (HEAD `1d7c0c2`, after the live-check fixes `f0e12ff`, `96a590d`, `b65e7ff`, `1d7c0c2`), 2026-12-08:
 ```text
 $ cd frontend/web && npm ci
-added 566 packages, and audited 573 packages in 35s
+added 566 packages, and audited 573 packages in 29s
 found 0 vulnerabilities
 
 $ npm run gen:api && git diff --stat src/shared/api/generated
@@ -110,12 +112,12 @@ $ npm run typecheck
 
 $ npm test -- --run
  Test Files  35 passed (35)
-      Tests  462 passed (462)      (458 + 1 page test from f0e12ff + 3 CallSession tests from 96a590d)
+      Tests  464 passed (464)      (458 + 1 from f0e12ff + 3 from 96a590d + 1 from b65e7ff + 1 from 1d7c0c2)
 
 $ npm run build
 dist/assets/index-B3cm6jf7.css   126.25 kB │ gzip:  26.78 kB
-dist/assets/index-YrknUeRp.js  1,906.77 kB │ gzip: 544.32 kB
-✓ built in 3.96s
+dist/assets/index-DOoNvEg1.js  1,907.26 kB │ gzip: 544.45 kB
+✓ built in 2.09s
 (only the existing "chunk > 500 kB" warning, §18 accepted limit)
 ```
 Stack (Moaz's laptop): `docker compose up -d --build` then `SMOKE_STRICT=1 bash infra/scripts/smoke.sh` → every container healthy, the 3 OpenAPI documents and JWKS `200`, console `200`, `/api/nope` `404`, CSP `img-src` allows `http://localhost:9000`, worker started, "smoke: done". `curl -sI /dispatcher` CSP: `media-src 'self' http://localhost:9000`, 0 `__STORAGE_ORIGIN__` left.
@@ -143,7 +145,7 @@ Setup (Moaz's laptop, 2026-12-08, branch at `f6a2d04`, then the fixes `f0e12ff` 
 
 | Step | Run by | Result | Evidence |
 |---|---|---|---|
-| **AC3**: `simulate_sos.py --citizen sara --branch UNCLASSIFIED --points 40 --pause-after 10 --pause-s 20 --linger -1` (alert `5dfdc578`). One click on the page first (`sound-enable` gone) | Moaz (Playwright-driven) | ✅ **Visible 9 ms after the `201`.** The simulator prints `SOS created` at 13:18:35.265; `sent gps seq=1 t=1796735915294` is printed at 13:18:35.294 on the same clock, so the `201` ≈ `…915265`. The mark `cp:alert-visible:5dfdc578…` is `…915274`. Regression on the final build (alert `4a289d00`): `201` `…698971`, mark `…698972` → ≈ 1 ms.<br>**Sound:** one tone for the alert (2 oscillator starts = 1 play). No replay on the later `alert.updated` frames; across the whole run, 1 play per new alert. One emergency toast "New SOS alert · Unclassified · Immediate SOS (unclassified)".<br>**Pulse (real build):** the RECEIVED row's computed `animation-name` is `cp-row-in, cp-row-pulse` and the marker's is `cp-pulse`. After acknowledge, the row has only `cp-row-in`.<br>**Track:** +1 coordinate per `position` frame, frames 3006 / 3020 / 3002 / 3000 ms apart (11 coordinates after 10 frames). The 7-point `gps_batch` after the pause adds 1 coordinate: only the newest point goes to consoles (§19.8 Track).<br>**Signal lost:** the `signal.lost` frame came 19.7 s after the last point, and `signal-lost-label` "Signal lost · 21 s" was on screen 40 ms later. The marker has `data-signal-lost="true"` (grey, dashed amber outline `rgb(247,144,9)`, no animation) and the row shows its icon. After resume, the overlay cleared within one 0.5 s sample of the first new point / `signal.back`. Regression run: 17.9 s, cleared 0.47 s after `signal.back`.<br>**Console:** 0 errors. 3 MapLibre warnings come from the OpenFreeMap style's shield-layer filters (third party).<br>**Found:** the queue row overflows the 320 px rail (§6 #9) | `P4-04-queue-map-drawer.png`, `P4-04-signal-lost.png` |
+| **AC3**: `simulate_sos.py --citizen sara --branch UNCLASSIFIED --points 40 --pause-after 10 --pause-s 20 --linger -1` (alert `5dfdc578`). One click on the page first (`sound-enable` gone) | Moaz (Playwright-driven) | ✅ **Visible 9 ms after the `201`.** The simulator prints `SOS created` at 13:18:35.265; `sent gps seq=1 t=1796735915294` is printed at 13:18:35.294 on the same clock, so the `201` ≈ `…915265`. The mark `cp:alert-visible:5dfdc578…` is `…915274`. Regression on the final build (alert `4a289d00`): `201` `…698971`, mark `…698972` → ≈ 1 ms.<br>**Sound:** one tone for the alert (2 oscillator starts = 1 play). No replay on the later `alert.updated` frames; across the whole run, 1 play per new alert. One emergency toast "New SOS alert · Unclassified · Immediate SOS (unclassified)".<br>**Pulse (real build):** the RECEIVED row's computed `animation-name` is `cp-row-in, cp-row-pulse` and the marker's is `cp-pulse`. After acknowledge, the row has only `cp-row-in`.<br>**Track:** +1 coordinate per `position` frame, frames 3006 / 3020 / 3002 / 3000 ms apart (11 coordinates after 10 frames). The 7-point `gps_batch` after the pause adds 1 coordinate: only the newest point goes to consoles (§19.8 Track).<br>**Signal lost:** the `signal.lost` frame came 19.7 s after the last point, and `signal-lost-label` "Signal lost · 21 s" was on screen 40 ms later. The marker has `data-signal-lost="true"` (grey, dashed amber outline `rgb(247,144,9)`, no animation) and the row shows its icon. After resume, the overlay cleared within one 0.5 s sample of the first new point / `signal.back`. Regression run: 17.9 s, cleared 0.47 s after `signal.back`.<br>**Console:** 0 errors. 3 MapLibre warnings come from the OpenFreeMap style's shield-layer filters (third party).<br>**Found:** the queue row overflowed the 320 px rail → fixed with the two-line row (`b65e7ff`, §5 #7); `P4-04-queue-map-drawer.png` and `P4-04-signal-lost.png` were retaken on the fixed build (Ali, unverified, signal lost) | `P4-04-queue-map-drawer.png`, `P4-04-signal-lost.png` |
 | **AC4**: same alert. A acknowledges with classification → Dispatch → On scene → Close. B = Karim. History | Moaz (Playwright-driven) | ✅ **Classify dialog:** pressing submit with no branch shows "Choose a branch for this unclassified SOS." and sends no POST. Ambulance → the type list is cut to the 4 ambulance codes. HEART_BREATHING → priority defaults to P1 ("Default for this type: P1"); set to P2 and back to P1 (editable). Result: `200` ACKNOWLEDGED, AMBULANCE / HEART_BREATHING / P1, "Handled by: You".<br>**Karim:** his server→client frames were held with `routeWebSocket`, so his console still showed RECEIVED. Acknowledge → Police → a **real `409 ALREADY_HANDLED_BY_OTHER`** through the UI. The console reloaded the alert: "Another dispatcher is handling this alert." is shown; Dispatch and False alarm are disabled with "Only the dispatcher handling this alert can do this."; Handled by shows "Another dispatcher". The only console error is Chromium's network line for that `409`. "Call citizen" stays enabled for Karim, which is correct: §19.8 lets any DISPATCHER call.<br>**A:** Dispatch `200` (seq 3) → On scene `200` (seq 4) → Close `200` (seq 6). The console got `alert.updated` seq 2, 3, 4, 6.<br>**Simulator:** `recv status` ACKNOWLEDGED, DISPATCHED, ON_SCENE, CLOSED, then `socket closed code=4000`.<br>**History:** the closed alert is first. Its read-only detail has no action bar and no call button. Timeline: New alert → Acknowledged → Unit dispatched → On scene → Closed. The row left the queue for Recent after 10 s.<br>**Unclassified run:** the simulator has `--branch UNCLASSIFIED`, which was used. A classified alert (AMBULANCE / HEART_BREATHING) opens the dialog pre-filled with priority P1 (§19.2).<br>**False alarm:** needs a reason (empty submit sends no POST), then `200` FALSE_ALARM and the simulator gets `4000` | `P4-04-classify.png`, `P4-04-other-dispatcher.png`, `P4-04-history.png` |
 | **AC5a**: `docker compose exec -T emergency printenv VOICE_PROVIDER` → `fake`. New simulator run (`--linger -1`); A → `call-start` | Moaz (Playwright-driven) | ✅ `POST /call` → `202`. `data-call-status`, timed from the click (alert `a36f7e82`): QUEUED "Calling…" 0.33 s → RINGING "Ringing" 2.31 s → IN_PROGRESS "In call 00:00" 4.21 s, counting to 00:04 → COMPLETED "Call ended" 9.11 s. Frames received: `call.updated` QUEUED / RINGING / IN_PROGRESS / COMPLETED. Then closed as Dina (acknowledge → dispatch → on scene → close).<br>**Found:** the drawer's Calls list kept "No calls yet." after the call ended → fix `f0e12ff` (§5 #5).<br>**Rerun on the final build** (alert `c9664862`): Calling… 0.2 s → Ringing 1.5 s → In call 3.5 s → Call ended 8.4 s. Calls shows "Call ended … · 5 s" 1.6 s after COMPLETED, with no other action.<br>Mic prompt: see check 6a | `P4-04-call-panel.png` |
 | **AC5b**: `VOICE_PROVIDER=webrtc docker compose up -d emergency` → `printenv` = `webrtc`. Simulator `--answer-calls --linger -1` (sends `call.reject` on `call.incoming`) | Moaz (Playwright-driven) | ✅ after fix `96a590d`.<br>**Run 1** (alert `dadce962`): Calling… → "No answer". Frames received: `call.updated` QUEUED (+102 ms), RINGING (+106 ms), NO_ANSWER (+115 ms), `call.reject` (+121 ms). "Ringing" was on screen for only 9 ms, because the simulator rejects at once. The simulator logged `recv call.incoming` and `sent call.reject` in the same ms.<br>**Run 2** (alert `c9664862`): the frames came **before the `202`**. The console then sent `call.offer` (+29 ms) and 7 `call.ice` (to +158 ms) after the decline, and Mute / Hang up stayed on: the mic was still open and later calls were blocked → fix `96a590d` (§5 #6).<br>**Final build** (alert `fca3ec70`, two calls in a row): each gives QUEUED, RINGING, NO_ANSWER and `call.reject` within 100 ms; **0 frames sent**; the panel returns to `call-start`; the 2nd call starts (lock released); Calls lists both "No answer".<br>**Also seen:** with the citizen offline → QUEUED → FAILED "Call failed" after 5.2 s + `call.hangup`. With a citizen who does not answer → RINGING → NO_ANSWER after 30.2 s; 1 offer + 7 ICE were relayed (the simulator received them).<br>Switched back with `docker compose up -d emergency` → `printenv` = `fake`. Alerts ended with False alarm | frame logs above |
@@ -157,8 +159,6 @@ Setup (Moaz's laptop, 2026-12-08, branch at `f6a2d04`, then the fixes `f0e12ff` 
 - Restarting emergency closes the console socket with `1012`. The console backs off: four `503` handshakes, reconnected after 14.7 s.
 - One reconnect got `429` from the gateway's `ws_ip` limit (10/min per IP). Locally, two consoles and the simulator share one IP, and once the simulator's own track socket was refused the same way (rerun after 60 s).
 
-**Arabic screenshot:** the console has no language switch yet. Nothing calls `setLanguage`, and §18 schedules the switch for P6-02. I did not add one: it is not in this task's scope. Unless the architect waives the Arabic screenshot until P6-02, it needs a temporary local `setLanguage('ar')` call in the browser build. That call must not be committed.
-
 ## 5. Problems faced & how they were fixed
 | # | Problem | Root cause | Fix |
 |---|---|---|---|
@@ -168,6 +168,8 @@ Setup (Moaz's laptop, 2026-12-08, branch at `f6a2d04`, then the fixes `f0e12ff` 
 | 4 | Node string edits failed on some files | Some working-copy files are CRLF (`core.autocrlf=true`) | Switched to line-ending-safe edits; git normalises to LF |
 | 5 | **Found in the live check (AC5a, Moaz):** after a call ended, the open drawer still said "Calls: No calls yet." It caught up only when an unrelated `alert.updated` refetched `GET /{id}` | Only `alert.updated` invalidated the detail query. `call.updated` fed only the call panel, and the archive writes the call to PostgreSQL about 1 s later (§19.5) | A terminal `call.updated` (COMPLETED / NO_ANSWER / FAILED) re-reads that alert after `CALL_ARCHIVE_LAG_MS` = 1.5 s; timers are cleared on unmount. Test first (failed before the fix): `DispatcherConsolePage.test.tsx` "a terminal call.updated re-reads the open alert once the archive has the call…". Live: the ended call is listed 1.6 s after COMPLETED. Commit **`f0e12ff`** |
 | 6 | **Found in the live check (AC5b, Moaz):** after an instant decline, the console still sent `call.offer` and 7 `call.ice`. Mute / Hang up stayed on with the **mic open**, and every later call was silently refused ("one call at a time") until reload | `CallSession.handleFrame` dropped all frames while `callId` was unknown. The server pushes `call.updated` and `call.reject` over the WebSocket before the `202` of `POST /call` reaches the browser, so the session never learned the call had ended. Timing-dependent: run 1 lost the race the other way | While the POST is in flight, frames for the alert are buffered (max 16). Once the `202` names the call, the matching ones are replayed. If the call already ended: no peer, no offer, no hang-up, mic stopped. Frames for an older call id are ignored. Tests first (failed before the fix): `callSession.test.ts` "the call ends before the 202 arrives…", plus "non-terminal frames before the 202 do not stop the call" and "an early terminal frame of an older call … does not end the new call". Live: 0 frames sent, panel reset, a 2nd call starts. Commit **`96a590d`** |
+| 7 | **Found in the live check (AC3, Moaz):** the queue row did not fit the 320 px rail. The sub-type label was **0 px wide in every row**. With an unverified citizen and signal lost, the row's signal-lost icon was 0 px, "ID not verified" wrapped, and the status badge overflowed by 58 px (clipped, horizontal scrollbar on the rail) | One 32 px line held the chip, branch tag, sub-type, KYC hint, icons, elapsed and status badge. The fixed items alone (32 + 107 + 39 + 92 px + gaps + padding) filled the 319 px row | Architect decision: two-line 48 px row. Line 1: chip, branch tag, elapsed, status badge; line 2: sub-type (ellipsis), KYC hint, icons. Measured in the live build: the worst line-1 pair, "Firefighters" (103 px) + "Unit dispatched" (128 px), is still ~31 px too wide. So the status badge never shrinks, and only the branch tag's label ellipsizes ("Fire…", icon and colour kept; `CpBranchTag` label in a `min-w-0 truncate` span). Test first (failed before the fix): `DispatcherConsolePage.test.tsx` "queue row: two 48 px lines…" (structure only: jsdom has no layout). Live (Ali, unverified, UNCLASSIFIED, signal lost): row 48 px; sub-type 203 px (181 px with the signal icon); KYC hint 84 × 16 px on one line; signal icon 14 px; no element outside the row; no horizontal scrollbar on the rail; pulse `cp-row-in, cp-row-pulse` kept. Same alert acknowledged as Fire and dispatched: badge 128 px, tag 72 px ("Fire…"), nothing overflows. Screenshots retaken. Commit **`b65e7ff`** |
+| 8 | **Found in the live check (AC5a, Moaz):** pressing Call on an alert that already had a call showed the old status (e.g. "No answer") for about 100 ms before "Calling…". "No calls yet." had no test id | The panel took the status from the store's last `call.updated`, which still held the previous call's terminal status until the new QUEUED frame arrived | While this console's own call is active, a stored terminal status of another `call_id` is ignored, so "Calling…" shows at once. `calls-empty` test id added. Tests first: `CallPanel.test.tsx` "a new call shows 'Calling…' at once…" and the `calls-empty` assertions in the page test. Live: previous status COMPLETED → QUEUED 31 ms after the click, nothing in between. Commit **`1d7c0c2`** |
 
 **R9 → tests (AC2):**
 
@@ -240,16 +242,17 @@ Setup (Moaz's laptop, 2026-12-08, branch at `f6a2d04`, then the fixes `f0e12ff` 
 | 6 | Main JS chunk 1.91 MB (was 1.81 MB) | Same accepted limit as §18 | Code-split the console routes later |
 | 7 | The panic-audio `<audio>` has an empty `<track kind="captions">` (jsx-a11y) | Raw panic audio has no transcript | None |
 | 8 | Lifecycle actions are not resent automatically after a `503`; the dispatcher presses again when "Wait N s" ends | Deliberate: a dispatcher action should not fire by itself later | Confirm with the architect if automatic resend is wanted |
-| 9 | **Live check (Moaz), not fixed (Moaz's decision):** the queue row does not fit the DS sizes (32 px row in a 320 px rail). Chip + branch tag + elapsed + status badge + gaps already fill it, so the sub-type label is **0 px wide in every row**. With an unverified citizen and the signal lost, the row's signal-lost icon is also 0 px, "ID not verified" wraps inside the 32 px row, and the status badge overflows by 58 px (clipped, horizontal scrollbar). "Acknowledged" rows also clip the badge | R3's sub-type is never readable in the queue; it is shown in the drawer and the toast. The map marker still shows signal lost | Every real fix bends DS §6 / the 320 px rail. Architect to choose, for example a two-line 48 px row or a wider rail. jsdom has no layout, so a test can only check structure |
+| 9 | ~~Queue row did not fit the 320 px rail (sub-type 0 px, status badge clipped)~~ | — | **Fixed** in `b65e7ff`: two-line 48 px row (§5 #7) |
 | 10 | Live check: the dark console shows the light `liberty` basemap | Visual only | Not a defect: DS §7 says to keep `liberty` until a dark OpenFreeMap style is chosen (architecture open follow-up). One-line change in `shared/map/maplibre.ts` |
-| 11 | Live check: when an alert already had a call, pressing Call shows the old status (e.g. "No answer") for about 100 ms before "Calling…" | Cosmetic flash | Not fixed (cosmetic). Could reset the alert's call state at Call press |
+| 11 | ~~Pressing Call showed the previous call's status for about 100 ms~~ | — | **Fixed** in `1d7c0c2` (§5 #8) |
 | 12 | Live check: `simulate_sos.py` on Windows prints an asyncio `ConnectionResetError` (Proactor) traceback after `socket closed code=4000` | None. The exit code is 0 and the run is complete | Not fixed: backend script, outside this task |
-| 13 | `data-testid="calls"` renders only when the alert has calls ("No calls yet." has no test id) | Playwright (P7-04) must wait for a call before selecting `calls` | Not fixed (selector note) |
+| 13 | ~~"No calls yet." had no test id~~ | — | **Fixed** in `1d7c0c2`: `calls-empty` (listed in §10) |
+| 14 | Gateway `ws_ip` limit is 10/min per IP. When the console, the app and the simulator share one IP locally, reconnect storms (e.g. after restarting emergency) get `429` on the WebSocket handshake. The live check saw one console reconnect and once the simulator's track socket refused | Local / demo only: clients back off and reconnect; the simulator had to be rerun after 60 s | Architect to handle in the Phase 4 wrap-up |
 
 ## 7. Manual human steps needed
-- [ ] Moaz: run the §4b steps on this branch, save the screenshots to `docs/m3/reports/assets/P4-04-*.png` (no real names or phone numbers), and commit the §4b results before the merge.
-- [ ] Rebuild the gateway image (`docker compose up -d --build`) so the new CSP `media-src` is served.
-- [ ] For AC5b: `VOICE_PROVIDER=webrtc docker compose up -d emergency`. Afterwards switch back with `docker compose up -d emergency`.
+- [x] Moaz: run the §4b steps on this branch, save the screenshots to `docs/m3/reports/assets/P4-04-*.png` (no real names or phone numbers), and commit the §4b results before the merge.
+- [x] Rebuild the gateway image (`docker compose up -d --build`) so the new CSP `media-src` is served.
+- [x] For AC5b: `VOICE_PROVIDER=webrtc docker compose up -d emergency`. Afterwards switch back with `docker compose up -d emergency`.
 
 ## 8. Contract & architecture checks
 - [x] Endpoints, fields and codes match Table 4.5 / §19.5 / §19.8. Only generated types are used, and nothing new was invented. Gaps are listed in §9
@@ -281,6 +284,8 @@ Setup (Moaz's laptop, 2026-12-08, branch at `f6a2d04`, then the fixes `f0e12ff` 
    - Mic denied → nothing is posted.
    - POST fails → the mic tracks are stopped.
 2. `{"type":"call.offer","id":"<alert>","call_id":"…","sdp":"v=0…"}`, sent right after the `202`.
+   - Frames for the alert that arrive **before** the `202` (the WebSocket can beat the HTTP response) are held, then replayed once the `202` names the call; frames of another `call_id` are dropped.
+   - If the call already ended before the `202` (`call.reject`, a terminal `call.updated` or `call.hangup`), the console sends **no offer, no ICE and no hangup** and releases the mic.
 3. `{"type":"call.ice","id","call_id","candidate":{candidate, sdpMid, sdpMLineIndex, usernameFragment}}`, one per local candidate. The `null` end-of-candidates is not sent.
 4. `{"type":"call.connected","id","call_id"}`, sent **once**, on `connectionState === "connected"`.
 5. `{"type":"call.hangup","id","call_id"}`, sent on Hang up, page unmount, a refused frame or a setup failure. With `"reason":"ICE_FAILED"` when `connectionState === "failed"`.
@@ -290,6 +295,7 @@ Inbound handling:
 - `call.ice` (object or string) is queued until the answer is set.
 - `call.reject`, `call.hangup` (any reason) and `call.updated` COMPLETED / NO_ANSWER / FAILED close the peer and stop the mic.
 - Frames with another `id` or `call_id` are ignored. One call per console.
+- Frames that arrive while `POST /call` is in flight are held and replayed after the `202` (see step 2).
 
 ### Store shape (`@/features/emergency-live` → `LiveState`)
 ```ts
@@ -308,10 +314,10 @@ syncing; buffer; beginSync(); endSync(); applySnapshot(items, now); applyFrame(f
 - In Playwright: wait for `[data-testid="alert-row"][data-alert-id="<id>"]`, then read `performance.getEntriesByName('cp:alert-visible:<id>')[0].startTime + performance.timeOrigin`. Compare it with the simulator's `t=<epoch ms>` or the k6 `201` time.
 
 ### Playwright selectors (P7-04)
-- **Queue:** `alert-queue` (listbox), `alert-row` (`data-alert-id`, `data-status`, `aria-selected`), `elapsed` (`data-stale`), `kyc-hint`, `row-signal-lost`, `recent-toggle`, `recent-row`.
+- **Queue:** `alert-queue` (listbox), `alert-row` (`data-alert-id`, `data-status`, `aria-selected`), `elapsed` (`data-stale`), `kyc-hint`, `row-signal-lost`, `row-line-1` / `row-line-2` (the two lines of a 48 px row), `recent-toggle`, `recent-row`.
 - **Map:** `sos-marker` (`data-alert-id`, `data-selected`, `data-signal-lost`), `signal-lost-label`, `follow-toggle`.
 - **Drawer:**
-  - `alert-drawer-body` (`data-alert-id`), `handled-by`, `timeline`, `calls`, `audio-player` / `audio-unavailable`;
+  - `alert-drawer-body` (`data-alert-id`), `handled-by`, `timeline`, `calls` (rendered only when the alert has calls) / `calls-empty` ("No calls yet."), `audio-player` / `audio-unavailable`;
   - `action-bar`, `action-acknowledge|dispatch|on-scene|close|false-alarm`, `action-hint`, `action-problem`;
   - `classify-submit` (selects labelled Branch / Emergency type / Priority), `false-alarm-submit` (textarea labelled Reason);
   - `call-panel`, `call-start`, `call-status` (`data-call-status`), `call-mute`, `call-hangup`, `call-error`.
@@ -319,6 +325,7 @@ syncing; buffer; beginSync(); endSync(); applySnapshot(items, now); applyFrame(f
 
 ### For P4-05 (app)
 - The console sends `call.offer` right after the `202`, which comes after `call.incoming`.
+- If the app rejects (`call.reject`) or the call ends (terminal `call.updated`, `call.hangup`) before the console has the `202`, the console holds those frames, then sends **no offer, no ICE and no hangup** and releases the mic. Expect no `call.offer` after an instant decline.
 - It sends `call.connected` only once its own peer is connected.
 - It ends with `call.hangup` (no `reason`, or `ICE_FAILED`).
 
