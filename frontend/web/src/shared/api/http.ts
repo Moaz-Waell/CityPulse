@@ -1,7 +1,7 @@
 import { refreshTokens } from '@/shared/auth/refresh'
 import { getAccessToken, getRefreshToken, useSession } from '@/shared/auth/session'
 import { API_BASE, apiUrl } from './base'
-import { isProblemContentType, parseProblem, ProblemError } from './problem'
+import { isProblemContentType, parseProblem, parseRetryAfter, ProblemError } from './problem'
 
 export { API_BASE }
 
@@ -70,7 +70,7 @@ export async function http<T>(path: string, options: HttpOptions = {}): Promise<
     if (isProblemContentType(contentType) || contentType?.includes('json')) {
       parsed = await response.json().catch(() => undefined)
     }
-    throw parseProblem(parsed, response.status, response.statusText)
+    throw parseProblem(parsed, response.status, response.statusText, parseRetryAfter(response.headers.get('Retry-After')))
   }
 
   if (response.status === 204 || response.headers.get('Content-Length') === '0') return undefined as T

@@ -2,10 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { EMERGENCY_STATUS_STYLES, RECEIPT_STATUS_STYLES, TICKET_STATUS_STYLES } from '@/shared/design-system'
 import { averageRating, isRatingValue } from './rating'
 import {
+  CALL_STATUSES,
   canTransitionEmergency,
+  defaultPriority,
   EMERGENCY_STATES,
   isEmergencyActive,
+  isCallActive,
   isEmergencyFinal,
+  isSubTypeOf,
+  SUB_TYPES,
+  subTypesFor,
   isNewerSeq,
 } from './emergency'
 import {
@@ -63,6 +69,24 @@ describe('emergency states (SAD Table 1.4)', () => {
     expect(isNewerSeq(4, 5)).toBe(true)
     expect(isNewerSeq(5, 5)).toBe(false)
     expect(isNewerSeq(5, 3)).toBe(false)
+  })
+
+  it('mirrors the §19.2 sub-type catalog and default priorities', () => {
+    expect(subTypesFor('AMBULANCE')).toEqual(['SEVERE_BLEEDING', 'UNCONSCIOUS', 'HEART_BREATHING', 'BURNS_POISONING'])
+    expect(subTypesFor('UNCLASSIFIED')).toEqual([])
+    expect(Object.values(SUB_TYPES).reduce<number>((n, t) => n + Object.keys(t).length, 0)).toBe(12)
+    expect(defaultPriority('POLICE', 'PUBLIC_DISTURBANCE')).toBe('P3')
+    expect(defaultPriority('FIRE', 'VEHICLE_FIRE')).toBe('P2')
+    expect(defaultPriority('UNCLASSIFIED', null)).toBe('P1')
+    expect(isSubTypeOf('FIRE', 'GAS_LEAK')).toBe(true)
+    expect(isSubTypeOf('POLICE', 'GAS_LEAK')).toBe(false)
+    expect(isSubTypeOf('UNCLASSIFIED', 'GAS_LEAK')).toBe(false)
+  })
+
+  it('knows QUEUED and which call statuses block a new call', () => {
+    expect(CALL_STATUSES[0]).toBe('QUEUED')
+    expect(['QUEUED', 'RINGING', 'IN_PROGRESS'].every(isCallActive)).toBe(true)
+    expect(['COMPLETED', 'NO_ANSWER', 'FAILED', null, 'X'].some(isCallActive)).toBe(false)
   })
 })
 

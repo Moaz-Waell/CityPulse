@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { shouldRetry } from './queryClient'
-import { isProblemContentType, parseProblem, ProblemError } from './problem'
+import { isProblemContentType, parseProblem, parseRetryAfter, ProblemError } from './problem'
 
 /** Exact example body from CLAUDE.md §5 (AC7). */
 const CLAUDE_MD_EXAMPLE = {
@@ -37,6 +37,15 @@ describe('parseProblem', () => {
     const err = parseProblem(undefined, 503, 'Service Unavailable')
     expect(err).toMatchObject({ type: 'about:blank', title: 'Service Unavailable', status: 503, retryable: false })
     expect(err.code).toBeUndefined()
+  })
+
+  it('parses Retry-After as whole seconds or ignores it', () => {
+    expect(parseRetryAfter('7')).toBe(7)
+    expect(parseRetryAfter(' 0 ')).toBe(0)
+    expect(parseRetryAfter(null)).toBeUndefined()
+    expect(parseRetryAfter('-1')).toBeUndefined()
+    expect(parseRetryAfter('Wed, 21 Oct 2026 07:28:00 GMT')).toBeUndefined()
+    expect(parseProblem({}, 503, '', 4).retryAfterS).toBe(4)
   })
 
   it('treats only retryable: true as retryable', () => {

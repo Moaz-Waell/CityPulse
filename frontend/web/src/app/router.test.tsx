@@ -147,6 +147,21 @@ describe('guards and session end', () => {
     expect(router.state.location.pathname).toBe('/civic')
   })
 
+  it.each(['MANAGER', 'DISPATCHER'] as const)('%s may open /dispatcher/history and sees it in the nav (P4-04 R8)', async (role) => {
+    signedIn(role)
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ items: [], next_cursor: null }), { headers: { 'Content-Type': 'application/json' } }),
+    )
+    const router = renderAt('/dispatcher/history')
+    expect(router.state.location.pathname).toBe('/dispatcher/history')
+    const nav = await screen.findByRole('navigation', { name: 'Console' })
+    expect(within(nav).getByRole('link', { name: 'SOS history' })).toHaveAttribute('aria-current', 'page')
+    if (role === 'DISPATCHER') {
+      expect(within(nav).getByRole('link', { name: 'Live SOS' })).not.toHaveAttribute('aria-current')
+    }
+    expect(await screen.findByRole('heading', { name: 'SOS history' })).toBeInTheDocument()
+  })
+
   it('DISPATCHER opening a manager page is sent to /dispatcher', () => {
     signedIn('DISPATCHER')
     const router = renderAt('/analytics')

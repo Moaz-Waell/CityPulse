@@ -11,7 +11,8 @@
     "disputes": "الاعتراضات",
     "analytics": "التحليلات",
     "admin": "الإدارة",
-    "kit": "مكونات الواجهة"
+    "kit": "مكونات الواجهة",
+    "sosHistory": "سجل الاستغاثات"
   },
   "auth": {
     "login": {
@@ -194,5 +195,147 @@
       "by": "بواسطة {{role}}",
       "created_event": "تم الإبلاغ"
     }
+  },
+  "dispatcher": {
+    "connection": {
+      "connecting": "جارٍ الاتصال بالبث المباشر…",
+      "reconnecting": "انقطع البث المباشر — جارٍ إعادة الاتصال…",
+      "closed": "توقف البث المباشر. سجّل الدخول مرة أخرى للمتابعة."
+    },
+    "queue": {
+      "label": "البلاغات النشطة",
+      "recent": "الأخيرة",
+      "recentEmpty": "لا توجد بلاغات منتهية بعد.",
+      "elapsed": "مفتوح منذ {{time}}",
+      "kycUnverified": "الهوية غير موثقة",
+      "callActive": "مكالمة جارية",
+      "keyboardHint": "استخدم ↑ و↓ للتنقل وEnter للفتح."
+    },
+    "map": {
+      "follow": "تتبّع البلاغ المحدد",
+      "signalLost": "فُقدت الإشارة · {{seconds}} ث",
+      "marker": "بلاغ {{branch}}، {{status}}"
+    },
+    "drawer": {
+      "title": "البلاغ {{id}}",
+      "handledBy": "يتولاه",
+      "handledByYou": "أنت",
+      "handledByOther": "موزّع آخر",
+      "unhandled": "لم يُستلم بعد",
+      "location": "الموقع",
+      "accuracy": "± {{meters}} م",
+      "lastPosition": "آخر موقع {{time}}",
+      "timeline": "السجل الزمني",
+      "timelineEmpty": "يظهر السجل الزمني بعد كل تغيير بثانية.",
+      "calls": "المكالمات",
+      "callsEmpty": "لا توجد مكالمات بعد.",
+      "audio": "تسجيل الاستغاثة",
+      "audioUnavailable": "التسجيل الصوتي غير متاح",
+      "readOnly": "للعرض فقط",
+      "duration": "{{seconds}} ث"
+    },
+    "actions": {
+      "acknowledge": "استلام",
+      "dispatch": "إرسال وحدة",
+      "on-scene": "في الموقع",
+      "close": "إغلاق البلاغ",
+      "false-alarm": "بلاغ كاذب",
+      "notHandlerHint": "هذا الإجراء متاح فقط للموزّع الذي يتولى البلاغ.",
+      "waiting": "انتظر {{seconds}} ث"
+    },
+    "classify": {
+      "title": "استلام وتصنيف",
+      "description": "راجع الجهة ونوع الطوارئ والأولوية قبل استلام البلاغ.",
+      "branch": "الجهة",
+      "branchRequired": "اختر جهة لهذا البلاغ غير المصنّف.",
+      "branchPlaceholder": "اختر جهة",
+      "subType": "نوع الطوارئ",
+      "subTypeNone": "غير محدد",
+      "priority": "الأولوية",
+      "priorityDefault": "الأولوية الافتراضية لهذا النوع: {{priority}}",
+      "submit": "استلام"
+    },
+    "falseAlarm": {
+      "title": "تحديد كبلاغ كاذب",
+      "description": "يُغلق البلاغ ويتوقف تتبّع المواطن.",
+      "reason": "السبب",
+      "reasonRequired": "اكتب السبب (حتى 500 حرف).",
+      "submit": "تحديد كبلاغ كاذب"
+    },
+    "problem": {
+      "ALREADY_HANDLED_BY_OTHER": "موزّع آخر يتولى هذا البلاغ.",
+      "EMERGENCY_INVALID_TRANSITION": "تغيّرت حالة هذا البلاغ (الآن: {{status}}). تم تحديث العرض.",
+      "NOT_HANDLER": "هذا الإجراء متاح فقط للموزّع الذي يتولى البلاغ.",
+      "EMERGENCY_NOT_FOUND": "هذا البلاغ لم يعد موجودًا.",
+      "ALERT_FINAL": "هذا البلاغ مغلق بالفعل.",
+      "CALL_IN_PROGRESS": "توجد مكالمة جارية مع هذا المواطن بالفعل.",
+      "VALIDATION_FAILED": "بعض البيانات ناقصة أو غير صحيحة.",
+      "AUTH_ROLE_FORBIDDEN": "دورك لا يسمح بهذا الإجراء.",
+      "unavailable": "خدمة الطوارئ مشغولة. حاول مرة أخرى بعد {{seconds}} ث.",
+      "network": "لا يوجد اتصال بالخادم. تحقق من الشبكة وحاول مرة أخرى.",
+      "generic": "حدث خطأ. حاول مرة أخرى."
+    },
+    "sound": {
+      "mute": "كتم صوت البلاغات الجديدة",
+      "unmute": "تشغيل صوت البلاغات الجديدة",
+      "enable": "انقر لتفعيل الصوت"
+    },
+    "toast": {
+      "newAlert": "بلاغ استغاثة جديد"
+    },
+    "history": {
+      "title": "سجل الاستغاثات",
+      "open": "السجل",
+      "range": "الفترة",
+      "range24h": "آخر 24 ساعة",
+      "range7d": "آخر 7 أيام",
+      "branchAll": "كل الجهات",
+      "statusAll": "كل الحالات",
+      "created": "وقت الاستلام",
+      "empty": "لا توجد بلاغات في هذه الفترة.",
+      "loadMore": "عرض المزيد",
+      "error": "تعذّر تحميل السجل."
+    }
+  },
+  "sos": {
+    "subType": {
+      "NONE": "استغاثة فورية (غير مصنّفة)",
+      "TRAFFIC_ACCIDENT": "حادث مروري",
+      "VIOLENT_CRIME": "جريمة عنف",
+      "ROBBERY_THEFT": "سرقة",
+      "PUBLIC_DISTURBANCE": "إخلال بالأمن العام",
+      "SEVERE_BLEEDING": "نزيف شديد",
+      "UNCONSCIOUS": "شخص فاقد الوعي",
+      "HEART_BREATHING": "مشكلة في القلب أو التنفس",
+      "BURNS_POISONING": "حروق أو تسمم",
+      "BUILDING_FIRE": "حريق مبنى",
+      "VEHICLE_FIRE": "حريق مركبة",
+      "GAS_LEAK": "تسرب غاز",
+      "TRAPPED_COLLAPSE": "محاصرون أو انهيار"
+    }
+  },
+  "call": {
+    "call": "الاتصال بالمواطن",
+    "hangup": "إنهاء المكالمة",
+    "mute": "كتم",
+    "unmute": "إلغاء الكتم",
+    "status": {
+      "QUEUED": "جارٍ الاتصال…",
+      "RINGING": "يرن",
+      "IN_PROGRESS": "في مكالمة {{time}}",
+      "COMPLETED": "انتهت المكالمة",
+      "NO_ANSWER": "لا يوجد رد",
+      "FAILED": "فشلت المكالمة",
+      "UNKNOWN": "حالة المكالمة غير معروفة"
+    },
+    "disabled": {
+      "final": "البلاغ مغلق.",
+      "active": "توجد مكالمة جارية لهذا البلاغ.",
+      "busy": "أنت في مكالمة أخرى بالفعل."
+    },
+    "micDenied": "الميكروفون محظور. اسمح به من شريط العنوان في المتصفح ثم اتصل مرة أخرى.",
+    "sendFailed": "تعذّر إعداد المكالمة عبر البث المباشر فتم إنهاؤها.",
+    "iceFailed": "فشل الاتصال الصوتي فتم إنهاء المكالمة.",
+    "setupFailed": "تعذّر إعداد المكالمة في هذا المتصفح."
   }
 }
