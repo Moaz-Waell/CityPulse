@@ -1,5 +1,6 @@
 import {
   ChartBar,
+  ClockCounterClockwise,
   Gear,
   type Icon,
   ListChecks,
@@ -28,6 +29,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { to: '/dispatcher', labelKey: 'nav.dispatcher', icon: Siren },
+  { to: '/dispatcher/history', labelKey: 'nav.sosHistory', icon: ClockCounterClockwise },
   { to: '/civic', labelKey: 'nav.civic', icon: MapTrifold },
   { to: '/triage', labelKey: 'nav.triage', icon: ListChecks },
   { to: '/disputes', labelKey: 'nav.disputes', icon: Scales },
@@ -64,6 +66,8 @@ export function ConsoleLayout() {
             <NavLink
               key={to}
               to={to}
+              // `end`: /dispatcher must not look active on /dispatcher/history.
+              end
               className={({ isActive }) =>
                 cn(
                   'inline-flex h-8 items-center gap-2 rounded-sm px-3 text-label transition-colors duration-fast',

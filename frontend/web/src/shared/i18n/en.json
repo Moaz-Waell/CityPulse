@@ -11,7 +11,8 @@
     "disputes": "Disputes",
     "analytics": "Analytics",
     "admin": "Admin",
-    "kit": "UI kit"
+    "kit": "UI kit",
+    "sosHistory": "SOS history"
   },
   "auth": {
     "login": {
@@ -194,5 +195,147 @@
       "by": "by {{role}}",
       "created_event": "Reported"
     }
+  },
+  "dispatcher": {
+    "connection": {
+      "connecting": "Connecting to the live feed…",
+      "reconnecting": "Live feed interrupted — reconnecting…",
+      "closed": "Live feed stopped. Sign in again to resume."
+    },
+    "queue": {
+      "label": "Active alerts",
+      "recent": "Recent",
+      "recentEmpty": "No finished alerts yet.",
+      "elapsed": "Open for {{time}}",
+      "kycUnverified": "ID not verified",
+      "callActive": "Call active",
+      "keyboardHint": "Use ↑ and ↓ to move, Enter to open."
+    },
+    "map": {
+      "follow": "Follow selected",
+      "signalLost": "Signal lost · {{seconds}} s",
+      "marker": "{{branch}} alert, {{status}}"
+    },
+    "drawer": {
+      "title": "Alert {{id}}",
+      "handledBy": "Handled by",
+      "handledByYou": "You",
+      "handledByOther": "Another dispatcher",
+      "unhandled": "Not taken yet",
+      "location": "Location",
+      "accuracy": "± {{meters}} m",
+      "lastPosition": "Last position {{time}}",
+      "timeline": "Timeline",
+      "timelineEmpty": "The timeline appears a second after each change.",
+      "calls": "Calls",
+      "callsEmpty": "No calls yet.",
+      "audio": "Panic audio",
+      "audioUnavailable": "Audio not available",
+      "readOnly": "Read only",
+      "duration": "{{seconds}} s"
+    },
+    "actions": {
+      "acknowledge": "Acknowledge",
+      "dispatch": "Dispatch unit",
+      "on-scene": "On scene",
+      "close": "Close alert",
+      "false-alarm": "False alarm",
+      "notHandlerHint": "Only the dispatcher handling this alert can do this.",
+      "waiting": "Wait {{seconds}} s"
+    },
+    "classify": {
+      "title": "Acknowledge and classify",
+      "description": "Check the branch, the emergency type and the priority before you take the alert.",
+      "branch": "Branch",
+      "branchRequired": "Choose a branch for this unclassified SOS.",
+      "branchPlaceholder": "Choose a branch",
+      "subType": "Emergency type",
+      "subTypeNone": "Not specified",
+      "priority": "Priority",
+      "priorityDefault": "Default for this type: {{priority}}",
+      "submit": "Acknowledge"
+    },
+    "falseAlarm": {
+      "title": "Mark as false alarm",
+      "description": "The alert closes and the citizen's tracking stops.",
+      "reason": "Reason",
+      "reasonRequired": "Enter a reason (up to 500 characters).",
+      "submit": "Mark as false alarm"
+    },
+    "problem": {
+      "ALREADY_HANDLED_BY_OTHER": "Another dispatcher is handling this alert.",
+      "EMERGENCY_INVALID_TRANSITION": "This alert has already moved on (now: {{status}}). The view was refreshed.",
+      "NOT_HANDLER": "Only the dispatcher handling this alert can do this.",
+      "EMERGENCY_NOT_FOUND": "This alert no longer exists.",
+      "ALERT_FINAL": "This alert is already closed.",
+      "CALL_IN_PROGRESS": "A call to this citizen is already in progress.",
+      "VALIDATION_FAILED": "Some details are missing or invalid.",
+      "AUTH_ROLE_FORBIDDEN": "Your role cannot do this.",
+      "unavailable": "The emergency service is busy. Try again in {{seconds}} s.",
+      "network": "No connection to the server. Check the network and try again.",
+      "generic": "Something went wrong. Try again."
+    },
+    "sound": {
+      "mute": "Mute new-alert sound",
+      "unmute": "Unmute new-alert sound",
+      "enable": "Click to enable sound"
+    },
+    "toast": {
+      "newAlert": "New SOS alert"
+    },
+    "history": {
+      "title": "SOS history",
+      "open": "History",
+      "range": "Period",
+      "range24h": "Last 24 hours",
+      "range7d": "Last 7 days",
+      "branchAll": "All branches",
+      "statusAll": "All statuses",
+      "created": "Received",
+      "empty": "No alerts in this period.",
+      "loadMore": "Load more",
+      "error": "History could not be loaded."
+    }
+  },
+  "sos": {
+    "subType": {
+      "NONE": "Immediate SOS (unclassified)",
+      "TRAFFIC_ACCIDENT": "Traffic accident",
+      "VIOLENT_CRIME": "Violent crime",
+      "ROBBERY_THEFT": "Robbery or theft",
+      "PUBLIC_DISTURBANCE": "Public disturbance",
+      "SEVERE_BLEEDING": "Severe bleeding",
+      "UNCONSCIOUS": "Unconscious person",
+      "HEART_BREATHING": "Heart or breathing problem",
+      "BURNS_POISONING": "Burns or poisoning",
+      "BUILDING_FIRE": "Building fire",
+      "VEHICLE_FIRE": "Vehicle fire",
+      "GAS_LEAK": "Gas leak",
+      "TRAPPED_COLLAPSE": "Trapped or collapse"
+    }
+  },
+  "call": {
+    "call": "Call citizen",
+    "hangup": "Hang up",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "status": {
+      "QUEUED": "Calling…",
+      "RINGING": "Ringing",
+      "IN_PROGRESS": "In call {{time}}",
+      "COMPLETED": "Call ended",
+      "NO_ANSWER": "No answer",
+      "FAILED": "Call failed",
+      "UNKNOWN": "Call status unknown"
+    },
+    "disabled": {
+      "final": "The alert is closed.",
+      "active": "A call is already active for this alert.",
+      "busy": "You are already on another call."
+    },
+    "micDenied": "Microphone blocked. Allow it in the browser's address bar, then call again.",
+    "sendFailed": "The call could not be set up over the live feed and was ended.",
+    "iceFailed": "The audio connection failed and the call was ended.",
+    "setupFailed": "The call could not be set up in this browser."
   }
 }

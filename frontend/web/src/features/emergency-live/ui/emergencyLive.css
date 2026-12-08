@@ -1,0 +1,59 @@
+/* Emergency console motion and markers (DESIGN_SYSTEM §3.2, §6 CpAlertQueueRow / CpMapPin). Tokens only. */
+
+/* New queue rows slide in over 120 ms (fast). Reduced motion: the global rule sets it to 0 ms. */
+@keyframes cp-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--cp-space-2)));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.cp-row-in {
+  animation: cp-row-in var(--cp-duration-fast) var(--cp-ease-standard);
+}
+
+/* Final alerts fade out of the queue (they stay in Recent). */
+.cp-row-fading {
+  opacity: 0.5;
+  transition: opacity var(--cp-duration-slow) var(--cp-ease-exit);
+}
+
+/* Emergency marker: red circle + branch glyph. */
+.cp-sos-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--cp-space-6);
+  height: var(--cp-space-6);
+  border-radius: var(--cp-radius-full);
+  background-color: var(--cp-emergency);
+  color: var(--cp-on-emergency);
+  border: 2px solid var(--cp-surface);
+  cursor: pointer;
+}
+.cp-sos-marker[data-selected='true'] {
+  transform: scale(1.2);
+}
+
+/* Signal lost: grey marker + dashed amber ring (§3.2), no animation. */
+.cp-sos-marker[data-signal-lost='true'] {
+  background-color: var(--cp-ink-400);
+  outline: 2px dashed var(--cp-amber-500);
+  outline-offset: 2px;
+  animation: none;
+  box-shadow: none;
+}
+
+.cp-sos-signal-label {
+  margin-top: var(--cp-space-1);
+  padding: 0 var(--cp-space-1);
+  border-radius: var(--cp-radius-xs);
+  background-color: var(--cp-surface-raised);
+  color: var(--cp-text);
+  font-size: var(--cp-text-caption-size);
+  line-height: var(--cp-text-caption-line);
+  white-space: nowrap;
+}

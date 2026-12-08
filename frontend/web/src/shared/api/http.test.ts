@@ -64,6 +64,26 @@ describe('http', () => {
     })
   })
 
+  it('carries Retry-After (seconds) on the ProblemError (§18 wait rule)', async () => {
+    signIn()
+    const headers = { 'Content-Type': 'application/problem+json', 'Retry-After': '5' }
+    const body = { type: 't', title: 'Unavailable', status: 503, code: 'SERVICE_UNAVAILABLE', retryable: true }
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(body), { status: 503, headers }))
+    const error = await http('/emergency/active').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ProblemError)
+    expect((error as ProblemError).retryAfterS).toBe(5)
+  })
+
+  it('ignores a missing or non-numeric Retry-After', async () => {
+    signIn()
+    fetchMock.mockResolvedValueOnce(problem(503, 'SERVICE_UNAVAILABLE'))
+    expect(((await http('/x').catch((e: unknown) => e)) as ProblemError).retryAfterS).toBeUndefined()
+    fetchMock.mockResolvedValueOnce(
+      new Response('{}', { status: 503, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': 'soon' } }),
+    )
+    expect(((await http('/x').catch((e: unknown) => e)) as ProblemError).retryAfterS).toBeUndefined()
+  })
+
   it('maps network failures to a retryable ProblemError', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
     const err = await http('/civic/tickets').catch((e: unknown) => e)
