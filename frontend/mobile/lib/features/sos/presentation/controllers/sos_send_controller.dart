@@ -11,6 +11,7 @@ import 'package:citypulse_mobile/features/sos/data/sos_location.dart';
 import 'package:citypulse_mobile/features/sos/domain/sos_catalog.dart';
 import 'package:citypulse_mobile/features/sos/domain/sos_models.dart';
 import 'package:citypulse_mobile/features/sos/domain/sos_send_flow.dart';
+import 'package:citypulse_mobile/features/sos/presentation/controllers/sos_alert_controller.dart';
 import 'package:meta/meta.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -132,6 +133,9 @@ class SosSendController extends _$SosSendController {
               case SosDelivered(:final receipt, :final elapsed):
                 AppLog.info('sos: ${receipt.status.wire} answer in ${elapsed.inMilliseconds} ms');
                 state = SosSendState(phase: SosSendPhase.delivered, receipt: receipt);
+                // R4: tracking starts with the 201/200, not with the status screen's first
+                // frame (the app may be in the dialer, or the SOS screen may be gone).
+                ref.read(sosAlertControllerProvider(receipt.emergencyId));
               case SosRejected(:final problem):
                 AppLog.warn('sos: refused (${problem.status} ${problem.code})');
                 state = state.copyWith(phase: SosSendPhase.rejected, showDirectDial: true, problem: problem);

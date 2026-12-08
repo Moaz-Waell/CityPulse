@@ -29,6 +29,7 @@
   - `TrackBuffer` holds up to 2 000 points (oldest dropped) and is cut at each `ack`. No seq is ever sent twice on one connection.
   - Close codes: `4000` → final screen, GPS and service stopped. `4403`/`4404` → re-read `/mine/active`. `4401` → refresh the token once (`WsClient`). `1013`/`1001`/`1008`/`1009`/handshake `429` → back-off.
   - An Android foreground service (type `location`) keeps the process alive.
+  - Tracking starts **with the `201`/`200`**, not with the status screen: the send controller starts the per-alert controller at once, so tracking also runs when the citizen is in the dialer or has left the SOS screen.
 - **Status screen (`/sos/alert/:id`, `CpSosStatus`):**
   - Badge, timeline from `status` frames plus `GET /mine/active` (on open and on resume), and "Help is on the way. Keep this screen open."
   - Indicator: Sharing / Reconnecting… / Paused — no GPS / stopped.
@@ -60,7 +61,7 @@ All paths are under `frontend/mobile/`.
 | `lib/features/sos/data/tracking_channel.dart` | created | `WsTrackSocket` (16 KB guard) and the `TrackClientFactory` provider on `wsClientFactory` |
 | `lib/features/sos/data/voice_note_uploader.dart` | created | `PresignedVoiceUploader` (on `PresignedUploader`) and `RecordVoiceRecorder` |
 | `lib/features/sos/data/call_peer_adapter.dart` | created | `WebRtcCallPeer`, `HapticRinger` (vibrates every 1.5 s), `micPermission` (`permission_handler`) |
-| `lib/features/sos/presentation/controllers/sos_send_controller.dart` | created | Kept-alive send controller; starts the service (D2); asks for notifications after the first POST without awaiting it; dialer and notification-text providers; `sos: … answer in N ms` timing log (no ids) |
+| `lib/features/sos/presentation/controllers/sos_send_controller.dart` | created | Kept-alive send controller; starts the service (D2); starts the alert controller (tracking) on delivery; asks for notifications after the first POST without awaiting it; dialer and notification-text providers; `sos: … answer in N ms` timing log (no ids) |
 | `lib/features/sos/presentation/controllers/sos_alert_controller.dart` | created | Kept-alive per-alert controller: socket, 3 s ticker, GPS, service, status/timeline, close codes, cancel, voice note, call |
 | `lib/features/sos/presentation/sos_messages.dart` | created | Labels by code, mapping to `CpStatus` / `CpBranchKind` |
 | `lib/features/sos/presentation/screens/sos_screen.dart` | edited | Placeholder replaced (R1–R3) |
@@ -74,7 +75,7 @@ All paths are under `frontend/mobile/`.
 | `lib/core/l10n/app_en.arb`, `app_ar.arb` | edited | 69 `sos*` / `call*` / `directDial*` keys appended at the end; `sosStubSent` removed (placeholder only) |
 | `android/app/src/main/AndroidManifest.xml` | edited | The `flutter_foreground_task` `<service … foregroundServiceType="location" stopWithTask="true"/>` entry only |
 | `lib/features/sos/{data,domain}/.gitkeep`, `lib/core/{call,media}/.gitkeep`, `test/core/call/.gitkeep` | deleted | Real files exist now |
-| `test/features/sos/**` (`sos_fakes.dart`, `sos_harness.dart`, `domain/*`, `data/*`, `presentation/*`) | created | 111 tests |
+| `test/features/sos/**` (`sos_fakes.dart`, `sos_harness.dart`, `domain/*`, `data/*`, `presentation/*`) | created | 113 tests |
 | `test/core/call/webrtc_audio_peer_test.dart`, `test/core/location/foreground_tracking_test.dart`, `test/core/media/audio_recorder_test.dart` | created | 10 tests |
 | `docs/m3/reports/P4-05_REPORT.md` | created | This report |
 
@@ -86,7 +87,7 @@ None.
 ## 3. Acceptance Criteria check
 | AC | Status | Evidence |
 |---|---|---|
-| AC1 | ✅ | §4: format 0 changed, `build_runner build` OK, analyze "No issues found!", **808 tests passed** (121 new), `check_layers: OK (29 domain files)` |
+| AC1 | ✅ | §4: format 0 changed, `build_runner build` OK, analyze "No issues found!", **810 tests passed** (123 new), `check_layers: OK (29 domain files)` |
 | AC2 | pending — live check by Moaz | §4b step 2 |
 | AC3 | pending — live check by Moaz | §4b step 3 |
 | AC4 | pending — live check by Moaz | §4b step 4 |
@@ -105,6 +106,7 @@ R10 test map:
 | 3 s → direct dial while the retry continues | "no answer within 3 s …" (domain + widget) |
 | 413 | "413 → drop optional fields …", "a second 413 is a refusal" |
 | `TrackBuffer` | cap, chunks, ack; "a batch built from mixed points is always valid" |
+| Tracking starts with the `201` | "tracking starts with the 201 even when the SOS screen is gone …" |
 | Tracking channel | Status-screen widget tests with a fake `WsConnection`: auth first, nothing before ready, 3 s cadence, `ready.last_seq` resume, batch after reconnect (1013), no duplicate seq, 4000 stops, 4404 → ended |
 | Status screen | Each status with cancel visibility, live timeline, cancel confirm / keep / 409 |
 | Voice note | Fake recorder + uploader: sent once, failure + Try again, ALERT_FINAL, storage 403, mic refused, interrupted by a call |
@@ -178,6 +180,7 @@ Youstina's laptop has 8 GB RAM, so per the architect's rule nothing live was run
 | 3 (AC3) | While the route plays: `adb reverse --remove tcp:8080` (or airplane mode) for 30 s, then `make android-ports` (or airplane off). Before and after, run `docker compose exec redis redis-cli -a "$(cat infra/secrets/redis_password)" LLEN emergency:trail:<id>` | During the gap: indicator "Reconnecting…"; console shows signal lost after ~15–20 s. After restore: logcat `tracking: ready (…)`; the trail grows by about 10 buffered points in one go (`gps_batch`), then +1 every 3 s; the console shows signal back (the service does not log `gps_batch`; the `LLEN` jump is the evidence) | Moaz | pending — live check by Moaz |
 | 4 (AC4) | New SOS: **Police** tile → **Traffic accident** (2 taps). Then **Cancel SOS** → confirm. Another SOS: in the console Dina acknowledges → dispatch → on scene → close | Request has `POLICE`/`TRAFFIC_ACCIDENT`. Cancel: "You cancelled this SOS.", badge Cancelled, indicator "Location sharing stopped", notification gone (`4000`). Second alert: the timeline ticks Acknowledged → Unit dispatched → On scene live, ends with "Your SOS is closed." + badge Closed; no reconnect after `4000` | Moaz | pending — live check by Moaz |
 | 5 (AC5) | `docker compose stop emergency`, then panic. Tap **Police 122**, return to the app, then `docker compose start emergency` | The direct-dial panel appears within 3 s ("We keep trying to send your SOS."), and `tel:122` / `123` / `180` open the dialer (the number pre-filled, not called). After the start: the same SOS lands (one alert in the console; `emergency:idem:*` has one key for it) and the screen switches to status | Moaz | pending — live check by Moaz |
+| 5a | Same as 5, but **stay in the dialer** while `docker compose start emergency` runs; wait ~30 s with the emulator route playing, then return to the app | The console already shows the alert **and live points** before you return (tracking starts with the `201`, not with the screen); on return the status screen shows "Sharing your location" | Moaz | pending — live check by Moaz |
 | 5b | Sign out, sign in as **Ali** (UNVERIFIED), SOS bar → panic | Ali can send; the console shows KYC unverified | Moaz | pending — live check by Moaz |
 | 5c | On an active alert: **Record 10 s voice note** → allow the mic → wait 10 s | "Voice note sent". Console drawer `audio-player` plays it (or `GET /api/emergency/{id}` as Dina → `audio_url`) | Moaz | pending — live check by Moaz |
 | 6 (AC6) | `VOICE_PROVIDER=webrtc docker compose up -d emergency`; check with `docker compose exec -T emergency printenv VOICE_PROVIDER`. Emulator: Extended controls → Microphone → enable **"Virtual microphone uses host audio input"**. Active alert on the phone; Dina → **Call citizen** | Sheet "Dispatcher calling" with vibration → **Answer** → allow the mic → two-way audio ≥ 20 s, timer counting, Mute / Speaker work. Hang up from the phone once, from the console once. Console shows COMPLETED with a duration. One more call → **Decline** → console "No answer" (no offer after the decline). Switch back: `docker compose up -d emergency`. If the emulator carries no audio, use a real phone (see §10) and say which | Moaz | pending — live check by Moaz |
@@ -192,6 +195,7 @@ Youstina's laptop has 8 GB RAM, so per the architect's rule nothing live was run
 | 3 | `const new._(…)` rejected by the builders | The Dart 3.14 `new` constructor syntax does not allow `.` before the name | `const new _(…)` |
 | 4 | "Tried to modify a provider while the widget tree was building" | `resetIfDone()` was called in `initState` | Moved it to the post-frame callback |
 | 5 | Widget tests: a server close never reached the controller, and `_stop()` hung | `StreamSubscription.cancel()` futures complete on the root-zone microtask queue, which `testWidgets`' fake async does not drain (`WsClient._teardown` awaits one) | Test harness `serverCloses(tester, code)` runs real async once (`tester.runAsync`). The controller no longer **awaits** GPS-subscription or socket cancels in `_stop()` (on a device the platform side may answer late too) |
+| 7 | Tracking began only when the status screen was first built (found in self-review) | The alert controller was created by the screen; with the app in the dialer (AC5) or the SOS screen gone, no frame builds it | `SosSendController` reads `sosAlertControllerProvider(id)` on `SosDelivered`; widget test added |
 | 6 | Panic hold did not fire in widget tests | The hold animation starts on the next frame | `holdPanic` pumps one frame first (same as `cp_sos_widgets_test`) |
 
 ## 6. Unresolved issues / known limitations
@@ -213,7 +217,7 @@ Youstina's laptop has 8 GB RAM, so per the architect's rule nothing live was run
 - [x] `tool/check_layers.sh` passes; `domain/` imports only pure Dart (`core/location/geo_point.dart`, `core/network/problem.dart`, `core/realtime/backoff.dart` are pure)
 - [x] No secrets or PII: logs carry counts, codes and ms only. Nothing logs SDP or candidates. `toString` hides coordinates, URLs and keys. Fixtures use synthetic UUIDs and a Cairo point
 - [x] OpenAPI: no route changed
-- [x] Design System: tokens only (`no_raw_colors_test` passes); SOS targets ≥ 64 dp (test); TalkBack labels; RTL test; no looping animation
+- [x] Design System: tokens only (`no_raw_colors_test` passes); ≥ 64 dp tested for the branch tiles, the 3 direct-dial buttons and Answer (other SOS buttons use the same 64 dp `SizedBox`); TalkBack labels; RTL test; no looping animation
 - [x] No AI attribution in any commit
 - [x] Commits authored by `YoustinaM`
 

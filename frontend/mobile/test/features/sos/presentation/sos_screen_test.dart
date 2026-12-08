@@ -73,6 +73,27 @@ void main() {
     await h.finish(tester);
   });
 
+  testWidgets('tracking starts with the 201 even when the SOS screen is gone (e.g. the citizen is in the dialer)', (tester) async {
+    final h = SosHarness();
+    h.repo.activeReplies.add(null); // the SOS screen's re-attach check: 204
+    h.repo.defaultActive = active(); // later reads: the new alert is active
+    final pending = Completer<SosReceipt>();
+    h.repo.sendReplies.add(pending);
+    await h.pump(tester);
+    await holdPanic(tester);
+    h.router.go(Routes.home);
+    await tester.pumpAndSettle();
+    expect(find.text('HOME'), findsOneWidget);
+    expect(h.connections, isEmpty);
+    pending.complete(receipt());
+    await tester.pump();
+    await tester.pump();
+    expect(h.location, Routes.home, reason: 'no screen pushed while away');
+    expect(h.connections, hasLength(1), reason: 'the track socket opened at once');
+    expect(h.sent.first['type'], 'auth');
+    await h.finish(tester);
+  });
+
   testWidgets('503 → direct dial at once, retried with the same key until 201', (tester) async {
     final h = SosHarness();
     h.repo.sendReplies.addAll([problem(503, SosProblemCodes.unavailable, retryAfter: 5), const Problem.network()]);
@@ -186,6 +207,18 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('Immediate SOS')), findsOneWidget);
     expect(find.bySemanticsLabel('Police'), findsOneWidget);
     semantics.dispose();
+    await h.finish(tester);
+  });
+
+  testWidgets('direct-dial buttons are 64 dp', (tester) async {
+    final h = SosHarness();
+    h.repo.sendReplies.add(problem(403, ProblemCodes.authRoleForbidden)); // refusal: panel stays, no retry timer
+    await h.pump(tester);
+    await holdPanic(tester);
+    await tester.pump();
+    for (final n in ['122', '123', '180']) {
+      expect(tester.getSize(find.byKey(ValueKey('direct-dial-$n'))).height, greaterThanOrEqualTo(64));
+    }
     await h.finish(tester);
   });
 
