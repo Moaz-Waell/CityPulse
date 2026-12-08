@@ -27,6 +27,28 @@ void main() {
     expect(await ForegroundTracking(_Throwing()).start(title: 't', text: 'x'), isFalse);
   });
 
+  test('notification permission granted while the service runs → the notification is posted again', () async {
+    // Android drops a foreground-service notification posted before POST_NOTIFICATIONS was granted.
+    final p = FakeForegroundPlatform();
+    final t = ForegroundTracking(p);
+    await t.start(title: 'SOS active', text: 'Sharing your location with the dispatcher');
+    final asked = t.requestNotificationPermission();
+    p.notificationAnswer.complete(true);
+    await asked;
+    expect(p.calls, ['start', 'notification', 'update']);
+    expect(p.lastText, 'Sharing your location with the dispatcher');
+  });
+
+  test('notification permission refused → nothing posted again', () async {
+    final p = FakeForegroundPlatform();
+    final t = ForegroundTracking(p);
+    await t.start(title: 'SOS active', text: 'x');
+    final asked = t.requestNotificationPermission();
+    p.notificationAnswer.complete(false);
+    await asked;
+    expect(p.calls, ['start', 'notification']);
+  });
+
   test('stop only when running', () async {
     final p = FakeForegroundPlatform();
     final t = ForegroundTracking(p);

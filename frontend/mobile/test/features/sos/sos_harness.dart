@@ -33,12 +33,16 @@ class FakeForegroundPlatform implements ForegroundServicePlatform {
   final List<String> calls = [];
   final notificationAnswer = Completer<bool>();
 
+  /// Text of the last start/update.
+  String? lastText;
+
   @override
   Future<bool> isRunning() async => running;
 
   @override
   Future<bool> start({required String title, required String text}) async {
     calls.add('start');
+    lastText = text;
     running = true;
     return true;
   }
@@ -46,6 +50,7 @@ class FakeForegroundPlatform implements ForegroundServicePlatform {
   @override
   Future<bool> update({required String title, required String text}) async {
     calls.add('update');
+    lastText = text;
     return true;
   }
 
