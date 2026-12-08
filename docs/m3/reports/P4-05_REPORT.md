@@ -5,7 +5,7 @@
 | Task | P4-05 — Mobile SOS: panic hold + branches/sub-options, `< 10 KB` send with one key, `503` direct-dial (122/123/180), foreground GPS every 3 s over WebSocket with `gps_batch` after reconnect, status screen, cancel, 10 s voice note, incoming-call sheet + `flutter_webrtc` |
 | Member | Youstina Mamdouh (`YoustinaM`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | `feat/P4-05-mobile-sos` @ `38e69eb` (code), report commit on top |
+| Branch | `feat/P4-05-mobile-sos` @ `b9c703a` (+ this report update) |
 | PR | not opened yet (per brief: no push, no PR) |
 | Rebased on `origin/dev` at | `c186dd2` (P4-04 #46; `dev` has P4-01 A+B, P4-02, P4-03, P4-04) |
 | Overall status | ⚠️ Complete offline (AC1 ✅). AC2–AC7 **pending — live check by Moaz** (D-M3-22 / brief hard rule). AC8 pending PR |
@@ -122,14 +122,14 @@ Extra checks from the go message:
 | 4 | No duplicate seq on one connection | Domain + widget tests |
 
 ## 4. Verification commands — real results
-Run on `38e69eb` (Windows, Git Bash; offline only per D-M3-22 — no Docker, no emulator):
+Rerun after the final rebase on `b9c703a` (`origin/dev` still `c186dd2`; Windows, Git Bash; offline only per D-M3-22 — no Docker, no emulator):
 ```text
 $ cd frontend/mobile
 $ flutter pub get
 Got dependencies!                                   (exit 0)
 
 $ dart format --set-exit-if-changed .
-Formatted 287 files (0 changed) in 0.87 seconds.    (exit 0)
+Formatted 287 files (0 changed) in 0.88 seconds.    (exit 0)
 
 $ dart run build_runner build --delete-conflicting-output
 Could not find an option named "--delete-conflicting-output".   (exit 64 — see §5 #1)
@@ -141,12 +141,14 @@ $ flutter analyze
 No issues found!                                    (exit 0)
 
 $ flutter test --exclude-tags golden
-01:04 +808: All tests passed!                       (exit 0)
+01:05 +810: All tests passed!                       (exit 0)
 
 $ bash tool/check_layers.sh
 check_layers: OK (29 domain files checked)          (exit 0)
 ```
-New tests only: `flutter test test/features/sos test/core/call test/core/location/foreground_tracking_test.dart test/core/media/audio_recorder_test.dart` → `+121: All tests passed!`.
+New tests only: `flutter test test/features/sos test/core/call test/core/location/foreground_tracking_test.dart test/core/media/audio_recorder_test.dart` → 123 tests (121 before the fix in §5 #7, then +2).
+
+Note: running `dart format --set-exit-if-changed .` **after** `build_runner` reports the freshly generated, gitignored `*.g.dart` files (38 "changed", exit 1; `--output=none` lists 0 non-`.g.dart` files; `git status` clean). The CLAUDE.md §8 order (format **before** codegen) is green, and so is a format run after the generated files were formatted once.
 
 **PR CI:** not run yet (no push, no PR — brief). Expected checks: `mobile`, `agent-docs`, `protected-docs`, `no-ai-attribution`.
 
