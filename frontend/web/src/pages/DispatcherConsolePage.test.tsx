@@ -178,6 +178,29 @@ describe('DispatcherConsolePage (P4-04)', () => {
     expect(screen.queryByTestId('audio-player')).not.toBeInTheDocument()
   })
 
+  it('a terminal call.updated re-reads the open alert once the archive has the call (Calls list not stale)', async () => {
+    // Found in the live check: the drawer kept "No calls yet." after a call ended,
+    // until some later alert.updated happened to refetch GET /{id}.
+    let archived = false
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/emergency/active')) return json(activeItems)
+      const calls = archived
+        ? [{ id: 'c-1', status: 'COMPLETED', requested_at: '2026-12-08T10:00:05Z', answered_at: '2026-12-08T10:00:08Z', ended_at: '2026-12-08T10:00:13Z', duration_sec: 5 }]
+        : []
+      return json(detail({ id: A1 }, { calls }))
+    })
+    await mount()
+    await userEvent.click(screen.getAllByTestId('alert-row')[0]!)
+    const drawer = await screen.findByRole('dialog')
+    expect(await within(drawer).findByTestId('timeline')).toBeInTheDocument()
+    expect(within(drawer).queryByTestId('calls')).not.toBeInTheDocument()
+    await send({ type: 'call.updated', id: A1, call_id: 'c-1', status: 'IN_PROGRESS' })
+    archived = true
+    await send({ type: 'call.updated', id: A1, call_id: 'c-1', status: 'COMPLETED' })
+    expect(await within(drawer).findByTestId('calls', {}, { timeout: 4000 })).toHaveTextContent('5 s')
+  })
+
   it('keyboard: ↓ selects the next row, Enter opens it', async () => {
     activeItems = [active({ id: A1, created_at: '2026-12-08T09:00:00Z' }), active({ id: A2, created_at: '2026-12-08T09:10:00Z' })]
     await mount()

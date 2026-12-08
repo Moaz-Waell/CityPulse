@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isCallActive, isCallStatus } from '@/entities/emergency'
 import { queryKeys } from '@/shared/api/queryKeys'
 import { getAccessToken, useSession } from '@/shared/auth/session'
 import { CallSession, type CallSessionState } from '@/shared/call'
@@ -23,6 +24,8 @@ export const CONSOLE_WS_PATH = '/ws/emergency/console'
 
 const STORE_FRAMES: ServerFrameType[] = ['alert.new', 'alert.updated', 'position', 'signal.lost', 'signal.back', 'call.updated']
 const CALL_FRAMES = ['call.answer', 'call.reject', 'call.ice', 'call.hangup', 'call.updated'] as const
+/** `GET /{id}` reads calls from PostgreSQL, and the archive may lag about a second (§19.5). */
+export const CALL_ARCHIVE_LAG_MS = 1500
 
 export interface LiveCallState extends CallSessionState {
   alertId: string
@@ -124,6 +127,7 @@ export function useEmergencyLive(options: EmergencyLiveOptions = {}): EmergencyL
     socketRef.current = socket
     let syncAttempt = 0
     let syncTimer: ReturnType<typeof setTimeout> | null = null
+    const callTimers = new Set<ReturnType<typeof setTimeout>>()
     let disposed = false
 
     const sync = async () => {
@@ -157,6 +161,15 @@ export function useEmergencyLive(options: EmergencyLiveOptions = {}): EmergencyL
           if (frame.type === 'alert.updated') {
             void qc.invalidateQueries({ queryKey: queryKeys.emergency.alert(frame.id) })
           }
+          // A call that ended is in the drawer's Calls list only after the archive wrote it.
+          if (frame.type === 'call.updated' && isCallStatus(frame.status) && !isCallActive(frame.status)) {
+            const id = frame.id
+            const timer = setTimeout(() => {
+              callTimers.delete(timer)
+              void qc.invalidateQueries({ queryKey: queryKeys.emergency.alert(id) })
+            }, CALL_ARCHIVE_LAG_MS)
+            callTimers.add(timer)
+          }
         }),
       )
     }
@@ -166,6 +179,7 @@ export function useEmergencyLive(options: EmergencyLiveOptions = {}): EmergencyL
     return () => {
       disposed = true
       if (syncTimer) clearTimeout(syncTimer)
+      callTimers.forEach(clearTimeout)
       offs.forEach((off) => off())
       sessionRef.current?.dispose()
       sessionRef.current = null
