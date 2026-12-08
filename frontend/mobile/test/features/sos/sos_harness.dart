@@ -13,6 +13,7 @@ import 'package:citypulse_mobile/features/sos/data/tracking_channel.dart';
 import 'package:citypulse_mobile/features/sos/data/voice_note_uploader.dart';
 import 'package:citypulse_mobile/features/sos/domain/sos_send_flow.dart';
 import 'package:citypulse_mobile/features/sos/domain/tracking_session.dart';
+import 'package:citypulse_mobile/features/sos/presentation/controllers/sos_alert_controller.dart';
 import 'package:citypulse_mobile/features/sos/presentation/controllers/sos_send_controller.dart';
 import 'package:citypulse_mobile/features/sos/presentation/screens/sos_screen.dart';
 import 'package:citypulse_mobile/features/sos/presentation/screens/sos_status_screen.dart';
@@ -147,6 +148,8 @@ class SosHarness {
         ),
       ],
     );
+    // Same wiring as app.dart.
+    container.listen(sosIncomingCallsProvider, (_, next) => openAlertOnIncomingCall(router, next));
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,

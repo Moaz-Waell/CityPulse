@@ -255,6 +255,33 @@ void main() {
       return h;
     }
 
+    for (final away in [Routes.home, Routes.sos]) {
+      testWidgets('call.incoming while on $away → opens the status screen with the sheet', (tester) async {
+        final h = SosHarness();
+        h.repo.defaultActive = activeFor('ACKNOWLEDGED');
+        await h.pump(tester, initial: Routes.sosAlert(alertId));
+        await h.serverReady(tester, status: 'ACKNOWLEDGED');
+        // The SOS screen's own re-attach check fails (stays on /sos).
+        h.repo.activeReplies.add(problem(503, SosProblemCodes.unavailable));
+        h.router.go(away);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('sos-status')), findsNothing);
+        await h.serverSends(tester, incoming());
+        await tester.pumpAndSettle();
+        expect(h.location, Routes.sosAlert(alertId));
+        expect(find.byKey(_sheet), findsOneWidget);
+        expect(h.ringer.ringing, isTrue);
+        await h.finish(tester);
+      });
+    }
+
+    testWidgets('call.incoming on the status screen → no navigation, the sheet shows', (tester) async {
+      final h = await ringing(tester);
+      expect(h.location, Routes.sosAlert(alertId));
+      expect(find.byKey(_sheet), findsOneWidget);
+      await h.finish(tester);
+    });
+
     testWidgets('call.incoming → sheet over the status screen, vibrating', (tester) async {
       final h = await ringing(tester);
       expect(find.byKey(_sheet), findsOneWidget);

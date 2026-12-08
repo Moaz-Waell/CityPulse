@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:citypulse_mobile/app/router/routes.dart';
 import 'package:citypulse_mobile/core/location/foreground_tracking.dart';
 import 'package:citypulse_mobile/core/network/problem.dart';
 import 'package:citypulse_mobile/core/realtime/ws_client.dart';
@@ -15,6 +16,7 @@ import 'package:citypulse_mobile/features/sos/domain/sos_models.dart';
 import 'package:citypulse_mobile/features/sos/domain/tracking_session.dart';
 import 'package:citypulse_mobile/features/sos/domain/voice_note_flow.dart';
 import 'package:citypulse_mobile/features/sos/presentation/controllers/sos_send_controller.dart';
+import 'package:go_router/go_router.dart';
 import 'package:meta/meta.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -103,6 +105,32 @@ class SosAlertState {
 
   @override
   String toString() => 'SosAlertState(${status?.wire}, ${indicator.name}, call: ${call.phase.name})';
+}
+
+/// A `call.incoming` on [alertId]'s socket. A new object per ring, so two
+/// rings in a row both notify.
+@immutable
+class SosIncomingCall {
+  const new(this.alertId);
+  final String alertId;
+}
+
+/// The last incoming call on any alert of this phone. `app.dart` listens and
+/// calls [openAlertOnIncomingCall], so the sheet shows wherever the citizen is.
+@Riverpod(keepAlive: true)
+class SosIncomingCalls extends _$SosIncomingCalls {
+  @override
+  SosIncomingCall? build() => null;
+
+  void ring(String alertId) => state = SosIncomingCall(alertId);
+}
+
+/// Opens the status screen of the ringing alert unless it is already shown
+/// (the incoming-call sheet lives on that screen).
+void openAlertOnIncomingCall(GoRouter router, SosIncomingCall? call) {
+  if (call == null) return;
+  final target = Routes.sosAlert(call.alertId);
+  if (router.state.uri.path != target) router.go(target);
 }
 
 /// One active alert on this phone (P4-05 R4–R6): the tracking socket (GPS +
@@ -211,7 +239,10 @@ class SosAlertController extends _$SosAlertController {
       case TrackFrameTypes.status:
         _applyStatus(AlertStatus.fromWire(frame['status']), AlertView.parseTime(frame['at']));
       case _ when TrackFrameTypes.isCall(type):
-        if (type == TrackFrameTypes.callIncoming) unawaited(_voice.interrupt());
+        if (type == TrackFrameTypes.callIncoming) {
+          unawaited(_voice.interrupt());
+          ref.read(sosIncomingCallsProvider.notifier).ring(state.alertId);
+        }
         unawaited(_call.handleFrame(frame));
     }
   }
