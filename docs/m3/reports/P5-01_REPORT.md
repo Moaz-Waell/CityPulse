@@ -6,7 +6,7 @@
 | Member | Zeyad Mohamed (`zeyadx911`) |
 | Agent / model | Claude Code — Opus 5.5 |
 | Branch | Part A: `feat/P5-01-civic-workflow-kernel` @ `816d05f` (+ this report commit) · Part B: not started |
-| PR | not opened yet (Zeyad opens it) |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/52 |
 | Rebased on `origin/dev` at | `7d7fd9c` (docs/P5-kickoff merge, #50) |
 | Overall status | Part A ✅ Complete · Part B ⏳ not started |
 
@@ -50,7 +50,7 @@
 | AC4 static + no revision | ✅ | ruff / format / mypy / lint-imports "9 kept"; `alembic heads` = `0001_civic_initial (head)` (unchanged) |
 | AC6 generated files current | ✅ | OpenAPI export + `gen:api`: no diff (Part A adds no routes) |
 | AC2, AC3, AC5 | Part B | — |
-| AC7 PR CI | pending | Zeyad opens the PR; paste the checks here |
+| AC7 PR CI | ✅ | PR #52: backend, agent-docs, protected-docs, no-ai-attribution all pass (§4) |
 
 ### Your plan adjustments, one by one
 1. **Role is checked before state.** This is my reading of the spec: §20.2 does not order the two checks, and §20.3 puts identity/relation checks before state checks. `plan()` raises `ForbiddenError(AUTH_ROLE_FORBIDDEN)` for a wrong role in any state. Pinned by `test_role_is_checked_before_state`.
@@ -114,7 +114,16 @@ After every service reported healthy (`docker compose ps`), I reran it: exit 0
 GET /healthz -> 200 · /api/{identity,civic,emergency}/openapi.json -> 200 · jwks -> 200
 web console 200 · /api/nope -> 404 · worker started · smoke: done
 ```
-**PR CI:** pending (PR not opened yet).
+**PR CI** (https://github.com/Moaz-Waell/CityPulse/pull/52, after `b5d6a42`):
+
+| Check | Result |
+|---|---|
+| backend | ✅ pass (3m52s) |
+| agent-docs | ✅ pass |
+| protected-docs | ✅ pass |
+| no-ai-attribution | ✅ pass |
+
+`web` and `mobile` did not run (no files under `frontend/` changed). The first push (`2543105`) had `backend` ❌ (`test_names_match_civic_domain`), fixed by `b5d6a42` (§5 #6).
 
 ## 5. Problems faced & how they were fixed
 | # | Problem | Root cause | Fix |
