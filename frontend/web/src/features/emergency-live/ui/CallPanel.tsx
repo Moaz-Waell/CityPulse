@@ -65,7 +65,9 @@ export function CallPanel({ live, view }: CallPanelProps) {
         : null
 
   // Status from call.updated; while our own POST is in flight there is none yet → "Calling…".
-  const status = storeCall?.status ?? (ownActive ? 'QUEUED' : null)
+  // A previous call's final status is ignored once Call is pressed again.
+  const previousCall = ownActive && storeCall !== null && !serverActive && storeCall.callId !== own.callId
+  const status = (previousCall ? null : storeCall?.status) ?? (ownActive ? 'QUEUED' : null)
   const inCallS = storeCall?.inProgressAt ? Math.max(0, Math.floor((now - storeCall.inProgressAt) / 1000)) : 0
 
   let errorText: string | null = null

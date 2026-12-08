@@ -176,7 +176,9 @@ function Body({
             ))}
           </ul>
         ) : (
-          <p className="text-caption text-text-muted">{t('dispatcher.drawer.callsEmpty')}</p>
+          <p className="text-caption text-text-muted" data-testid="calls-empty">
+            {t('dispatcher.drawer.callsEmpty')}
+          </p>
         )}
       </section>
     </div>

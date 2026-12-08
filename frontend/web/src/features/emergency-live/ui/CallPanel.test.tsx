@@ -80,6 +80,21 @@ describe('CallPanel (R7, FR-13)', () => {
     expect(screen.getByTestId('call-start')).toBeEnabled()
   })
 
+  it('a new call shows "Calling…" at once, not the previous call\'s "No answer"', async () => {
+    // Found in the live check: the old status stayed for ~100 ms until the new call's QUEUED frame.
+    fetchMock.mockImplementation(async (input) =>
+      String(input).endsWith('/emergency/active')
+        ? json([active({}, { call: { call_id: 'older-call', status: 'NO_ANSWER' } })])
+        : new Promise<Response>(() => {}), // POST /call still in flight
+    )
+    renderWithProviders(<Harness />)
+    act(() => ws().serverOpen())
+    expect(await screen.findByTestId('call-status')).toHaveAttribute('data-call-status', 'NO_ANSWER')
+    await userEvent.click(screen.getByTestId('call-start'))
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveAttribute('data-call-status', 'QUEUED'))
+    expect(screen.getByTestId('call-status')).toHaveTextContent('Calling…')
+  })
+
   it('Hang up sends call.hangup with the alert and call ids', async () => {
     await userEvent.click(await mount())
     await waitFor(() => expect(screen.getByTestId('call-hangup')).toBeInTheDocument())

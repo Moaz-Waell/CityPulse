@@ -213,10 +213,12 @@ describe('DispatcherConsolePage (P4-04)', () => {
     const drawer = await screen.findByRole('dialog')
     expect(await within(drawer).findByTestId('timeline')).toBeInTheDocument()
     expect(within(drawer).queryByTestId('calls')).not.toBeInTheDocument()
+    expect(within(drawer).getByTestId('calls-empty')).toHaveTextContent('No calls yet.')
     await send({ type: 'call.updated', id: A1, call_id: 'c-1', status: 'IN_PROGRESS' })
     archived = true
     await send({ type: 'call.updated', id: A1, call_id: 'c-1', status: 'COMPLETED' })
     expect(await within(drawer).findByTestId('calls', {}, { timeout: 4000 })).toHaveTextContent('5 s')
+    expect(within(drawer).queryByTestId('calls-empty')).not.toBeInTheDocument()
   })
 
   it('keyboard: ↓ selects the next row, Enter opens it', async () => {
