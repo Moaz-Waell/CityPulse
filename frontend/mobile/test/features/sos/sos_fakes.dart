@@ -122,12 +122,20 @@ class FakeFixSource implements SosFixSource {
   GeoPoint? last;
   GeoPoint? freshFix;
   int freshCalls = 0;
+  int warmUps = 0;
+  int warmStops = 0;
 
   /// Fresh fixes for the later "wait for a fix" polls (`null` = still none).
   final Queue<GeoPoint?> laterFixes = Queue();
 
   @override
   Future<GeoPoint?> lastKnown() async => last;
+
+  @override
+  void Function() warmUp() {
+    warmUps++;
+    return () => warmStops++;
+  }
 
   @override
   Future<GeoPoint?> fresh(Duration cap) async {

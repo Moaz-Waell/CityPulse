@@ -13,6 +13,7 @@ import 'package:citypulse_mobile/features/sos/data/tracking_channel.dart';
 import 'package:citypulse_mobile/features/sos/data/voice_note_uploader.dart';
 import 'package:citypulse_mobile/features/sos/domain/sos_send_flow.dart';
 import 'package:citypulse_mobile/features/sos/domain/tracking_session.dart';
+import 'package:citypulse_mobile/features/sos/presentation/controllers/sos_alert_controller.dart';
 import 'package:citypulse_mobile/features/sos/presentation/controllers/sos_send_controller.dart';
 import 'package:citypulse_mobile/features/sos/presentation/screens/sos_screen.dart';
 import 'package:citypulse_mobile/features/sos/presentation/screens/sos_status_screen.dart';
@@ -32,12 +33,16 @@ class FakeForegroundPlatform implements ForegroundServicePlatform {
   final List<String> calls = [];
   final notificationAnswer = Completer<bool>();
 
+  /// Text of the last start/update.
+  String? lastText;
+
   @override
   Future<bool> isRunning() async => running;
 
   @override
   Future<bool> start({required String title, required String text}) async {
     calls.add('start');
+    lastText = text;
     running = true;
     return true;
   }
@@ -45,6 +50,7 @@ class FakeForegroundPlatform implements ForegroundServicePlatform {
   @override
   Future<bool> update({required String title, required String text}) async {
     calls.add('update');
+    lastText = text;
     return true;
   }
 
@@ -147,6 +153,8 @@ class SosHarness {
         ),
       ],
     );
+    // Same wiring as app.dart.
+    container.listen(sosIncomingCallsProvider, (_, next) => openAlertOnIncomingCall(router, next));
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,

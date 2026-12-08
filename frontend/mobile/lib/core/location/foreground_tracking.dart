@@ -1,6 +1,7 @@
 import 'package:citypulse_mobile/core/utils/logger.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:meta/meta.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'foreground_tracking.g.dart';
@@ -44,6 +45,9 @@ class ForegroundTracking {
 
   final ForegroundServicePlatform _platform;
 
+  /// The notification on screen now, to post it again after a late grant.
+  ({String title, String text})? _shown;
+
   /// Starts (or updates) the service. Skipped when location is not granted.
   Future<bool> start({required String title, required String text}) async {
     try {
@@ -51,6 +55,7 @@ class ForegroundTracking {
         AppLog.info('tracking service: not started (no location permission)');
         return false;
       }
+      _shown = (title: title, text: text);
       if (await _platform.isRunning()) return await _platform.update(title: title, text: text);
       final ok = await _platform.start(title: title, text: text);
       AppLog.info('tracking service: ${ok ? 'started' : 'refused by the system'}');
@@ -63,6 +68,7 @@ class ForegroundTracking {
 
   Future<void> update({required String title, required String text}) async {
     try {
+      _shown = (title: title, text: text);
       if (await _platform.isRunning()) await _platform.update(title: title, text: text);
     } on Object catch (e) {
       AppLog.warn('tracking service: update failed (${e.runtimeType})');
@@ -70,6 +76,7 @@ class ForegroundTracking {
   }
 
   Future<void> stop() async {
+    _shown = null;
     try {
       if (await _platform.isRunning()) {
         await _platform.stop();
@@ -81,9 +88,14 @@ class ForegroundTracking {
   }
 
   /// Asked after the SOS has gone out; callers never await it before sending.
+  ///
+  /// The service started before the answer, and Android drops a notification
+  /// posted while `POST_NOTIFICATIONS` was denied, so a grant posts it again.
   Future<void> requestNotificationPermission() async {
     try {
-      await _platform.requestNotificationPermission();
+      final granted = await _platform.requestNotificationPermission();
+      final shown = _shown;
+      if (granted && shown != null) await update(title: shown.title, text: shown.text);
     } on Object catch (e) {
       AppLog.warn('tracking service: notification permission failed (${e.runtimeType})');
     }
@@ -106,13 +118,17 @@ class FlutterForegroundServicePlatform implements ForegroundServicePlatform {
         onlyAlertOnce: true,
       ),
       iosNotificationOptions: const IOSNotificationOptions(showNotification: false),
-      foregroundTaskOptions: ForegroundTaskOptions(
-        eventAction: ForegroundTaskEventAction.nothing(),
-        allowAutoRestart: false,
-        stopWithTask: true,
-      ),
+      foregroundTaskOptions: taskOptions,
     );
   }
+
+  /// `stopWithTask` stays unset on purpose: in 11.0.3 `true` stops the service
+  /// as soon as no activity is resumed (dialer, home), and Android then
+  /// freezes the process. Unset, the manifest's `android:stopWithTask="true"`
+  /// applies: only removing the task (swipe from recents) stops it.
+  @visibleForTesting
+  static ForegroundTaskOptions get taskOptions =>
+      ForegroundTaskOptions(eventAction: ForegroundTaskEventAction.nothing(), allowAutoRestart: false);
 
   @override
   Future<bool> isRunning() => FlutterForegroundTask.isRunningService;

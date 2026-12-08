@@ -4,6 +4,7 @@ import 'package:citypulse_mobile/features/sos/domain/sos_models.dart';
 import 'package:citypulse_mobile/features/sos/domain/sos_ports.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../sos_fakes.dart';
 import '../sos_harness.dart';
@@ -196,6 +197,17 @@ void main() {
       await h.finish(tester);
     });
 
+    for (final locale in [const Locale('en'), const Locale('ar')]) {
+      testWidgets('back arrow points back in ${locale.languageCode} (Phosphor mirrors arrowLeft itself in RTL)', (tester) async {
+        final h = SosHarness();
+        h.repo.defaultActive = activeFor('RECEIVED');
+        await h.pump(tester, initial: Routes.sosAlert(alertId), locale: locale);
+        final back = find.descendant(of: find.byKey(const ValueKey('sos-status-back')), matching: find.byType(Icon));
+        expect(tester.widget<Icon>(back).icon, PhosphorIcons.arrowLeft);
+        await h.finish(tester);
+      });
+    }
+
     testWidgets('back goes home, not to /sos', (tester) async {
       final h = await _open(tester);
       await tester.tap(find.byKey(const ValueKey('sos-status-back')));
@@ -254,6 +266,33 @@ void main() {
       await h.serverSends(tester, incoming());
       return h;
     }
+
+    for (final away in [Routes.home, Routes.sos]) {
+      testWidgets('call.incoming while on $away → opens the status screen with the sheet', (tester) async {
+        final h = SosHarness();
+        h.repo.defaultActive = activeFor('ACKNOWLEDGED');
+        await h.pump(tester, initial: Routes.sosAlert(alertId));
+        await h.serverReady(tester, status: 'ACKNOWLEDGED');
+        // The SOS screen's own re-attach check fails (stays on /sos).
+        h.repo.activeReplies.add(problem(503, SosProblemCodes.unavailable));
+        h.router.go(away);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('sos-status')), findsNothing);
+        await h.serverSends(tester, incoming());
+        await tester.pumpAndSettle();
+        expect(h.location, Routes.sosAlert(alertId));
+        expect(find.byKey(_sheet), findsOneWidget);
+        expect(h.ringer.ringing, isTrue);
+        await h.finish(tester);
+      });
+    }
+
+    testWidgets('call.incoming on the status screen → no navigation, the sheet shows', (tester) async {
+      final h = await ringing(tester);
+      expect(h.location, Routes.sosAlert(alertId));
+      expect(find.byKey(_sheet), findsOneWidget);
+      await h.finish(tester);
+    });
 
     testWidgets('call.incoming → sheet over the status screen, vibrating', (tester) async {
       final h = await ringing(tester);

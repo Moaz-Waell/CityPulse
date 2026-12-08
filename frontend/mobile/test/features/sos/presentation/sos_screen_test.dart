@@ -6,6 +6,7 @@ import 'package:citypulse_mobile/features/sos/domain/sos_catalog.dart';
 import 'package:citypulse_mobile/features/sos/domain/sos_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../sos_fakes.dart';
 import '../sos_harness.dart';
@@ -107,6 +108,29 @@ void main() {
     await tester.pump();
     expect(h.repo.sentKeys, ['key-1', 'key-1', 'key-1']);
     expect(h.location, Routes.sosAlert(alertId));
+    await h.finish(tester);
+  });
+
+  testWidgets('location allowed → GPS warms up while the screen is open (a fresh fix is ready for the hold); stopped on leave', (
+    tester,
+  ) async {
+    final h = SosHarness();
+    h.repo.activeReplies.add(null);
+    await h.pump(tester);
+    await tester.pump();
+    expect(h.fixes.warmUps, 1);
+    expect(h.fixes.warmStops, 0);
+    h.router.go(Routes.home);
+    await tester.pumpAndSettle();
+    expect(h.fixes.warmStops, 1);
+    await h.finish(tester);
+  });
+
+  testWidgets('location refused → no warm-up', (tester) async {
+    final h = SosHarness()..locationPermission = false;
+    await h.pump(tester);
+    await tester.pump();
+    expect(h.fixes.warmUps, 0);
     await h.finish(tester);
   });
 
@@ -229,4 +253,15 @@ void main() {
     expect(find.text('اضغط مطولًا على الزر الأحمر، أو اختر ما حدث.'), findsOneWidget);
     await h.finish(tester);
   });
+
+  for (final locale in [const Locale('en'), const Locale('ar')]) {
+    testWidgets('branch chevrons point forward in ${locale.languageCode} (Phosphor mirrors caretRight itself in RTL)', (tester) async {
+      final h = SosHarness();
+      await h.pump(tester, locale: locale);
+      // caretLeft in RTL would be mirrored again by matchTextDirection and point backwards.
+      expect(find.byIcon(PhosphorIcons.caretRight), findsNWidgets(3));
+      expect(find.byIcon(PhosphorIcons.caretLeft), findsNothing);
+      await h.finish(tester);
+    });
+  }
 }

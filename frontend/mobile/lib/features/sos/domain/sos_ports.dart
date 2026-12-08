@@ -31,6 +31,11 @@ abstract interface class SosFixSource {
 
   /// A fresh fix within [cap], or `null`.
   Future<GeoPoint?> fresh(Duration cap);
+
+  /// Listens to GPS while the SOS screen is open, so [lastKnown] has a recent
+  /// fix when the citizen holds the button (the platform cache can be hours
+  /// old and far away). Returns the function that stops listening.
+  void Function() warmUp();
 }
 
 /// The 10 s voice note recorder (`record`, AAC `.m4a`).

@@ -37,6 +37,15 @@ class SosScreen extends ConsumerStatefulWidget {
 class _SosScreenState extends ConsumerState<SosScreen> {
   bool _locationOff = false;
 
+  /// Stops the GPS warm-up (started once location is allowed).
+  void Function()? _stopWarmUp;
+
+  @override
+  void dispose() {
+    _stopWarmUp?.call();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -50,7 +59,10 @@ class _SosScreenState extends ConsumerState<SosScreen> {
 
   Future<void> _askLocation() async {
     final granted = await ref.read(sosLocationPermissionProvider)();
-    if (mounted && !granted) setState(() => _locationOff = true);
+    if (!mounted) return;
+    if (!granted) return setState(() => _locationOff = true);
+    // A fix from the last seconds for the hold; the platform cache may be old and far away.
+    _stopWarmUp ??= ref.read(sosFixSourceProvider).warmUp();
   }
 
   Future<void> _reattach() async {
