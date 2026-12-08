@@ -26,4 +26,4 @@ if [ ! -f "$TEMPLATE" ]; then
 fi
 # `|` as the sed delimiter: the origin contains `/` and `:`, never `|` (checked above).
 sed "s|__STORAGE_ORIGIN__|$ORIGIN|g" "$TEMPLATE" > "$TARGET"
-echo "$ME: console CSP img-src allows $ORIGIN"
+echo "$ME: console CSP img-src and media-src allow $ORIGIN"
