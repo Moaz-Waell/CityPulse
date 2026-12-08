@@ -57,7 +57,10 @@ export interface CallSessionOptions {
 const TERMINAL = new Set(['COMPLETED', 'NO_ANSWER', 'FAILED'])
 
 const defaultGetMedia = (c: MediaStreamConstraints) => navigator.mediaDevices.getUserMedia(c)
-const defaultCreatePeer = (config: RTCConfiguration) => new RTCPeerConnection(config)
+/** Only status frames can precede the 202 (no offer was sent yet), so a few are plenty. */
+const MAX_EARLY_FRAMES = 16
+
+const defaultCreatePeer =(config: RTCConfiguration) => new RTCPeerConnection(config)
 
 function toCandidate(payload: IceCandidatePayload): RTCIceCandidateInit {
   // Audio-only call: one m-line, so a bare candidate string belongs to mid "0" / index 0.
@@ -69,6 +72,8 @@ export class CallSession {
   private stream: MediaStream | null = null
   private peer: RTCPeerConnection | null = null
   private pendingIce: RTCIceCandidateInit[] = []
+  /** Frames for this alert that arrived while the POST was in flight (the 202 names the call). */
+  private early: CallInboundFrame[] = []
   private remoteSet = false
   private connectedSent = false
   private readonly opts: Required<Omit<CallSessionOptions, 'onRemoteStream' | 'onChange'>> &
@@ -118,6 +123,11 @@ export class CallSession {
       this.sendFrame({ type: 'call.hangup', id: this.alertId, call_id: accepted.call_id })
       return
     }
+    // The socket can deliver this call's frames before the 202 (e.g. an instant decline).
+    const early = this.early
+    this.early = []
+    early.forEach((frame) => this.handleFrame(frame))
+    if (this.isOver) return // ended by the other side: nothing to offer, nothing to hang up
 
     this.update({ phase: 'offering' })
     try {
@@ -145,7 +155,12 @@ export class CallSession {
 
   /** Feed every console call frame here; frames for another alert or call are ignored. */
   handleFrame(frame: CallInboundFrame): void {
-    if (this.isOver || frame.id !== this.alertId || !this._state.callId || frame.call_id !== this._state.callId) return
+    if (this.isOver || frame.id !== this.alertId) return
+    if (!this._state.callId) {
+      if (this._state.phase === 'requesting' && this.early.length < MAX_EARLY_FRAMES) this.early.push(frame)
+      return
+    }
+    if (frame.call_id !== this._state.callId) return
     switch (frame.type) {
       case 'call.answer':
         void this.applyAnswer(frame.sdp)

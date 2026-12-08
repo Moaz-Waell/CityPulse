@@ -238,6 +238,56 @@ describe('CallSession (R7, §19.8, ADR-011)', () => {
     expect(stream.tracks[0]!.stopped).toBe(true)
   })
 
+  // Found in the live check (VOICE_PROVIDER=webrtc, citizen declines at once): the server's
+  // call.updated / call.reject frames reached the socket before the POST's 202 did.
+  const deferred = () => {
+    let resolve!: (v: typeof ACCEPTED) => void
+    const promise = new Promise<typeof ACCEPTED>((r) => (resolve = r))
+    return { promise, resolve }
+  }
+
+  it('the call ends before the 202 arrives (decline, server hang-up): no peer, nothing sent, mic stopped', async () => {
+    const post = deferred()
+    const s = make()
+    const started = s.start(() => post.promise)
+    await flush()
+    s.handleFrame({ type: 'call.updated', id: ALERT, call_id: CALL, status: 'QUEUED' })
+    s.handleFrame({ type: 'call.updated', id: ALERT, call_id: CALL, status: 'RINGING' })
+    s.handleFrame({ type: 'call.updated', id: ALERT, call_id: CALL, status: 'NO_ANSWER' })
+    s.handleFrame({ type: 'call.reject', id: ALERT, call_id: CALL })
+    post.resolve(ACCEPTED)
+    await started
+    expect(sent).toEqual([])
+    expect(FakePeer.last).toBeNull()
+    expect(stream.tracks[0]!.stopped).toBe(true)
+    expect(s.state).toMatchObject({ phase: 'ended', callId: CALL, error: null })
+  })
+
+  it('non-terminal frames before the 202 do not stop the call', async () => {
+    const post = deferred()
+    const s = make()
+    const started = s.start(() => post.promise)
+    await flush()
+    s.handleFrame({ type: 'call.updated', id: ALERT, call_id: CALL, status: 'QUEUED' })
+    s.handleFrame({ type: 'call.updated', id: ALERT, call_id: CALL, status: 'RINGING' })
+    post.resolve(ACCEPTED)
+    await started
+    expect(types()).toEqual(['call.offer'])
+    expect(s.state.phase).toBe('waiting')
+  })
+
+  it('an early terminal frame of an older call on the same alert does not end the new call', async () => {
+    const post = deferred()
+    const s = make()
+    const started = s.start(() => post.promise)
+    await flush()
+    s.handleFrame({ type: 'call.updated', id: ALERT, call_id: 'older-call', status: 'NO_ANSWER' })
+    post.resolve(ACCEPTED)
+    await started
+    expect(types()).toEqual(['call.offer'])
+    expect(s.state.phase).toBe('waiting')
+  })
+
   it('a refused call.offer (> 16 KB or socket down) ends the call with call.hangup', async () => {
     const frames: ClientCallFrame[] = []
     const s = make({
