@@ -104,6 +104,17 @@ describe('CallPanel (R7, FR-13)', () => {
     expect(track.stop).toHaveBeenCalled()
   })
 
+  it('503 from POST /call: Call stays disabled while "wait N s" counts down (§18)', async () => {
+    await mount()
+    fetchMock.mockImplementation(async () => problem(503, 'SERVICE_UNAVAILABLE', {}, { 'Retry-After': '2' }))
+    await userEvent.click(screen.getByTestId('call-start'))
+    await waitFor(() => expect(screen.getByTestId('call-start')).toHaveTextContent('Wait 2 s'))
+    expect(screen.getByTestId('call-start')).toBeDisabled()
+    expect(screen.getByTestId('call-error')).toHaveTextContent('The emergency service is busy.')
+    expect(track.stop).toHaveBeenCalled()
+    await waitFor(() => expect(screen.getByTestId('call-start')).toBeEnabled(), { timeout: 3500 })
+  }, 10_000)
+
   it("another dispatcher's active call disables Call with the reason", async () => {
     await mount()
     await callUpdated('RINGING')

@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -78,7 +78,7 @@ describe('DispatcherConsolePage (P4-04)', () => {
     expect(JSON.parse(ws().sent[0]!)).toEqual({ type: 'auth', token: 'jwt-test' })
     // Alerts already waiting when the console opened pulse, but do not ring.
     expect(tone.plays).toBe(0)
-    expect(screen.getAllByTestId('alert-row')[0]).toHaveClass('animate-cp-pulse')
+    expect(screen.getAllByTestId('alert-row')[0]).toHaveClass('cp-row-pulse')
   })
 
   it('alert.new: row + marker + emergency toast; sound once per alert, not per frame; mute stops it', async () => {
@@ -112,7 +112,7 @@ describe('DispatcherConsolePage (P4-04)', () => {
     await update('ACKNOWLEDGED', 2)
     const row = screen.getAllByTestId('alert-row')[0]!
     expect(row).toHaveAttribute('data-status', 'DISPATCHED')
-    expect(row).not.toHaveClass('animate-cp-pulse')
+    expect(row).not.toHaveClass('cp-row-pulse')
   })
 
   it('position moves the marker; signal.lost shows the overlay; signal.back clears it', async () => {
@@ -155,6 +155,27 @@ describe('DispatcherConsolePage (P4-04)', () => {
     expect(within(drawer).getByTestId('action-acknowledge')).toBeEnabled()
     expect(within(drawer).getByTestId('call-panel')).toBeInTheDocument()
     expect(drawer.textContent).not.toMatch(/\+20\d{9,10}|\b01[0125]\d{8}\b/)
+  })
+
+  it('panic audio: one refetch for a fresh URL after a player error, then "Audio not available" for good', async () => {
+    let signed = 0
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/emergency/active')) return json(activeItems)
+      signed += 1
+      return json(detail({ id: A1, audio_available: true }, { audio_url: `http://localhost:9000/media/a.m4a?v=${signed}` }))
+    })
+    await mount()
+    await userEvent.click(screen.getAllByTestId('alert-row')[0]!)
+    const player = await screen.findByTestId('audio-player')
+    expect(player).toHaveAttribute('src', 'http://localhost:9000/media/a.m4a?v=1')
+    fireEvent.error(player)
+    await waitFor(() => expect(screen.getByTestId('audio-player')).toHaveAttribute('src', 'http://localhost:9000/media/a.m4a?v=2'))
+    fireEvent.error(screen.getByTestId('audio-player'))
+    expect(await screen.findByTestId('audio-unavailable')).toHaveTextContent('Audio not available')
+    await new Promise((r) => setTimeout(r, 50))
+    expect(signed).toBe(2)
+    expect(screen.queryByTestId('audio-player')).not.toBeInTheDocument()
   })
 
   it('keyboard: ↓ selects the next row, Enter opens it', async () => {

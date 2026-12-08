@@ -40,10 +40,14 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function AudioBlock({ url, onExpired }: { url: string | null; onExpired: () => void }) {
+/**
+ * Panic audio player. The parent decides when it is unavailable: a 15-min presigned URL may have
+ * expired, so the first error refetches `GET /{id}` once; a second error (a clip missing from
+ * storage is allowed, D7-3) shows "Audio not available" for good.
+ */
+function AudioBlock({ url, unavailable, onError }: { url: string | null; unavailable: boolean; onError: () => void }) {
   const { t } = useTranslation()
-  const [failed, setFailed] = useState(false)
-  if (!url || failed) {
+  if (!url || unavailable) {
     return (
       <p className="text-body text-text-muted" data-testid="audio-unavailable">
         {t('dispatcher.drawer.audioUnavailable')}
@@ -57,11 +61,7 @@ function AudioBlock({ url, onExpired }: { url: string | null; onExpired: () => v
       src={url}
       className="w-full"
       data-testid="audio-player"
-      onError={() => {
-        // A 15-min presigned URL may have expired: refetch once, then fall back to the text.
-        setFailed(true)
-        onExpired()
-      }}
+      onError={onError}
     >
       {/* Raw panic audio from the citizen's phone: no transcript exists (C-07). */}
       <track kind="captions" />
@@ -76,14 +76,16 @@ function Body({
   live,
   userId,
   lastPosition,
-  onAudioExpired,
+  audioUnavailable,
+  onAudioError,
 }: {
   view: AlertView
   detail: AlertDetail | undefined
   live?: EmergencyLive
   userId: string | null
   lastPosition: LivePosition | null
-  onAudioExpired: () => void
+  audioUnavailable: boolean
+  onAudioError: () => void
 }) {
   const { t } = useTranslation()
   const handler = handlerOf(view, userId)
@@ -139,7 +141,7 @@ function Body({
       <section aria-label={t('dispatcher.drawer.audio')}>
         <h3 className="mb-2 text-label text-text">{t('dispatcher.drawer.audio')}</h3>
         {detail ? (
-          <AudioBlock key={detail.audio_url ?? 'none'} url={detail.audio_url} onExpired={onAudioExpired} />
+          <AudioBlock url={detail.audio_url} unavailable={audioUnavailable} onError={onAudioError} />
         ) : (
           <CpSkeleton className="h-8 w-full" />
         )}
@@ -193,6 +195,17 @@ export function AlertDrawer({ alertId, onClose, live, userId }: AlertDrawerProps
   const liveAlert = useStore(live?.store ?? emptyStore, (s) => (alertId ? s.alerts[alertId] : undefined))
   const view = liveAlert?.view ?? query.data?.alert ?? null
   const retryable = isProblemError(query.error) && query.error.retryable
+  // Audio errors per opened alert: one refetch for a fresh presigned URL, then give up.
+  const [audio, setAudio] = useState({ id: null as string | null, refetched: false, failed: false })
+  const audioNow = audio.id === alertId ? audio : { id: alertId, refetched: false, failed: false }
+  const onAudioError = () => {
+    if (!audioNow.refetched) {
+      setAudio({ id: alertId, refetched: true, failed: false })
+      void query.refetch()
+    } else {
+      setAudio({ id: alertId, refetched: true, failed: true })
+    }
+  }
   return (
     <CpDrawer
       open={alertId !== null}
@@ -206,7 +219,8 @@ export function AlertDrawer({ alertId, onClose, live, userId }: AlertDrawerProps
           live={live}
           userId={userId}
           lastPosition={liveAlert?.lastPosition ?? null}
-          onAudioExpired={() => void query.refetch()}
+          audioUnavailable={audioNow.failed}
+          onAudioError={onAudioError}
         />
       ) : query.isError ? (
         <CpErrorState

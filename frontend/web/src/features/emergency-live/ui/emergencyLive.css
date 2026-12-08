@@ -15,6 +15,24 @@
   animation: cp-row-in var(--cp-duration-fast) var(--cp-ease-standard);
 }
 
+/* RECEIVED rows pulse until acknowledged (§3.2). This file is unlayered CSS, so it would beat
+   Tailwind's layered `animate-cp-pulse`: both animations are named in one rule instead. Under
+   reduced motion the global rule makes both run once in 0 ms and `.cp-pulse-ring` shows the
+   static ring. */
+@keyframes cp-row-pulse {
+  0% {
+    box-shadow: 0 0 0 0 var(--cp-emergency);
+  }
+  100% {
+    box-shadow: 0 0 0 var(--cp-space-2) transparent;
+  }
+}
+.cp-row-in.cp-row-pulse {
+  animation:
+    cp-row-in var(--cp-duration-fast) var(--cp-ease-standard),
+    cp-row-pulse var(--cp-duration-pulse) var(--cp-ease-standard) infinite;
+}
+
 /* Final alerts fade out of the queue (they stay in Recent). */
 .cp-row-fading {
   opacity: 0.5;

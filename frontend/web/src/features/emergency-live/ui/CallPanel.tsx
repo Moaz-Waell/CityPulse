@@ -1,4 +1,5 @@
 import { Microphone, MicrophoneSlash, Phone, PhoneDisconnect } from '@phosphor-icons/react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
 import { isCallActive, isEmergencyFinal, isEmergencyState } from '@/entities/emergency'
@@ -6,6 +7,7 @@ import { CpButton } from '@/shared/design-system'
 import type { AlertView } from '../api/emergencyApi'
 import { describeProblem } from '../model/actions'
 import { callStatusKey, clock } from '../model/labels'
+import { useCountdown } from '../model/useCountdown'
 import type { EmergencyLive } from '../model/useEmergencyLive'
 import { useNow } from '../model/useNow'
 
@@ -37,6 +39,23 @@ export function CallPanel({ live, view }: CallPanelProps) {
   const final = isEmergencyState(view.status) && isEmergencyFinal(view.status)
   const serverActive = isCallActive(storeCall?.status)
 
+  // §18 wait rule on a 503 from POST /call: the Call button stays disabled while "wait N s" shows.
+  const countdown = useCountdown()
+  const attempts = useRef(0)
+  const requestError = own?.error === 'request_failed' ? own.requestError : null
+  const startWait = countdown.start
+  useEffect(() => {
+    if (!requestError) return
+    const m = describeProblem(requestError, attempts.current)
+    if (m.waitS > 0) {
+      attempts.current += 1
+      startWait(m.waitS)
+    } else {
+      attempts.current = 0
+    }
+  }, [requestError, startWait])
+  const waiting = countdown.remaining > 0
+
   const disabledReason = final
     ? 'call.disabled.final'
     : ownActive || serverActive
@@ -52,7 +71,7 @@ export function CallPanel({ live, view }: CallPanelProps) {
   let errorText: string | null = null
   if (own?.error === 'request_failed') {
     const m = describeProblem(own.requestError)
-    errorText = m.key ? t(m.key, { ...m.params, seconds: m.waitS }) : (m.text ?? null)
+    errorText = m.key ? t(m.key, { ...m.params, seconds: countdown.remaining || m.waitS }) : (m.text ?? null)
   } else if (own?.error) {
     errorText = t(ERROR_KEYS[own.error])
   }
@@ -80,13 +99,13 @@ export function CallPanel({ live, view }: CallPanelProps) {
           <CpButton
             size="dense"
             icon={Phone}
-            disabled={disabledReason !== null}
+            disabled={disabledReason !== null || waiting}
             title={disabledReason ? t(disabledReason) : undefined}
             aria-describedby={disabledReason ? 'call-disabled-reason' : undefined}
             onClick={() => void live.call.start(view.id)}
             data-testid="call-start"
           >
-            {t('call.call')}
+            {waiting ? t('dispatcher.actions.waiting', { seconds: countdown.remaining }) : t('call.call')}
           </CpButton>
         )}
         {status ? (

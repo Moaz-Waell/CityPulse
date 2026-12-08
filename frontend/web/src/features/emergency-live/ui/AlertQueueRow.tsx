@@ -61,7 +61,7 @@ export function AlertQueueRow({ alert, now, selected, onOpen, onFocusRow }: Aler
       className={cn(
         'cp-row-in flex h-8 cursor-pointer items-center gap-2 border-b border-border px-3 text-label',
         selected ? 'bg-primary-subtle' : 'hover:bg-surface',
-        received && 'cp-pulse-ring animate-cp-pulse',
+        received && 'cp-row-pulse cp-pulse-ring',
         isFading(alert, now) && 'cp-row-fading',
       )}
     >
