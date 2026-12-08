@@ -87,7 +87,7 @@ All web paths are under `frontend/web/`.
 | AC5 | ✅ live (Moaz), after fix `96a590d` | §4b: fake Calling… → Ringing → In call → Call ended; webrtc decline → "No answer", no offer sent after the decline; mic prompt confirmed by Moaz |
 | AC6 | n/a here | Checked in P4-05 AC6 / Gate G5 |
 | AC7 | ✅ live (Moaz) | 6 dark screenshots in `docs/m3/reports/assets/P4-04-*.png`, checked: no real name, phone number or token. Arabic screenshot waived until P6-02 (architect decision) |
-| AC8 | ✅ | Report written. PR #46 CI: `agent-docs` pass 5s · `no-ai-attribution` pass 5s · `protected-docs` pass 6s · `web` pass 1m12s |
+| AC8 | ✅ | Report written. PR #46 CI on `4aba213` (after the live-check fixes): `agent-docs` pass 9s · `no-ai-attribution` pass 5s · `protected-docs` pass 5s · `web` pass 57s |
 
 ## 4. Verification commands — real results
 Rerun by Moaz on the final branch (HEAD `1d7c0c2`, after the live-check fixes `f0e12ff`, `96a590d`, `b65e7ff`, `1d7c0c2`), 2026-12-08:
@@ -122,12 +122,12 @@ dist/assets/index-DOoNvEg1.js  1,907.26 kB │ gzip: 544.45 kB
 ```
 Stack (Moaz's laptop): `docker compose up -d --build` then `SMOKE_STRICT=1 bash infra/scripts/smoke.sh` → every container healthy, the 3 OpenAPI documents and JWKS `200`, console `200`, `/api/nope` `404`, CSP `img-src` allows `http://localhost:9000`, worker started, "smoke: done". `curl -sI /dispatcher` CSP: `media-src 'self' http://localhost:9000`, 0 `__STORAGE_ORIGIN__` left.
 
-**PR CI** (`gh pr checks 46`):
+**PR CI** (`gh pr checks 46`, on `4aba213`, the report refresh after the live-check fixes):
 ```text
-agent-docs	pass	5s	https://github.com/Moaz-Waell/CityPulse/actions/runs/48064974772/job/147472514833	
-no-ai-attribution	pass	5s	https://github.com/Moaz-Waell/CityPulse/actions/runs/48064974772/job/147472514840	
-protected-docs	pass	6s	https://github.com/Moaz-Waell/CityPulse/actions/runs/48064974772/job/147472514154	
-web	pass	1m12s	https://github.com/Moaz-Waell/CityPulse/actions/runs/48064974702/job/147472513853	
+agent-docs	pass	9s	https://github.com/Moaz-Waell/CityPulse/actions/runs/48079604291/job/147523719638
+no-ai-attribution	pass	5s	https://github.com/Moaz-Waell/CityPulse/actions/runs/48079604291/job/147523719475
+protected-docs	pass	5s	https://github.com/Moaz-Waell/CityPulse/actions/runs/48079604291/job/147523719011
+web	pass	57s	https://github.com/Moaz-Waell/CityPulse/actions/runs/48079604355/job/147523719481
 ```
 
 ### 4b. Live verification by proxy (D-M3-22)
