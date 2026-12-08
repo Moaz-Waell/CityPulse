@@ -6,9 +6,9 @@
 | Member | David Atif (`david-atef26`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | `feat/P4-04-dispatcher-console` @ `8365db4` (last code commit; this report is the commit after it) |
-| PR | not opened yet (the task says stop before the PR) |
+| PR | #46 https://github.com/Moaz-Waell/CityPulse/pull/46 |
 | Rebased on `origin/dev` at | `c510523` (P4-03 merge, #45). `origin/dev` did not move during the task |
-| Overall status | ⚠️ Complete offline. Live rows AC3–AC5 and AC7 are pending (Moaz), and PR CI is pending (no PR yet) |
+| Overall status | ⚠️ Complete offline, PR CI green; live rows AC3–AC5 and AC7 pending (Moaz) |
 
 ## 1. Summary
 - `/dispatcher` is now the live console:
@@ -82,8 +82,8 @@ All web paths are under `frontend/web/`.
 | AC4 | pending — live check by Moaz | §4b |
 | AC5 | pending — live check by Moaz | §4b |
 | AC6 | n/a here | Checked in P4-05 AC6 / Gate G5 |
-| AC7 | pending — live check by Moaz | Needs the live stack. The Arabic screenshot needs a language switch, see §4b |
-| AC8 | ⚠️ | Report written. PR CI pending (no PR yet) |
+| AC7 | pending — live check by Moaz | Needs the live stack. Arabic screenshot waived until P6-02 (architect decision) |
+| AC8 | ✅ | Report written. PR #46 CI: `agent-docs` pass 5s · `no-ai-attribution` pass 5s · `protected-docs` pass 6s · `web` pass 1m12s |
 
 ## 4. Verification commands — real results
 ```text
@@ -116,7 +116,13 @@ dist/assets/index-DZ2TE6y6.js  1,906.37 kB │ gzip: 544.22 kB
 ```
 Not run (D-M3-22, 8 GB laptop): `docker compose up -d --build && make smoke` and the simulator. They are in §4b.
 
-**PR CI:** not run yet, because no PR is open. Expected jobs: `web`, `agent-docs`, `protected-docs`, `no-ai-attribution`.
+**PR CI** (`gh pr checks 46`):
+```text
+agent-docs	pass	5s	https://github.com/Moaz-Waell/CityPulse/actions/runs/48064974772/job/147472514833	
+no-ai-attribution	pass	5s	https://github.com/Moaz-Waell/CityPulse/actions/runs/48064974772/job/147472514840	
+protected-docs	pass	6s	https://github.com/Moaz-Waell/CityPulse/actions/runs/48064974772/job/147472514154	
+web	pass	1m12s	https://github.com/Moaz-Waell/CityPulse/actions/runs/48064974702/job/147472513853	
+```
 
 ### 4b. Live verification by proxy (D-M3-22)
 Setup:
@@ -132,7 +138,7 @@ Then open `http://localhost:8080/dispatcher` and sign in as Dina (`+201000000002
 | **AC5a**: `VOICE_PROVIDER=fake` → open an active alert → Call → mic prompt (on `http://localhost:8080`) → status "Calling…" → "Ringing" → "In call 00:0N" → "Call ended" | Moaz | pending — live check by Moaz | |
 | **AC5b**: `VOICE_PROVIDER=webrtc docker compose up -d emergency` + simulator `--answer-calls` → Call → "Ringing" → "No answer" (declined) | Moaz | pending — live check by Moaz | |
 | **Panic audio**: an alert with audio → the drawer player plays (CSP `media-src`). A missing clip shows "Audio not available" | Moaz | pending — live check by Moaz | |
-| **AC7 screenshots**: queue + map + drawer, the classify dialog, the call panel, signal lost, all dark, plus one Arabic. No real names or phone numbers | Moaz | pending — live check by Moaz | `docs/m3/reports/assets/P4-04-*.png` |
+| **AC7 screenshots**: queue + map + drawer, the classify dialog, the call panel, signal lost, all dark, plus one Arabic. No real names or phone numbers. Arabic screenshot waived until P6-02 (architect decision) | Moaz | pending — live check by Moaz | `docs/m3/reports/assets/P4-04-*.png` |
 
 **Arabic screenshot:** the console has no language switch yet. Nothing calls `setLanguage`, and §18 schedules the switch for P6-02. I did not add one: it is not in this task's scope. Unless the architect waives the Arabic screenshot until P6-02, it needs a temporary local `setLanguage('ar')` call in the browser build. That call must not be committed.
 
