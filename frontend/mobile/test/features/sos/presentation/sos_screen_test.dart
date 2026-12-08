@@ -6,6 +6,7 @@ import 'package:citypulse_mobile/features/sos/domain/sos_catalog.dart';
 import 'package:citypulse_mobile/features/sos/domain/sos_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../sos_fakes.dart';
 import '../sos_harness.dart';
@@ -252,4 +253,15 @@ void main() {
     expect(find.text('اضغط مطولًا على الزر الأحمر، أو اختر ما حدث.'), findsOneWidget);
     await h.finish(tester);
   });
+
+  for (final locale in [const Locale('en'), const Locale('ar')]) {
+    testWidgets('branch chevrons point forward in ${locale.languageCode} (Phosphor mirrors caretRight itself in RTL)', (tester) async {
+      final h = SosHarness();
+      await h.pump(tester, locale: locale);
+      // caretLeft in RTL would be mirrored again by matchTextDirection and point backwards.
+      expect(find.byIcon(PhosphorIcons.caretRight), findsNWidgets(3));
+      expect(find.byIcon(PhosphorIcons.caretLeft), findsNothing);
+      await h.finish(tester);
+    });
+  }
 }

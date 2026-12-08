@@ -56,11 +56,8 @@ class CpBranchTile extends StatelessWidget {
                   Expanded(
                     child: Text(label, style: CpText.of(CpType.h3).copyWith(color: c.text)),
                   ),
-                  Icon(
-                    Directionality.of(context) == TextDirection.rtl ? PhosphorIcons.caretLeft : PhosphorIcons.caretRight,
-                    color: c.textMuted,
-                    size: CpSize.iconMd,
-                  ),
+                  // Phosphor icons mirror themselves in RTL (matchTextDirection).
+                  Icon(PhosphorIcons.caretRight, color: c.textMuted, size: CpSize.iconMd),
                 ],
               ),
             ),

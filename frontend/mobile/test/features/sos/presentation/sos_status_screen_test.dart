@@ -4,6 +4,7 @@ import 'package:citypulse_mobile/features/sos/domain/sos_models.dart';
 import 'package:citypulse_mobile/features/sos/domain/sos_ports.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../sos_fakes.dart';
 import '../sos_harness.dart';
@@ -195,6 +196,17 @@ void main() {
       expect(h.dialed, ['180']);
       await h.finish(tester);
     });
+
+    for (final locale in [const Locale('en'), const Locale('ar')]) {
+      testWidgets('back arrow points back in ${locale.languageCode} (Phosphor mirrors arrowLeft itself in RTL)', (tester) async {
+        final h = SosHarness();
+        h.repo.defaultActive = activeFor('RECEIVED');
+        await h.pump(tester, initial: Routes.sosAlert(alertId), locale: locale);
+        final back = find.descendant(of: find.byKey(const ValueKey('sos-status-back')), matching: find.byType(Icon));
+        expect(tester.widget<Icon>(back).icon, PhosphorIcons.arrowLeft);
+        await h.finish(tester);
+      });
+    }
 
     testWidgets('back goes home, not to /sos', (tester) async {
       final h = await _open(tester);

@@ -110,7 +110,8 @@ class _SosStatusScreenState extends ConsumerState<SosStatusScreen> {
           leading: IconButton(
             key: const ValueKey('sos-status-back'),
             tooltip: l10n.sosBackHome,
-            icon: Icon(Directionality.of(context) == TextDirection.rtl ? PhosphorIcons.arrowRight : PhosphorIcons.arrowLeft),
+            // Phosphor icons mirror themselves in RTL (matchTextDirection).
+            icon: const Icon(PhosphorIcons.arrowLeft),
             onPressed: _home,
           ),
           actions: [
