@@ -20,6 +20,7 @@
 | **Runs in parallel with** | <TASK_IDs — files you must NOT touch: …> |
 | **Recommended agent** | <Claude Code / Cursor / Antigravity> · skills to load: <list> |
 | **Time box** | <e.g., 4–6 h> |
+| **Live check by** | <member> — D-M3-22: on an 8 GB laptop the agent verifies offline only and another member runs the live stack (+ emulator) check into report §4b |
 
 ## 0. Before you start
 1. `git fetch origin && git switch -c feat/<TASK_ID>-<slug> origin/dev` (or `git switch <branch> && git rebase origin/dev` if reusing).
@@ -61,6 +62,8 @@
 …
 # tests
 …
+# mobile (format BEFORE codegen; build_runner 2.17.1 has no --delete-conflicting-outputs flag):
+# cd frontend/mobile && flutter pub get && dart format --set-exit-if-changed . && dart run build_runner build && flutter analyze && flutter test --exclude-tags golden && bash tool/check_layers.sh
 # runtime / manual check
 …
 ```
