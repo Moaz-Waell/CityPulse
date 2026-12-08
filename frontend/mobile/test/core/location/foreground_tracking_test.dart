@@ -1,0 +1,39 @@
+import 'package:citypulse_mobile/core/location/foreground_tracking.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../features/sos/sos_harness.dart';
+
+class _Throwing extends FakeForegroundPlatform {
+  @override
+  Future<bool> start({required String title, required String text}) => throw StateError('ForegroundServiceStartNotAllowedException');
+}
+
+void main() {
+  test('starts once (type location), then updates the text', () async {
+    final p = FakeForegroundPlatform();
+    final t = ForegroundTracking(p);
+    expect(await t.start(title: 'SOS active', text: 'Sending your SOS…'), isTrue);
+    await t.start(title: 'SOS active', text: 'Sharing your location with the dispatcher');
+    expect(p.calls, ['start', 'update']);
+  });
+
+  test('no location permission → not started, never asks', () async {
+    final p = FakeForegroundPlatform()..location = false;
+    expect(await ForegroundTracking(p).start(title: 't', text: 'x'), isFalse);
+    expect(p.calls, isEmpty);
+  });
+
+  test('a refused start (e.g. from the background) is logged, never thrown', () async {
+    expect(await ForegroundTracking(_Throwing()).start(title: 't', text: 'x'), isFalse);
+  });
+
+  test('stop only when running', () async {
+    final p = FakeForegroundPlatform();
+    final t = ForegroundTracking(p);
+    await t.stop();
+    expect(p.calls, isEmpty);
+    await t.start(title: 't', text: 'x');
+    await t.stop();
+    expect(p.calls, ['start', 'stop']);
+  });
+}
