@@ -115,6 +115,24 @@ describe('DispatcherConsolePage (P4-04)', () => {
     expect(row).not.toHaveClass('cp-row-pulse')
   })
 
+  it('queue row: two 48 px lines — chip, tag, elapsed, status on line 1; sub-type, KYC hint, icons on line 2', async () => {
+    // Found in the live check: in one 32 px line the sub-type was 0 px wide and the status badge was clipped.
+    activeItems = [active({ id: A1, reporter_kyc_status: 'UNVERIFIED' })]
+    await mount()
+    await send({ type: 'signal.lost', id: A1, last_ts: '2026-12-08T10:00:03Z' })
+    const row = screen.getAllByTestId('alert-row')[0]!
+    expect(row).toHaveClass('h-12')
+    const line1 = within(row).getByTestId('row-line-1')
+    const line2 = within(row).getByTestId('row-line-2')
+    expect(line1).toHaveTextContent('P1')
+    expect(line1).toHaveTextContent('Ambulance')
+    expect(within(line1).getByTestId('elapsed')).toBeInTheDocument()
+    expect(line1).toHaveTextContent('New alert')
+    expect(within(line2).getByText('Heart or breathing problem')).toBeInTheDocument()
+    expect(within(line2).getByTestId('kyc-hint')).toHaveTextContent('ID not verified')
+    expect(within(line2).getByTestId('row-signal-lost')).toBeInTheDocument()
+  })
+
   it('position moves the marker; signal.lost shows the overlay; signal.back clears it', async () => {
     await mount()
     await send({ type: 'position', id: A1, lat: 30.05, lng: 31.24, acc: 6, ts: '2026-12-08T10:00:03Z' })

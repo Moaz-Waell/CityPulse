@@ -27,8 +27,8 @@ export interface AlertQueueRowProps {
 }
 
 /**
- * CpAlertQueueRow (web): 32 px dense row — priority chip, branch tag, sub-type, elapsed timer,
- * status badge, KYC hint, call / signal icons. RECEIVED rows pulse until acknowledged.
+ * CpAlertQueueRow (web): two-line 48 px row (architect decision, P4-04 live check) — line 1 priority
+ * chip, branch tag, elapsed timer, status badge; line 2 sub-type, KYC hint, call / signal icons. RECEIVED rows pulse until acknowledged.
  * QA 5.1 hook: each row marks `cp:alert-visible:<id>` in the Performance timeline when it first renders.
  */
 export function AlertQueueRow({ alert, now, selected, onOpen, onFocusRow }: AlertQueueRowProps) {
@@ -59,42 +59,57 @@ export function AlertQueueRow({ alert, now, selected, onOpen, onFocusRow }: Aler
       }}
       onFocus={() => onFocusRow(view.id)}
       className={cn(
-        'cp-row-in flex h-8 cursor-pointer items-center gap-2 border-b border-border px-3 text-label',
+        'cp-row-in flex h-12 cursor-pointer flex-col justify-center gap-0.5 border-b border-border px-3 text-label',
         selected ? 'bg-primary-subtle' : 'hover:bg-surface',
         received && 'cp-row-pulse cp-pulse-ring',
         isFading(alert, now) && 'cp-row-fading',
       )}
     >
-      <CpPriorityChip priority={view.priority as PriorityKey} />
-      <CpBranchTag branch={view.branch as BranchKey} />
-      <span className="min-w-0 flex-1 truncate text-text">{t(subTypeKey(view.sub_type))}</span>
-      {view.reporter_kyc_status !== 'VERIFIED' ? (
-        <span className="rounded-xs bg-surface-sunken px-1 text-caption text-text-muted" data-testid="kyc-hint">
-          {t('dispatcher.queue.kycUnverified')}
+      {/* Line 1: what and how urgent. The status badge never shrinks; only the branch label may
+          ellipsize (e.g. "Firefighters" + "Unit dispatched" in the 320 px rail). */}
+      <div className="flex min-w-0 items-center gap-2" data-testid="row-line-1">
+        <CpPriorityChip priority={view.priority as PriorityKey} className="shrink-0" />
+        <CpBranchTag branch={view.branch as BranchKey} className="min-w-0" />
+        <span
+          className={cn('ms-auto shrink-0 tnum font-mono text-mono', stale ? 'text-warning' : 'text-text-muted')}
+          data-testid="elapsed"
+          data-stale={stale}
+          title={t('dispatcher.queue.elapsed', { time: clock(elapsedS) })}
+        >
+          {clock(elapsedS)}
         </span>
-      ) : null}
-      {alert.signalLost ? (
-        <WifiSlash
-          size={14}
-          className="text-warning"
-          data-testid="row-signal-lost"
-          aria-label={t('dispatcher.map.signalLost', {
-            seconds: alert.signalLostSince ? secondsSince(alert.signalLostSince, now) : 0,
-          })}
-        />
-      ) : null}
-      {isCallActive(alert.call?.status) ? (
-        <PhoneCall size={14} weight="fill" className="text-primary" aria-label={t('dispatcher.queue.callActive')} />
-      ) : null}
-      <span
-        className={cn('tnum font-mono text-mono', stale ? 'text-warning' : 'text-text-muted')}
-        data-testid="elapsed"
-        data-stale={stale}
-        title={t('dispatcher.queue.elapsed', { time: clock(elapsedS) })}
-      >
-        {clock(elapsedS)}
-      </span>
-      <CpStatusBadge kind="emergency" status={view.status as EmergencyStatusKey} />
+        <CpStatusBadge kind="emergency" status={view.status as EmergencyStatusKey} className="shrink-0" />
+      </div>
+      {/* Line 2: sub-type (ellipsis if long), KYC hint, signal-lost and call icons. */}
+      <div className="flex min-w-0 items-center gap-2" data-testid="row-line-2">
+        <span className="min-w-0 flex-1 truncate text-text">{t(subTypeKey(view.sub_type))}</span>
+        {view.reporter_kyc_status !== 'VERIFIED' ? (
+          <span
+            className="shrink-0 whitespace-nowrap rounded-xs bg-surface-sunken px-1 text-caption text-text-muted"
+            data-testid="kyc-hint"
+          >
+            {t('dispatcher.queue.kycUnverified')}
+          </span>
+        ) : null}
+        {alert.signalLost ? (
+          <WifiSlash
+            size={14}
+            className="shrink-0 text-warning"
+            data-testid="row-signal-lost"
+            aria-label={t('dispatcher.map.signalLost', {
+              seconds: alert.signalLostSince ? secondsSince(alert.signalLostSince, now) : 0,
+            })}
+          />
+        ) : null}
+        {isCallActive(alert.call?.status) ? (
+          <PhoneCall
+            size={14}
+            weight="fill"
+            className="shrink-0 text-primary"
+            aria-label={t('dispatcher.queue.callActive')}
+          />
+        ) : null}
+      </div>
     </li>
   )
 }
