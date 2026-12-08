@@ -1,18 +1,26 @@
+import { refreshTokens, type RefreshResult } from '@/shared/auth/refresh'
 import { logger } from '@/shared/lib/logger'
 
 /**
- * Dispatcher feed client for `/ws/emergency/console` (SAD Table 4.7, ADR-011 `call.updated`).
+ * Dispatcher feed client for `/ws/emergency/console` (SAD Table 4.7, architecture §19.8,
+ * P4-02 report §10, ADR-011 call frames).
  * - First frame after open is `{"type":"auth","token":…}`; the server closes with 4408 if it
  *   does not arrive within 5 s, so the client sends it immediately and also gives up on a
  *   connection that has not opened within `authTimeoutMs`.
- * - Reconnects with exponential back-off + jitter, except after auth failures (4401/4403).
- * - Answers `ping` with `pong`. Token never goes in the URL (D6-5) and is never logged.
- * Skeleton only: wiring to a live server and the seq-aware store come with P3-04.
+ * - Close codes: 4401 → refresh the tokens once, then reconnect (a second 4401 before any open
+ *   stops); 4403 → stop (role not allowed); everything else (1001, 1013, 4408, 1006 …) →
+ *   reconnect with exponential back-off + jitter. 1013 is "busy", never a logout.
+ * - There is no `ready` frame on this channel: `onOpen` subscribers reload `GET /active`.
+ * - Answers `ping` with `pong`. Token never goes in the URL (D6-5) and is never logged; frames
+ *   are never logged either (call frames carry SDP / ICE candidates).
  */
 export interface LatLngFrame {
   lat: number
   lng: number
 }
+
+/** ICE candidate as sent by `RTCIceCandidate.toJSON()`; the app may send a bare string (P4-02 §10). */
+export type IceCandidatePayload = RTCIceCandidateInit | string
 
 export interface ServerFrames {
   'alert.new': {
@@ -33,24 +41,41 @@ export interface ServerFrames {
     id: string
     status: string
     branch: string
+    /** Sent by the backend (P4-01 architect decision), not yet in SAD Table 4.7. */
+    sub_type: string | null
     priority: string
     handled_by: string | null
     seq: number
   }
-  position: { type: 'position'; id: string; lat: number; lng: number; acc: number; ts: string }
-  'signal.lost': { type: 'signal.lost'; id: string; last_ts: string }
+  position: { type: 'position'; id: string; lat: number; lng: number; acc: number | null; ts: string }
+  'signal.lost': { type: 'signal.lost'; id: string; last_ts: string | null }
   'signal.back': { type: 'signal.back'; id: string }
-  'call.updated': { type: 'call.updated'; id: string; call_id: string; status: string }
+  'call.updated': { type: 'call.updated'; id: string; call_id: string | null; status: string | null }
+  /** The next four reach only the calling dispatcher's sockets (`console_to`, §19.8). */
+  'call.answer': { type: 'call.answer'; id: string; call_id: string; sdp: string }
+  'call.reject': { type: 'call.reject'; id: string; call_id: string }
+  'call.ice': { type: 'call.ice'; id: string; call_id: string; candidate: IceCandidatePayload }
+  'call.hangup': { type: 'call.hangup'; id: string; call_id: string; reason?: string }
   ping: { type: 'ping' }
   pong: { type: 'pong' }
 }
 export type ServerFrameType = keyof ServerFrames
 export type ServerFrame = ServerFrames[ServerFrameType]
 
+/** Console → server call frames (§19.8). `id` = the alert id (a UUID, or the server drops it). */
+export type ClientCallFrame =
+  | { type: 'call.offer'; id: string; call_id: string; sdp: string }
+  | { type: 'call.ice'; id: string; call_id: string; candidate: RTCIceCandidateInit }
+  | { type: 'call.hangup'; id: string; call_id: string; reason?: string }
+  | { type: 'call.connected'; id: string; call_id: string }
+
 export type ConnectionState = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed'
 
-/** Close codes that mean "do not reconnect with the same token". */
-export const AUTH_CLOSE_CODES: ReadonlySet<number> = new Set([4401, 4403])
+/** Server closed for the role: never retry (P4-02 §10). */
+export const FORBIDDEN_CLOSE_CODE = 4403
+/** Bad or expired token: refresh, then reconnect. */
+export const TOKEN_CLOSE_CODE = 4401
+/** Text frames above this many UTF-8 bytes make the server close with 1009 (§19.8). */
 export const MAX_FRAME_BYTES = 16 * 1024
 
 type WebSocketCtor = new (url: string) => WebSocket
@@ -61,6 +86,8 @@ export interface ConsoleSocketOptions {
   authTimeoutMs?: number
   initialBackoffMs?: number
   maxBackoffMs?: number
+  /** Token refresh after a 4401 close (defaults to the shared single-flight refresh). */
+  refresh?: () => Promise<RefreshResult>
   /** Injected in tests. */
   WebSocketImpl?: WebSocketCtor
   random?: () => number
@@ -68,6 +95,12 @@ export interface ConsoleSocketOptions {
 }
 
 type Handler<T extends ServerFrameType> = (frame: ServerFrames[T]) => void
+
+const encoder = new TextEncoder()
+
+export function frameBytes(text: string): number {
+  return encoder.encode(text).length
+}
 
 export function backoffDelay(attempt: number, initialMs: number, maxMs: number, random: () => number): number {
   const exp = Math.min(maxMs, initialMs * 2 ** attempt)
@@ -77,10 +110,13 @@ export function backoffDelay(attempt: number, initialMs: number, maxMs: number, 
 export class ConsoleSocket {
   private ws: WebSocket | null = null
   private readonly handlers = new Map<ServerFrameType, Set<(frame: ServerFrame) => void>>()
+  private readonly openHandlers = new Set<() => void>()
   private attempt = 0
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private openTimer: ReturnType<typeof setTimeout> | null = null
   private stopped = true
+  /** True after a 4401-triggered refresh until a socket opens again (prevents a refresh loop). */
+  private refreshedSinceOpen = false
   private _state: ConnectionState = 'idle'
   private readonly opts: Required<Omit<ConsoleSocketOptions, 'onStateChange'>> &
     Pick<ConsoleSocketOptions, 'onStateChange'>
@@ -92,6 +128,7 @@ export class ConsoleSocket {
       maxBackoffMs: 30_000,
       WebSocketImpl: globalThis.WebSocket,
       random: Math.random,
+      refresh: refreshTokens,
       ...options,
     }
   }
@@ -112,6 +149,31 @@ export class ConsoleSocket {
     return () => set.delete(h)
   }
 
+  /** Runs after every (re)connect, once the auth frame is sent. Returns an unsubscribe function. */
+  onOpen(handler: () => void): () => void {
+    this.openHandlers.add(handler)
+    return () => this.openHandlers.delete(handler)
+  }
+
+  /**
+   * Sends one call frame. Returns false (and sends nothing) when the socket is not open or the
+   * frame is over 16 KB; the caller must then end the call. The frame itself is never logged.
+   */
+  send(frame: ClientCallFrame): boolean {
+    const ws = this.ws
+    if (!ws || ws.readyState !== WebSocket.OPEN || this._state !== 'open') {
+      logger.warn('console socket: frame not sent, socket not open', { frame_type: frame.type })
+      return false
+    }
+    const text = JSON.stringify(frame)
+    if (frameBytes(text) > MAX_FRAME_BYTES) {
+      logger.warn('console socket: frame over 16 KB not sent', { frame_type: frame.type })
+      return false
+    }
+    ws.send(text)
+    return true
+  }
+
   connect(): void {
     this.stopped = false
     this.open()
@@ -120,8 +182,9 @@ export class ConsoleSocket {
   close(): void {
     this.stopped = true
     this.clearTimers()
-    this.ws?.close(1000)
+    const ws = this.ws
     this.ws = null
+    ws?.close(1000)
     this.setState('closed')
   }
 
@@ -151,9 +214,12 @@ export class ConsoleSocket {
       ws.send(JSON.stringify({ type: 'auth', token: current }))
       this.attempt = 0
       this.setState('open')
+      this.openHandlers.forEach((h) => h())
     }
     ws.onmessage = (event: MessageEvent) => this.handleMessage(event.data)
-    ws.onclose = (event: CloseEvent) => this.handleClose(event.code)
+    ws.onclose = (event: CloseEvent) => {
+      if (this.ws === ws) this.handleClose(event.code)
+    }
     ws.onerror = () => logger.warn('console socket: transport error')
   }
 
@@ -168,6 +234,8 @@ export class ConsoleSocket {
     }
     if (!frame || typeof frame.type !== 'string') return
     if (frame.type === 'ping') this.ws?.send(JSON.stringify({ type: 'pong' }))
+    // A frame that reached the client means the token was accepted.
+    this.refreshedSinceOpen = false
     this.handlers.get(frame.type)?.forEach((h) => h(frame))
   }
 
@@ -175,16 +243,45 @@ export class ConsoleSocket {
     this.clearTimers()
     this.ws = null
     if (this.stopped) return
-    if (AUTH_CLOSE_CODES.has(code)) {
-      logger.warn('console socket: closed by server, auth rejected', { code })
-      this.stopped = true
-      this.setState('closed')
+    if (code === FORBIDDEN_CLOSE_CODE) {
+      logger.warn('console socket: closed by server, role not allowed', { code })
+      this.stop()
       return
     }
+    if (code === TOKEN_CLOSE_CODE) {
+      if (this.refreshedSinceOpen) {
+        logger.warn('console socket: token rejected again after a refresh', { code })
+        this.stop()
+        return
+      }
+      this.refreshedSinceOpen = true
+      this.setState('reconnecting')
+      void this.opts.refresh().then((result) => {
+        if (this.stopped) return
+        if (result === 'rejected') {
+          logger.warn('console socket: token refresh rejected', { code })
+          this.stop()
+        } else if (result === 'refreshed') {
+          this.open()
+        } else {
+          this.scheduleReconnect()
+        }
+      })
+      return
+    }
+    this.scheduleReconnect()
+  }
+
+  private scheduleReconnect(): void {
     const delay = backoffDelay(this.attempt, this.opts.initialBackoffMs, this.opts.maxBackoffMs, this.opts.random)
     this.attempt += 1
     this.setState('reconnecting')
     this.reconnectTimer = setTimeout(() => this.open(), delay)
+  }
+
+  private stop(): void {
+    this.stopped = true
+    this.setState('closed')
   }
 
   private clearTimers(): void {

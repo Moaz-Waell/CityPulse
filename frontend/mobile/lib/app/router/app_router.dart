@@ -19,6 +19,7 @@ import 'package:citypulse_mobile/features/onboarding/hub/presentation/onboarding
 import 'package:citypulse_mobile/features/onboarding/kyc/presentation/kyc_routes.dart';
 import 'package:citypulse_mobile/features/onboarding/kyc/presentation/screens/kyc_intro_screen.dart';
 import 'package:citypulse_mobile/features/sos/presentation/screens/sos_screen.dart';
+import 'package:citypulse_mobile/features/sos/presentation/screens/sos_status_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -90,6 +91,11 @@ GoRouter appRouter(Ref ref) {
         ],
       ),
       GoRoute(path: Routes.sos, builder: (context, state) => const SosScreen()),
+      // SOS status (P4-05): any signed-in citizen, any KYC status (D6-3).
+      GoRoute(
+        path: Routes.sosAlertPattern,
+        builder: (context, state) => SosStatusScreen(alertId: state.pathParameters['alertId']!),
+      ),
       GoRoute(path: Routes.crew, builder: (context, state) => const CrewHomeScreen()),
       GoRoute(path: Routes.staffUseWeb, builder: (context, state) => const StaffUseWebScreen()),
       if (kDebugMode) GoRoute(path: Routes.devKit, builder: (context, state) => const DevKitScreen()),

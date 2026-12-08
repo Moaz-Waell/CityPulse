@@ -21,6 +21,10 @@ class Settings(BaseServiceSettings):
     redis_retries: int = 1
     db_pool_size: int = 5
 
+    # --- P3-06: no intake request waits on PostgreSQL or on a stopped Redis (architecture §18)
+    category_db_timeout_s: float = 0.3  # CATEGORY_DB_TIMEOUT_S
+    redis_down_memo_s: float = 5.0  # REDIS_DOWN_MEMO_S
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

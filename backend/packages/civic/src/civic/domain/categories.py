@@ -5,8 +5,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from civic.domain.access import InvalidInputError
-from civic.domain.ports import Category, CategoryCatalog
+from civic.domain.access import (
+    INTAKE_UNAVAILABLE,
+    SERVICE_UNAVAILABLE,
+    InvalidInputError,
+    UnavailableError,
+)
+from civic.domain.ports import Category, CategoryCatalog, CategoryCatalogUnavailableError
+
+#: ``Retry-After`` of the 503s below (same as ``POST /tickets`` when Redis is down).
+RETRY_AFTER_S = 5
 
 
 def ordered(categories: list[Category]) -> list[Category]:
@@ -19,11 +27,31 @@ class CategoryService:
         self._catalog = catalog
 
     async def active(self) -> list[Category]:
-        return ordered(await self._catalog.active())
+        """For ``GET /categories``: no list anywhere → ``503 SERVICE_UNAVAILABLE`` (P3-06)."""
+        try:
+            return ordered(await self._catalog.active())
+        except CategoryCatalogUnavailableError:
+            raise UnavailableError(
+                SERVICE_UNAVAILABLE,
+                "Categories cannot be read right now. Try again shortly.",
+                retry_after_s=RETRY_AFTER_S,
+            ) from None
 
     async def require_active(self, category_id: int) -> Category:
-        """The active category ``category_id``, else ``422 VALIDATION_FAILED`` (``category_id``)."""
-        for category in await self._catalog.active():
+        """The active category ``category_id``, else ``422 VALIDATION_FAILED`` (``category_id``).
+
+        No list anywhere → ``503 INTAKE_UNAVAILABLE`` (P3-06); the worker re-checks
+        ``CATEGORY_INACTIVE``, so a slightly stale list is acceptable here.
+        """
+        try:
+            categories = await self._catalog.active()
+        except CategoryCatalogUnavailableError:
+            raise UnavailableError(
+                INTAKE_UNAVAILABLE,
+                "Reports cannot be accepted right now. Try again in a few seconds.",
+                retry_after_s=RETRY_AFTER_S,
+            ) from None
+        for category in categories:
             if category.id == category_id:
                 return category
         raise InvalidInputError("category_id", "Choose one of the active categories.")

@@ -1,0 +1,15 @@
+receipts in window: 1501 (k6 counted 1501 x 202)
+receipts by status: ACCEPTED=1235, MERGED=266
+tickets created in window: 1235
+accepted->ticket mismatches: 0, merged->missing ticket: 0, final without ticket_id: 0
+xpending: 0, dlq: 0 -> 0
+queued -> final: med 0.0 s, p95 56.3 s, p99 67.0 s, max 69.8 s (495 receipts > 5 s)
+drain: last receipt final 0.6 s after k6 end
+  PASS  (a) lost == 0
+  PASS  (b) queued_left == 0
+  PASS  (c) failed == 0
+  PASS  (d) receipts -> tickets
+  PASS  (e) dup open tickets within 30 m == 0
+  PASS  (f) xpending == 0 and dlq unchanged
+VERIFY result=PASS sent=1501 found=1501 final=1501 lost=0 extra=0 failed=0 queued_left=0 dup_tickets=0 xpending=0 dlq_delta=0 drain_s=0.6
+QA 5.2: PASS — sent=1501 final=1501 lost=0 extra=0 failed=0 queued_left=0 dup_tickets=0 step_failed=0 availability=100% drain_s=0.6 (k6 exit 0, verifier exit 0)

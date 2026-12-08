@@ -1,0 +1,17 @@
+
+QA 5.2 k6 summary (300/min for 5m)
+  run window        2026-12-07T20:46:25.095Z → 2026-12-07T20:51:25.347Z
+  intake_202        1501
+  intake_non_202    0
+  step_failed       0  (upload-urls / PUT, no POST sent)
+  availability      100 %  (POST /tickets, http_req_failed)
+  intake_latency    med 6.4  p95 302.3  p99 303.7  max 324.0 ms
+  idem replays      31, ok rate 1
+  dropped iters     0
+  thresholds:
+    PASS  idem_replay_ok  rate>0.999
+    PASS  http_req_failed{name:upload_urls}  rate<0.001
+    PASS  intake_latency  p(95)<500
+    PASS  http_req_failed{name:post_tickets}  rate<0.001
+    PASS  http_req_failed{name:put_media}  rate<0.001
+  k6 thresholds: PASS

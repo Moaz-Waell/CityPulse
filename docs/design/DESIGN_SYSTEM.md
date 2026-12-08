@@ -1,4 +1,4 @@
-# CityPulse Design System (v1.2 — 2026-12-07: Phase 4 SOS/call components, overlay layers)
+# CityPulse Design System (v1.3 — 2026-12-08: Phase 4 as-built rows, Phase 5 crew/feedback components; v1.2 — 2026-12-07: Phase 4 SOS/call components, overlay layers)
 
 > **Repo path:** `docs/design/DESIGN_SYSTEM.md` · **Tokens (source of truth):** `frontend/design-tokens/design-tokens.json`
 > Shared by the **Flutter mobile app** (Citizen + Field Crew) and the **React web console** (Dispatcher + Manager).
@@ -159,24 +159,27 @@ Rules: sentence case everywhere (no ALL CAPS except "SOS" and "P1–P3"). Arabic
 | **CpSosBar** (mobile, citizen home) | Full-width red bar, 64 dp, pinned above the bottom nav on every citizen tab. Label "Emergency SOS" + siren icon. Always reachable, **including for users whose KYC is not VERIFIED (D6-3)**. |
 | **CpPanicButton** (SOS screen) | 168 dp red circle, "Immediate SOS / Unsure". **Press-and-hold 1 s** with a progress ring to send (prevents pocket triggers); haptic tick at start and on send. Branch tiles below it send after picking a sub-option (2 taps). |
 | **CpBranchTile** | 3 tiles (Police / Ambulance / Firefighters), branch colour icon chip + name; tapping opens the 4 sub-options as large list rows. |
-| **CpStatusBadge / CpPriorityChip / CpBranchTag** | Exactly the tables in §3. Read from tokens — never hard-coded. |
+| **CpStatusBadge / CpPriorityChip / CpBranchTag** | Exactly the tables in §3. Read from tokens — never hard-coded. `CpBranchTag`'s label shortens with an ellipsis when its container is too narrow (icon and colour stay). |
 | **CpPhotoCaptureTile** | 1–3 slots for civic report; empty slot = dashed `borderStrong` + camera icon; filled = thumbnail + remove. Completion photo variant shows "In-app camera only" and capture GPS accuracy. |
 | **CpMapPin** | Civic pin colour by status group: open = blue-600, in work = amber-500, fixed = green-600, disputed = orange-600, closed = ink-400. Emergency marker = red circle + branch glyph; RECEIVED pulses; signal-lost = grey + dashed amber ring. Selected pin scales 1.2× with a 2 px `surface` outline. |
 | **CpAddressPinPicker** | Uber-style: fixed centre pin, map moves underneath; reverse-geocoded address chip updates on idle (debounce 600 ms); manual fields (building, floor, apartment) below; "Couldn't find the address — type it in" fallback after geocoder failure. |
 | **CpGuidedCameraOverlay** | ID card frame with corner guides; live hints chip ("Move closer", "Too much glare", "Hold steady"); frame turns green when aligned; auto-capture after 600 ms steady. Selfie variant = oval + "Blink slowly". |
 | **CpRatingStars** | Two rows: "Response speed" and "Repair quality", 1–5, 40 dp stars, amber `#F79009`, labels under 1 and 5 ("Very slow" / "Very fast"). |
-| **CpBeforeAfter** | Side-by-side (mobile: swipe) before/after photos with capture time + distance from pin. |
+| **CpBeforeAfter** | Side-by-side (mobile: swipe) before/after photos with capture time + distance from pin. Web disputes review (Phase 5) adds a third pane, **"Citizen's photo"** (the dispute photo), with an orange `DISPUTED_ESCALATED` frame. A missing photo shows "Photo not available" (no broken image). Photos open full size on click/tap. |
+| **CpWorkOrderCard** (mobile, crew, Phase 5) | Category icon + name, ticket status badge (§3.1), distance ("350 m", tnum) or "—" without a fix, landmark (2 lines, ellipsis), `CP-XXXXXXXX` in mono. Sorted nearest first. One tap opens the work order. |
+| **CpGeofenceHint** (mobile, crew, Phase 5) | On the completion camera: live distance to the pin (tnum), green ≤ 50 m, amber > 50 m ("Move closer to the reported spot"), GPS accuracy, and a blocking error state for a mock location ("Turn off mock location to continue"). |
 | **CpReceiptTracker** | Civic submit result: Sending… → Received / Added as upvote / Not sent, with receipt ID in mono. |
-| **CpAlertQueueRow** (web) | 32 px dense row: priority chip, branch tag, sub-type, elapsed timer (tnum, turns amber > 60 s unacknowledged), distance, status badge. New rows slide in (120 ms) and pulse until acknowledged. |
+| **CpAlertQueueRow** (web) | As built (P4-04): two lines, **48 px** high, in the 320 px rail. Line 1: priority chip, branch tag, elapsed time (tnum, amber > 60 s while RECEIVED), status badge (never clipped). Line 2: sub-type label (ellipsis), "ID not verified" hint, signal-lost and call icons. No distance column on the console (no reference point). New rows slide in (120 ms) and pulse until acknowledged. |
 | **CpKpiTile** (web) | Label (caption, muted), value (display, tnum), delta vs previous period (success/warning text, never red). |
 | **CpDataTable** (web) | Sticky header, 40 px rows, zebra off, hover `surfaceSunken`, selected `primarySubtle`, sortable columns with icon. |
 | **CpEmptyState / CpErrorState** | Icon (48), one-line title, one-line help, one action. Error state shows the problem+json `title` and a "Try again" if `retryable: true`. |
 | **CpToast / Snackbar** | Bottom (mobile) / bottom-end (web), 4 s, max one at a time; emergency toasts never auto-dismiss. |
 | **CpSosStatus** (mobile, Phase 4) | Full-screen after sending: status badge (§3.2), short timeline (Received → Acknowledged → Unit dispatched → On scene), "Help is on the way. Keep this screen open.", tracking indicator (GPS on / reconnecting), **Cancel** (secondary, only RECEIVED/ACKNOWLEDGED, confirm dialog), **Record 10 s voice note** (once). Never hides the call sheet. |
 | **CpDirectDialPanel** (mobile) | Shown at once on `503`/`504` or no answer within 3 s: three 64 dp `emergency` buttons "Police 122", "Ambulance 123", "Fire 180" (`tel:` links), caption "We keep trying to send your SOS". Stays until the SOS is received. |
-| **CpIncomingCallSheet** (mobile) | Modal bottom sheet over the SOS status: "Dispatcher calling", Answer (success-filled, 64 dp) / Decline (danger outline); in call: elapsed timer (tnum), Mute, Speaker, Hang up. Vibrates while ringing; no ringtone asset needed. |
+| **CpIncomingCallSheet** (mobile) | Shown over the SOS status screen; an incoming call opens that screen from any tab. Modal bottom sheet over the SOS status: "Dispatcher calling", Answer (success-filled, 64 dp) / Decline (danger outline); in call: elapsed timer (tnum), Mute, Speaker, Hang up. Vibrates while ringing; no ringtone asset needed. |
 | **CpCallPanel** (web) | In the alert drawer: Call button (disabled with a reason while a call is active or the alert is final), status line from `call.updated` (Calling… / Ringing / In call 01:23 / No answer / Failed), Mute, Hang up. Microphone-permission error shows a one-line help. |
 | **Overlay layers (web)** | Sticky table headers `z-10`, map controls `z-20`, drawers and dialogs `z-40`, toasts `z-50`. Never use other z-index values (P3-04). |
+| **Icons in RTL** | Use direction-matched Phosphor icons once (`caretRight`, `arrowLeft`); never choose left/right by text direction in code — the platform mirrors them (P4-05). |
 
 ---
 

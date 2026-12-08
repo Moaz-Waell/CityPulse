@@ -48,9 +48,9 @@ def test_manifest_matches_the_task(manifest_path: Path) -> None:
         (4, "Dokki"),
     ]
     roles = sorted(u.role for u in manifest.users)
-    assert roles == ["CITIZEN"] * 2 + ["DISPATCHER"] * 2 + ["MANAGER"] + ["WORKER"] * 5
+    assert roles == ["CITIZEN"] * 3 + ["DISPATCHER"] * 2 + ["MANAGER"] + ["WORKER"] * 5
     citizens = sorted(u.kyc_status for u in manifest.users if u.role == "CITIZEN")
-    assert citizens == ["UNVERIFIED", "VERIFIED"]
+    assert citizens == ["UNVERIFIED", "VERIFIED", "VERIFIED"]
     assert sorted(c.department_id for c in manifest.crews) == [1, 2, 3, 4, 5]
     assert {c.zone_id for c in manifest.crews} == {1, 2, 3, 4}
     workers = {u.id for u in manifest.users if u.role == "WORKER"}

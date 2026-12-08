@@ -5,6 +5,7 @@ import 'package:citypulse_mobile/app/router/app_router.dart';
 import 'package:citypulse_mobile/core/design_system/cp_theme.dart';
 import 'package:citypulse_mobile/core/l10n/gen/app_localizations.dart';
 import 'package:citypulse_mobile/core/notifications/push_registration.dart';
+import 'package:citypulse_mobile/features/sos/presentation/controllers/sos_alert_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,7 +17,10 @@ class CityPulseApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
     // Push (P2-05 R7): device registration follows the session; a tapped KYC notification opens its screen.
-    ref.listen(pushOpenedEventsProvider, (_, next) => next.value == null ? null : router.go(next.value!.route));
+    ref
+      ..listen(pushOpenedEventsProvider, (_, next) => next.value == null ? null : router.go(next.value!.route))
+      // SOS (P4-05): a dispatcher call opens the alert's status screen, where the incoming-call sheet lives.
+      ..listen(sosIncomingCallsProvider, (_, next) => openAlertOnIncomingCall(router, next));
     final locale = ref.watch(appLocaleProvider);
     final arabic = (locale ?? PlatformDispatcher.instance.locale).languageCode == 'ar';
 

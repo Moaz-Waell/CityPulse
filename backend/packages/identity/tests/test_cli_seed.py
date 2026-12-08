@@ -65,7 +65,7 @@ async def _count(url: str, sql: str, **params: Any) -> Any:
 # ---------------------------------------------------------------- pure checks (no database)
 def test_manifest_users_parse() -> None:
     users = cli.load_seed_users(MANIFEST)
-    assert len(users) == 10
+    assert len(users) == 11
     assert {u.role for u in users} == {"CITIZEN", "DISPATCHER", "WORKER", "MANAGER"}
 
 
@@ -134,9 +134,9 @@ async def test_seed_users_is_idempotent_and_never_prints_secrets(
     s = settings(seed_user_password=DEFAULT)
     for _ in range(2):
         out = io.StringIO()
-        assert await cli.seed_users(MANIFEST, s, database_url=identity_url, out=out) == 10
+        assert await cli.seed_users(MANIFEST, s, database_url=identity_url, out=out) == 11
         printed = out.getvalue()
-        assert "10 users upserted" in printed
+        assert "11 users upserted" in printed
         assert DEFAULT not in printed
         assert "+20" not in printed
         assert all(u["phone_number"] not in printed for u in manifest_users)
@@ -146,7 +146,7 @@ async def test_seed_users_is_idempotent_and_never_prints_secrets(
         "SELECT count(*) FROM users WHERE id = ANY(CAST(:ids AS uuid[])) AND is_active",
         ids=ids,
     )
-    assert count == 10
+    assert count == 11
     manager = next(u for u in manifest_users if u["role"] == "MANAGER")
     row_role = await _count(
         identity_url, "SELECT role::text FROM users WHERE id = CAST(:i AS uuid)", i=manager["id"]

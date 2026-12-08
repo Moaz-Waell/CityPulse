@@ -55,7 +55,9 @@ def test_docs_served_and_redoc_disabled(client: TestClient) -> None:
 
 
 def test_unknown_api_route_is_404_problem_json(client: TestClient) -> None:
-    resp = client.get("/api/emergency/nope", headers={"X-Request-ID": "req-404"})
+    # P4-01 added GET /{id}, so a one-segment path now reaches that route (404
+    # EMERGENCY_NOT_FOUND for a non-UUID id); a path no route matches keeps NOT_FOUND.
+    resp = client.get("/api/emergency/nope/x/y", headers={"X-Request-ID": "req-404"})
     assert resp.status_code == 404
     assert resp.headers["content-type"] == "application/problem+json"
     assert resp.headers["x-trace-id"] == "req-404"
@@ -63,7 +65,7 @@ def test_unknown_api_route_is_404_problem_json(client: TestClient) -> None:
         "type": "https://citypulse.local/problems/not-found",
         "title": "Not Found",
         "status": 404,
-        "instance": "/api/emergency/nope",
+        "instance": "/api/emergency/nope/x/y",
         "code": "NOT_FOUND",
         "trace_id": "req-404",
         "retryable": False,

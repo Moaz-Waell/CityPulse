@@ -1,6 +1,6 @@
 # CityPulse — Living Software Architecture
 
-> Last synced: 2026-12-07 (evening) — **Gate G4 passed; Phase 4 prompts issued** (§18 Phase 3 as-built, D-M3-28; §19 emergency contract for SOS, tracking, dispatcher feed and the WebRTC call, D-M3-29). 2026-12-07 — **Gate G3 passed; Phase 3 prompts issued** (§16 Phase 2 as-built, D-M3-26; §17 civic intake rules, D-M3-27; ADR-014 amended: HOG + k-NN without `cv2.ml`). 2026-12-05 — **Gate G1 passed; Phase 1 prompts issued** (D-M3-17..20: no AI attribution, auth guard codes, migrate/seed jobs on every `up`, release-PR checks). 2026-12-04 — Phase 0 complete (P0-01..P0-05 merged to `dev`, PRs #5–#9). ADR-014 (National ID digit recognizer) added. Earlier M3 changes: ADR-011 (FR-13 in-app WebRTC, supersedes ADR-010), ADR-012 (SMS Gateway for Android, OpenFreeMap + MapLibre, Nominatim), ADR-013 (laptop-hosted local + demo, MinIO everywhere). As-built Phase 0 facts: §12. Implementation rules: repo `CLAUDE.md`; M3 tracker: `docs/m3/progress_implementation.md`; UI: `docs/design/DESIGN_SYSTEM.md`. C4 **and Deployment** diagrams in Mermaid `.mmd`; State/Sequence/ERD in PlantUML.
+> Last synced: 2026-12-08 (night) — **Phase 4 merged; Gate G5 waived by the team; Phase 5 prompts issued** (§19.12 Phase 4 as-built + §19.13 follow-ups, D-M3-30; §20 civic workflow & feedback contract, D-M3-31). 2026-12-07 (evening) — **Gate G4 passed; Phase 4 prompts issued** (§18 Phase 3 as-built, D-M3-28; §19 emergency contract for SOS, tracking, dispatcher feed and the WebRTC call, D-M3-29). 2026-12-07 — **Gate G3 passed; Phase 3 prompts issued** (§16 Phase 2 as-built, D-M3-26; §17 civic intake rules, D-M3-27; ADR-014 amended: HOG + k-NN without `cv2.ml`). 2026-12-05 — **Gate G1 passed; Phase 1 prompts issued** (D-M3-17..20: no AI attribution, auth guard codes, migrate/seed jobs on every `up`, release-PR checks). 2026-12-04 — Phase 0 complete (P0-01..P0-05 merged to `dev`, PRs #5–#9). ADR-014 (National ID digit recognizer) added. Earlier M3 changes: ADR-011 (FR-13 in-app WebRTC, supersedes ADR-010), ADR-012 (SMS Gateway for Android, OpenFreeMap + MapLibre, Nominatim), ADR-013 (laptop-hosted local + demo, MinIO everywhere). As-built Phase 0 facts: §12. Implementation rules: repo `CLAUDE.md`; M3 tracker: `docs/m3/progress_implementation.md`; UI: `docs/design/DESIGN_SYSTEM.md`. C4 **and Deployment** diagrams in Mermaid `.mmd`; State/Sequence/ERD in PlantUML.
 
 ## 0. Architectural Style (ADR-001)
 
@@ -642,3 +642,133 @@ Every event's parent upsert is `INSERT … ON CONFLICT (id) DO UPDATE … WHERE 
 - **App (P4-05):** one new `Idempotency-Key` per SOS attempt, reused on every retry of it; `503`/`504`, or no answer within 3 s → the direct-dial panel (122 Police, 123 Ambulance, 180 Fire) at once while the app keeps retrying in the background (`max(back-off, Retry-After)`, cap 30 s); opening `/sos` calls `GET /mine/active` first and re-attaches. Tracking runs in an Android foreground service (type `location`), 1 point / 3 s, buffered offline (max 2 000, oldest dropped) and sent as `gps_batch` chunks of ≤ 50 after reconnect; the buffer is cut at each `ack`. Close `4000` → stop tracking and the service, show the final screen. Mock locations never block an SOS.
 - **Console (P4-04):** `GET /active` on start and after every reconnect, then the socket; `alert.updated` applied only when `seq` is newer; new `RECEIVED` alert → sound (one per alert, mutable) + row pulse until acknowledged; signal-lost overlay per DESIGN_SYSTEM §3.2; call panel in `shared/call` (offer right after the `202`, trickle ICE, mute, hang up, status from `call.updated`); history drawer on `GET /history` + `GET /{id}`.
 - **QA 5.1 hook:** P4-01 measures 50 sequential `POST /sos` through the gateway (p95 < 500 ms); the k6 evidence run (receipt < 500 ms, console < 1 s) is P7-01.
+
+### 19.12 Phase 4 as-built (Gate G5 waived by the team — D-M3-30)
+
+Phase 4 merged to `dev` as P4-01 A (#40) → P4-01 B (#41) → P3-06 (#42) → P4-02 (#44) → P4-03 (#45) → P4-04 (#46) → P4-05 (#47) → P4-05 live-check fixes (#48). No Alembic revision. No new table, column, endpoint, state or error code. Every task passed its unit, integration and lint checks, and the live checks are in the reports' §4b; the team skipped the separate clean-clone G5 run (2026-12-08).
+
+| Topic | As built / decided | Source |
+|---|---|---|
+| History `actor_id` (`GET /{id}`) | Rows written by the reporter (`RECEIVED`, `CANCELLED`) return `actor_id: null`; dispatcher rows keep theirs | P4-01 §6 #1 (`b764817`) |
+| `alert.updated` | Carries `sub_type` (string or null) right after `branch` | P4-01 §6 #2 |
+| `alert.new` | Has no `seq`; consoles treat it as `seq` 1 and insert only an unknown id | P4-04 gap 1 |
+| Signal sweep | Sets/clears `signal_lost` outside `AlertStore.mutate`, in its own compare-and-set `MULTI` that also publishes `signal.lost`/`signal.back` (each change published once); never bumps `seq`, writes no archive event (CLAUDE.md §14) | P4-02 §9 |
+| Close codes in use | `1013` try again later (slow consumer, Redis down at connect, keys not loaded) → reconnect with back-off, never sign out; `1001` (3 missed pongs); `1008` (> 20 bad frames/min); `1009` (frame > 16 KB) | P4-02 §9 |
+| `ack` | One per frame that crossed a multiple of 5, carrying that frame's newest `seq` | P4-02 §9 |
+| Optional frame fields | `call.updated` `call_id`/`status` may be `null` (clients ignore the frame); `signal.lost.last_ts` may be `null` (clients fall back to the last known point); an inbound `call.ice` candidate may be an object or a bare string | P4-04 gaps 3, 4, 6 |
+| RINGING deadline | 30 s counted from `call_requested_at` (no extra field) | P4-03 §9 |
+| "Connected from both sides" | Kept in the emergency process memory (one container in M3); replicas would need a hash field | P4-03 §6 |
+| Early call frames | Frames for a call can reach the console before the `202` of `POST /{id}/call`; the console buffers frames for that alert while the POST is in flight and replays them once the `202` names the call; a call that already ended sends no offer/ICE/hangup and releases the mic | P4-04 fix `96a590d` |
+| Kernel call messages (**P4-06**) | `call_state.request` emits `call.updated` QUEUED to every console; every terminal transition sends `call.hangup {reason}` to each side that did not end the call; a relayed `call.reject` counts as the citizen's hangup. Until P4-06 merges, `CallService` adds these messages itself | P4-03 §9 |
+| `VOICE_PROVIDER=fake` | The app gets no `call.incoming`; consoles see only the `call.updated` timeline | P4-03 |
+| Incoming call on the app | Opens the SOS status screen from any tab | P4-05 fix `be97438` |
+| Foreground service (app) | Starts when the SOS attempt **begins** ("Sending your SOS…"), stops if the attempt is refused; never set `stopWithTask` in `ForegroundTaskOptions` — the manifest's `android:stopWithTask="true"` is the only switch (swipe away stops tracking, switching apps does not) | P4-05 D2, fix `a3d0ded` |
+| SOS retry cap (**P4-06**) | The mobile SOS send flow waits `min(max(back-off, Retry-After), 10 s)`; every other client keeps the §18 30 s cap | P4-05 §6 #8 |
+| Gateway WebSocket limit (**P4-06**) | Zone `ws_ip` `60r/m`, `burst=20 nodelay`, per client IP (was `10r/m` burst 5): local demos run the console, the app and the simulator behind one IP. Over the limit → `429` (clients back off) | P4-04 §6 |
+| 8 GB laptops | David **and Youstina**: offline checks only when a task needs the emulator; Moaz or Shahd runs the live check (D-M3-22) | 2026-12-08 |
+| Measured (Moaz laptop, 2026-12-08) | Console `position` p95 19.4 ms (P4-02); archive lag median 14.2 ms (P4-03); alert visible on the console 1–9 ms after the `201` (P4-04); on-device `201` 325 ms after the panic hold, emulator over `adb reverse` (P4-05) | reports §4 |
+
+### 19.13 Phase 4 follow-ups (M4 technical debt unless a later task takes them)
+| # | Item | Source |
+|---|---|---|
+| 1 | Expression index `audit_log ((details->>'source_event_id'))` (emergency + civic) | P4-03 §6 #5 |
+| 2 | Trail read for consoles (a reloaded console cannot redraw a running track) | P4-04 gap 7 |
+| 3 | Sub-type catalog endpoint (`GET /api/emergency/sub-types`) instead of hand-mirrored copies in web + app | P4-04 §9 |
+| 4 | `GET /mine/{id}` (owner) so the app can show a final alert after a cold start | P4-05 §9 #1 |
+| 5 | Optional `fix_age_s` in `LocationIn` so dispatchers can tell a stale first point | P4-05 §6 #6 |
+| 6 | FCM data push for `call.incoming` (sheet when the app process is gone) | P4-05 §9 #2 |
+| 7 | `seq` on citizen `status` frames; `seq`, timestamps and `audio_available` on `alert.new` | P4-05 §9 #3, P4-04 gaps 1–2 |
+| 8 | Tracking in a `TaskHandler` isolate so swiping the app away does not stop it | P4-05 D1 |
+| 9 | Non-modal alert drawer and stacked emergency toasts on the console | P4-04 §6 #1–#2 |
+| 10 | Staff-name lookup for `handled_by` | P4-04 §9 |
+| 11 | Dark OpenFreeMap style for the console | P4-04 §6 #10 |
+| 12 | Archive stream entries keep `reporter_phone` until `MAXLEN` trimming | P4-03 §6 #8, ADR-011 |
+| 13 | Code-split the console routes (main chunk 1.91 MB) | P4-04 §6 #6 |
+| 14 | Typed OpenAPI models for `ice_servers` and the call `status` fields (enum) | P4-04 gap 5 |
+
+---
+
+## 20. Phase 5 civic workflow & feedback contract (kickoff, 2026-12-08 — D-M3-31)
+
+These fill gaps the SAD leaves open for FR-09, FR-10, FR-11, FR-12. They add **no table, column, enum, endpoint, state or error code**. They add push template names (20.6), worker settings (20.8), and the read shapes below (existing columns only). `GET /crews` (Table 4.4, Admin & Analytics, MANAGER) is built **read-only** now, as `GET /zones` was in P3-01; P6-01 adds the writes and members.
+
+### 20.1 Workflow kernel (P5-01 Part A — small PR, merged first)
+| Module | Holds |
+|---|---|
+| `civic/domain/ticket_state_machine.py` | `Action` (`TRIAGE`, `REJECT`, `ASSIGN`, `START_TRAVEL`, `START_WORK`, `COMPLETE`, `CONFIRM`, `DISPUTE`, `ACCEPT_DISPUTE`, `REJECT_DISPUTE`, `AUTO_CLOSE`); the transition table of 20.2; `plan(action, current, role) -> Transition(from_status, to_status, sets_resolved_at, sets_closed_at, clears_resolved_at)`; `InvalidTransition(current)` (→ `409 TICKET_INVALID_TRANSITION` with `current_status`); `FINAL_STATUSES` |
+| `civic/domain/workflow.py` | `Actor(user_id or None, role)` (`role` = `CITIZEN`/`WORKER`/`DISPATCHER`/`MANAGER`/`SYSTEM`); `LockedTicket(id, status, reporter_id, category_id, zone_id, location, resolved_at)`; ports `TicketTx` (`lock`, `move`, `subscribers`, `audit`) and `UnitOfWork[TxT]` (`begin()` → async context manager yielding one transaction); `PushOutbox` (collects pushes during a transaction, publishes them **after** `COMMIT`) |
+| `civic/domain/notifications.py` | + the Phase 5 template names and builders of 20.6 (pure; same file as the `REPORT_*` names) |
+| `civic/adapters/workflow_repository.py` | `SqlTicketTx(conn)`: `lock` = `SELECT … FROM civic.tickets WHERE id = :id FOR UPDATE`; `move` = `UPDATE civic.tickets SET status = :to, updated_at = now() [, resolved_at …, closed_at …] WHERE id = :id AND status = :expected RETURNING …` (0 rows → `InvalidTransition`) + one `ticket_status_history` row (`from_status`, `to_status`, `actor_id`, `actor_role`, `reason`); `subscribers` = `ticket_subscribers` rows; `audit` = one `civic.audit_log` row. `SqlUnitOfWork(engine, tx_factory)` (READ COMMITTED, one connection per transaction) |
+
+**Extension rule (no shared-file edits after Part A):** a later task that needs more statements in the same transaction subclasses the kernel classes **in its own files** — domain: `class AssignmentTx(TicketTx, Protocol)`; adapter: `class SqlAssignmentTx(SqlTicketTx)`; wiring: `SqlUnitOfWork(engine, SqlAssignmentTx)`. Every ticket status change in civic (API and worker) goes through `TicketTx.move`; never write `tickets.status` anywhere else. Status changes stay single-row `UPDATE`s on `tickets` after a `FOR UPDATE` lock, so they serialise with the intake merge guard (§18).
+
+### 20.2 Transitions (SAD Table 1.3)
+| Action | From → to | Who (role, relation) | Also in the same transaction |
+|---|---|---|---|
+| `TRIAGE` | SUBMITTED → TRIAGED | DISPATCHER, MANAGER | `severity` set; `note` → history `reason`; audit `TICKET_TRIAGED` |
+| `REJECT` | SUBMITTED, TRIAGED → REJECTED | DISPATCHER, MANAGER | `closed_at`; `reason` → history; audit `TICKET_REJECTED` |
+| `ASSIGN` | SUBMITTED, TRIAGED, REOPENED → ASSIGNED | DISPATCHER, MANAGER | new `ACTIVE` work order; audit `TICKET_ASSIGNED` |
+| (reassign) | ASSIGNED stays ASSIGNED | DISPATCHER, MANAGER | old work order → `CANCELLED`, new `ACTIVE` one; **no history row** (not a state change); audit `TICKET_REASSIGNED` `{from_crew_id, to_crew_id}` |
+| `START_TRAVEL` | ASSIGNED → EN_ROUTE | WORKER in the work order's crew | — |
+| `START_WORK` | EN_ROUTE → IN_PROGRESS | WORKER in the work order's crew | — |
+| `COMPLETE` | IN_PROGRESS → RESOLVED | WORKER in the work order's crew | `resolved_at`; `COMPLETION` media row; work order → `COMPLETED` + `completed_at` |
+| `CONFIRM` | RESOLVED → CLOSED_VERIFIED | CITIZEN, the reporter | `closed_at`; `ratings` row for the resolving work order |
+| `DISPUTE` | RESOLVED → DISPUTED_ESCALATED | CITIZEN, the reporter | `DISPUTE` media row; `disputes` row `OPEN` |
+| `ACCEPT_DISPUTE` | DISPUTED_ESCALATED → REOPENED | MANAGER | dispute `ACCEPTED`; `resolved_at` cleared; audit `DISPUTE_ACCEPTED` |
+| `REJECT_DISPUTE` | DISPUTED_ESCALATED → CLOSED_BY_MANAGER | MANAGER | dispute `REJECTED`; `closed_at`; audit `DISPUTE_REJECTED` |
+| `AUTO_CLOSE` | RESOLVED → CLOSED_AUTO | SYSTEM (worker timer, `actor_id` NULL) | `closed_at`; no rating |
+
+The **resolving work order** of a ticket = its latest `COMPLETED` work order (`ORDER BY completed_at DESC LIMIT 1`). Ratings and disputes attach to it (both unique per work order).
+
+### 20.3 Workflow endpoints (P5-01 Part B)
+Checks run in the order written; the first failure answers.
+
+| Endpoint | Rules | Success |
+|---|---|---|
+| `POST /tickets/{id}/triage` `{severity: LOW\|MEDIUM\|HIGH, note?}` | `note` trimmed, ≤ 500, empty → null; unknown ticket → `404 TICKET_NOT_FOUND` | `200` ticket detail (staff view, §17) |
+| `POST /tickets/{id}/reject` `{reason}` | `reason` 1–500 after trim (else `422`) | `200` ticket detail |
+| `POST /tickets/{id}/assignments` `{crew_id}` | Crew unknown or `is_active = false` → `422 CREW_INACTIVE`. Ticket SUBMITTED/TRIAGED/REOPENED → assign. ASSIGNED with an `ACTIVE` work order of **another** crew → reassign (20.2). ASSIGNED with the **same** crew, or EN_ROUTE/IN_PROGRESS → `409 ACTIVE_WORK_ORDER_EXISTS`. Any other state → `409 TICKET_INVALID_TRANSITION`. A unique violation on `uq_work_orders_ticket_id_active` (race) → `409 ACTIVE_WORK_ORDER_EXISTS`. Crew zone/department may differ from the ticket's (the console only suggests) | `201` `WorkOrderOut` |
+| `GET /work-orders/mine?lat&lng` | WORKER. `ACTIVE` work orders of every crew the caller belongs to. `lat`/`lng` both or neither (one alone → `422`); with them: ordered by `ST_Distance` ascending and `distance_m` (1 decimal) filled; without: by `assigned_at` ascending, `distance_m: null`. Max 100 items, no cursor | `200 {items: [WorkOrderItem]}` |
+| `POST /work-orders/{id}/status` `{action: START_TRAVEL\|START_WORK}` | Caller not in the work order's crew, or unknown work order → `403 NOT_ASSIGNED_CREW`; work order not `ACTIVE` or ticket not in the action's from-state → `409 TICKET_INVALID_TRANSITION` | `200` `WorkOrderOut` |
+| `POST /work-orders/{id}/completion` `{media_key, capture_location: {lat, lng, accuracy_m}, captured_at}` | Crew check as above; work order `ACTIVE` and ticket IN_PROGRESS (else `409`); key must be `uploads/{sub}/{uuid}.jpg` of the caller (other user → `403 MEDIA_KEY_NOT_OWNED`, malformed → `422`); `accuracy_m` 0–10 000; `captured_at` more than 60 s in the future → `422 VALIDATION_FAILED` (field `captured_at`); older than **10 min** at the server → `422 PHOTO_TOO_OLD`; `ST_Distance(ticket.location, capture point) > 50 m` → `422 OUTSIDE_GEOFENCE` with extension member `distance_m` (1 decimal); key already in `ticket_media` → `422` (field `media_key`). The service does not `HEAD` the object (ADR-005, D7-3): a missing photo shows "Photo not available" | `200` `WorkOrderOut` (`status: COMPLETED`, `ticket_status: RESOLVED`) |
+| `GET /crews` | MANAGER. All crews ordered by `id` | `200 [{id, name, zone_id, department_id, is_active}]` |
+
+**Ticket detail addition (P5-01 B):** `GET /tickets/{id}` (every viewer allowed by §17) gains `work_order`: the ticket's `ACTIVE` work order, else its latest one, as `{id, crew_id, status, assigned_at, completed_at}`, or `null` — existing columns only; the console uses it for "Current crew" on reassign, the crew app for the work-order id.
+
+`WorkOrderOut` = `{id, ticket_id, crew_id, status, ticket_status, assigned_at, completed_at}`. `WorkOrderItem` = `WorkOrderOut` + `{category_id, severity, location, landmark_text, distance_m}`. The crew app reads the ticket itself (photos, history) with `GET /tickets/{id}` (WORKER scope `CREW`, §17).
+
+### 20.4 Feedback endpoints (P5-02)
+| Endpoint | Rules | Success |
+|---|---|---|
+| `POST /tickets/{id}/confirmation` `{speed_rating, quality_rating, comment?}` | CITIZEN. Ticket not visible to the caller → `404 TICKET_NOT_FOUND`; visible but caller is not the reporter → `403 NOT_TICKET_REPORTER`; ratings integers 1–5; `comment` trimmed, ≤ 500, empty → null; ticket not RESOLVED → `409 TICKET_INVALID_TRANSITION`; rating already exists for the resolving work order (race) → `409 TICKET_INVALID_TRANSITION` | `201` ticket detail (citizen view) |
+| `POST /tickets/{id}/disputes` `{reason, media_key}` | CITIZEN; same `404`/`403` as above; `reason` 1–500; key rules as completion; a dispute already exists for the resolving work order → `409 DISPUTE_EXISTS` (checked **before** the status); ticket not RESOLVED → `409 TICKET_INVALID_TRANSITION`. `DISPUTE` media row: `work_order_id` = resolving work order, `capture_location`/`captured_at` NULL | `201` `DisputeOut` |
+| `GET /disputes?status&limit&cursor` | MANAGER. `status` = `OPEN` (default) \| `ACCEPTED` \| `REJECTED`; newest first; `limit` 20 (max 100); cursor as §17 | `200 {items: [DisputeItem], next_cursor}` |
+| `POST /disputes/{id}/decision` `{decision: ACCEPT\|REJECT, reason}` | MANAGER; unknown dispute → `404 NOT_FOUND` (shared code); `reason` 1–500; dispute not `OPEN` → `409 DISPUTE_ALREADY_DECIDED`; ticket not DISPUTED_ESCALATED → `409 TICKET_INVALID_TRANSITION`. Sets `decided_by`, `decided_at`, `decision_reason` | `200` `DisputeOut` |
+
+`DisputeOut` = `{id, ticket_id, work_order_id, status, reason, created_at, decided_at, decision_reason}`. `DisputeItem` = `DisputeOut` + `{crew_id, ticket: {id, category_id, status, severity, location, landmark_text, zone_id, upvote_count}, photos: {before: [Photo], after: [Photo], dispute: Photo | null}}` — `before` = the ticket's `INITIAL` photos, `after` = the resolving work order's `COMPLETION` photo, `dispute` = the dispute photo; `Photo` = the §17 photo item (presigned `GET`, 15 min). Never `reporter_id`, never a phone number.
+
+### 20.5 Worker timers (P5-02, `worker.civic`, civic pool / `civic_svc`)
+- **`civic.auto_close`** every `CIVIC_AUTO_CLOSE_INTERVAL_S` (default 300, runs on start): up to 200 tickets `WHERE status = 'RESOLVED' AND resolved_at < now() - make_interval(secs => CIVIC_AUTO_CLOSE_AFTER_S)` (default 259 200 = 72 h), each in its own short transaction through `TicketTx.move` (`AUTO_CLOSE`, actor SYSTEM); a ticket confirmed or disputed meanwhile fails the `WHERE status` check and is skipped. Pushes after each commit (20.6). Demo: set `CIVIC_AUTO_CLOSE_AFTER_S=120`.
+- **`civic.refresh_views`** every `CIVIC_MV_REFRESH_INTERVAL_S` (default 300, runs on start): `REFRESH MATERIALIZED VIEW CONCURRENTLY civic.mv_defect_heatmap`, then `… civic.mv_response_times`, each its own statement with `SET LOCAL statement_timeout = '60s'`; log view name + duration ms. A failure is logged and retried next run.
+
+### 20.6 Push templates (civic, push only; names in `civic.domain.notifications`, texts `en` + `ar` in the worker registry)
+| Template | Params | To | Deep link | When |
+|---|---|---|---|---|
+| `WORK_ORDER_ASSIGNED` | `ticket_ref`, `work_order_id` | every member of the new crew | `citypulse://work-orders/{work_order_id}` | assign / reassign |
+| `WORK_ORDER_CANCELLED` | `ticket_ref` | every member of the old crew | `citypulse://work-orders` | reassign |
+| `TICKET_RESOLVED` | `ticket_ref`, `ticket_id` | the reporter | `citypulse://tickets/{ticket_id}` | → RESOLVED ("Confirm or dispute") |
+| `TICKET_REJECTED` | `ticket_ref`, `ticket_id` | every subscriber | `citypulse://tickets/{ticket_id}` | → REJECTED |
+| `TICKET_UPDATED` | `ticket_ref`, `ticket_id`, `status` | upvoters on RESOLVED, CLOSED_VERIFIED, REOPENED, CLOSED_BY_MANAGER; every subscriber on CLOSED_AUTO | `citypulse://tickets/{ticket_id}` | those moves |
+| `DISPUTE_DECIDED` | `ticket_ref`, `ticket_id`, `decision` (`ACCEPTED`/`REJECTED`) | the reporter | `citypulse://tickets/{ticket_id}` | dispute decision |
+
+No push to the user who made the change. TRIAGED / ASSIGNED / EN_ROUTE / IN_PROGRESS send nothing to citizens (the ticket history shows them). `dedupe_key` = `"{template}:{ticket_id}:{to_status}:{user_id}"` (reassign: `"{template}:{work_order_id}:{user_id}"`). API actions publish after `COMMIT`; a Redis error there is logged (`push not queued`, template + ticket id) and does **not** fail the request (the change is committed); the timer does the same.
+
+**Managers and disputes (D-M3-31):** managers use only the web console and have no device tokens (the app sends MANAGER to "use the web console"), so FCM cannot reach them. SAD "managers get a push" is met by the console: it polls `GET /disputes?status=OPEN&limit=100` every 30 s, shows the count on the "Disputes" nav item (`99+` cap) and a toast when a new id appears. No notify message is published for a new dispute.
+
+### 20.7 Clients
+- **Crew app (P5-03):** `/crew` = `GET /work-orders/mine` with the current position (refresh on open, pull-to-refresh, every 30 s while visible); `/crew/work-orders/:id` = map pin + landmark + `INITIAL` photos + history (`GET /tickets/{ticket_id}`) + one primary action by `ticket_status` (Start travel → Start work → Complete). **Complete:** in-app camera only (no gallery), a **fresh fix** (≤ 10 s old) taken with the photo; a mock location (`GeoPoint.isMocked`) blocks the step with "Turn off mock location" (R-11); distance to the pin shown live (warn > 50 m, still allowed to try); compress → `POST /media/upload-urls {media_type: COMPLETION, count: 1, ticket_id}` → `PUT` (no auth header) → completion with `captured_at` = shutter time (UTC `Z`). `OUTSIDE_GEOFENCE` → "You are 63.4 m from the reported spot (limit 50 m)" + retake; `PHOTO_TOO_OLD` → retake; `409` → reload the work order. Push `WORK_ORDER_*` → `/crew/work-orders/{id}` or `/crew`.
+- **Citizen app (P5-04):** ticket detail (`/tickets/:ticketId`) in RESOLVED and `source = REPORTER` → `CpBeforeAfter` (`INITIAL` vs `COMPLETION` photos) + **Confirm & rate** (`CpRatingStars`, optional comment) and **Dispute** (reason + one in-app camera photo, no gallery; upload `media_type: DISPUTE`). Upvoters see status only. Push `TICKET_*` / `DISPUTE_DECIDED` → `/tickets/{ticket_id}`. Cold start from a push tap waits for session restore before routing (§18 follow-up).
+- **Web (P5-05):** `/triage` (MANAGER): tabs New (SUBMITTED), Triaged, Reopened, Assigned; triage dialog (severity + note), reject dialog (reason required), assign/reassign dialog on `GET /crews` (suggested first: same `department_id` as the category, then same `zone_id`; inactive crews disabled). `/disputes` (MANAGER): OPEN list with `CpBeforeAfter` (before, after, dispute photo) and a decision dialog (Accept → reopen / Reject → close, reason required); the 30 s badge + toast of 20.6. Category names by `code` from i18n `civic.categories.<CODE>` (falls back to the API name).
+
+### 20.8 Settings
+Civic service: none new (50 m and 10 min are domain constants `GEOFENCE_M = 50`, `PHOTO_MAX_AGE_S = 600`). Worker: `CIVIC_AUTO_CLOSE_INTERVAL_S` 300 · `CIVIC_AUTO_CLOSE_AFTER_S` 259200 · `CIVIC_MV_REFRESH_INTERVAL_S` 300 (in `.env.example` and the worker env in `compose.yaml`).

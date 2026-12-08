@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { backoffDelay, ConsoleSocket } from './consoleSocket'
+import type { RefreshResult } from '@/shared/auth/refresh'
+import { logger } from '@/shared/lib/logger'
+import { backoffDelay, ConsoleSocket, MAX_FRAME_BYTES } from './consoleSocket'
 
 class FakeSocket {
   static instances: FakeSocket[] = []
@@ -32,10 +34,11 @@ class FakeSocket {
   }
 }
 
-const make = (token: string | null = 'jwt-abc') =>
+const make = (token: string | null = 'jwt-abc', refresh: () => Promise<RefreshResult> = async () => 'refreshed') =>
   new ConsoleSocket({
     url: 'ws://localhost/ws/emergency/console',
     getToken: () => token,
+    refresh,
     WebSocketImpl: FakeSocket as unknown as new (url: string) => WebSocket,
     random: () => 1,
   })
@@ -101,13 +104,122 @@ describe('ConsoleSocket', () => {
     expect(s.state).toBe('reconnecting')
   })
 
-  it('does not reconnect after an auth rejection (4401)', () => {
-    const s = make()
+  it('4401: refreshes the token once, then reconnects at once', async () => {
+    const refresh = vi.fn(async (): Promise<RefreshResult> => 'refreshed')
+    const s = make('jwt-abc', refresh)
     s.connect()
     FakeSocket.instances[0]!.serverClose(4401)
-    vi.advanceTimersByTime(60_000)
-    expect(FakeSocket.instances).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(FakeSocket.instances).toHaveLength(2)
+    // A second 4401 before any frame arrived: the new token is rejected too → stop, no loop.
+    FakeSocket.instances[1]!.serverClose(4401)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(FakeSocket.instances).toHaveLength(2)
     expect(s.state).toBe('closed')
+  })
+
+  it('4401 after a working session refreshes again (token expired later)', async () => {
+    const refresh = vi.fn(async (): Promise<RefreshResult> => 'refreshed')
+    const s = make('jwt-abc', refresh)
+    s.connect()
+    FakeSocket.instances[0]!.serverClose(4401)
+    await vi.advanceTimersByTimeAsync(0)
+    const ws = FakeSocket.instances[1]!
+    ws.serverOpen()
+    ws.serverSend({ type: 'ping' })
+    ws.serverClose(4401)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(refresh).toHaveBeenCalledTimes(2)
+    expect(FakeSocket.instances).toHaveLength(3)
+  })
+
+  it('4401 with a rejected refresh stops; a network failure backs off', async () => {
+    const rejected = make('jwt-abc', async () => 'rejected')
+    rejected.connect()
+    FakeSocket.instances[0]!.serverClose(4401)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(FakeSocket.instances).toHaveLength(1)
+    expect(rejected.state).toBe('closed')
+
+    FakeSocket.instances = []
+    const offline = make('jwt-abc', async () => 'network')
+    offline.connect()
+    FakeSocket.instances[0]!.serverClose(4401)
+    await vi.advanceTimersByTimeAsync(499)
+    expect(FakeSocket.instances).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(FakeSocket.instances).toHaveLength(2)
+  })
+
+  it('4403 (role not allowed) never retries', async () => {
+    const refresh = vi.fn(async (): Promise<RefreshResult> => 'refreshed')
+    const s = make('jwt-abc', refresh)
+    s.connect()
+    FakeSocket.instances[0]!.serverClose(4403)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(FakeSocket.instances).toHaveLength(1)
+    expect(refresh).not.toHaveBeenCalled()
+    expect(s.state).toBe('closed')
+  })
+
+  it('1013 (busy, Redis down, JWKS not loaded) reconnects with back-off — not a logout', () => {
+    const s = make()
+    s.connect()
+    FakeSocket.instances[0]!.serverClose(1013)
+    expect(s.state).toBe('reconnecting')
+    vi.advanceTimersByTime(500)
+    expect(FakeSocket.instances).toHaveLength(2)
+  })
+
+  it('runs onOpen after every (re)connect so the page reloads GET /active', () => {
+    const s = make()
+    const onOpen = vi.fn()
+    s.onOpen(onOpen)
+    s.connect()
+    FakeSocket.instances[0]!.serverOpen()
+    FakeSocket.instances[0]!.serverClose(1006)
+    vi.advanceTimersByTime(500)
+    FakeSocket.instances[1]!.serverOpen()
+    expect(onOpen).toHaveBeenCalledTimes(2)
+  })
+
+  it('delivers every console frame type, incl. call frames and signal.back', () => {
+    const s = make()
+    const seen: string[] = []
+    for (const type of ['alert.new', 'alert.updated', 'position', 'signal.lost', 'signal.back', 'call.updated',
+      'call.answer', 'call.reject', 'call.ice', 'call.hangup'] as const) {
+      s.on(type, (f) => seen.push(f.type))
+    }
+    s.connect()
+    const ws = FakeSocket.instances[0]!
+    ws.serverOpen()
+    ws.serverSend({ type: 'signal.back', id: 'a1' })
+    ws.serverSend({ type: 'call.answer', id: 'a1', call_id: 'c1', sdp: 'v=0' })
+    ws.serverSend({ type: 'call.reject', id: 'a1', call_id: 'c1' })
+    ws.serverSend({ type: 'call.ice', id: 'a1', call_id: 'c1', candidate: 'candidate:1' })
+    ws.serverSend({ type: 'call.hangup', id: 'a1', call_id: 'c1', reason: 'NO_ANSWER' })
+    ws.serverSend({ type: 'call.updated', id: 'a1', call_id: 'c1', status: 'RINGING' })
+    expect(seen).toEqual(['signal.back', 'call.answer', 'call.reject', 'call.ice', 'call.hangup', 'call.updated'])
+  })
+
+  it('send(): only while open, refuses frames over 16 KB, never logs the frame', () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    const s = make()
+    const offer = { type: 'call.offer' as const, id: 'a1', call_id: 'c1', sdp: 'v=0 secret-sdp' }
+    expect(s.send(offer)).toBe(false)
+    s.connect()
+    const ws = FakeSocket.instances[0]!
+    ws.serverOpen()
+    expect(s.send(offer)).toBe(true)
+    expect(JSON.parse(ws.sent.at(-1)!)).toEqual(offer)
+    const huge = { ...offer, sdp: 'x'.repeat(MAX_FRAME_BYTES) }
+    expect(s.send(huge)).toBe(false)
+    expect(ws.sent).toHaveLength(2) // auth + the one offer
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('sdp')
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('secret-sdp')
+    warn.mockRestore()
   })
 
   it('does not connect without a token, and close() stops reconnects', () => {

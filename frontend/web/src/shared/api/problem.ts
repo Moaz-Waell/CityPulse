@@ -31,8 +31,10 @@ export class ProblemError extends Error {
   readonly retryable: boolean
   /** Extension members, e.g. `distance_m` for OUTSIDE_GEOFENCE. */
   readonly extras: Readonly<Record<string, unknown>>
+  /** `Retry-After` in seconds (429/503) when the response sent a numeric one (CLAUDE.md §7.1, §18). */
+  readonly retryAfterS: number | undefined
 
-  constructor(body: ProblemBody) {
+  constructor(body: ProblemBody, retryAfterS?: number) {
     super(body.detail ?? body.title)
     this.name = 'ProblemError'
     this.type = body.type
@@ -46,6 +48,7 @@ export class ProblemError extends Error {
     const extras: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(body)) if (!KNOWN.has(k)) extras[k] = v
     this.extras = extras
+    this.retryAfterS = retryAfterS
   }
 }
 
@@ -59,7 +62,12 @@ const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : und
  * Builds a ProblemError from any parsed JSON body. Missing members fall back to the HTTP status
  * (RFC 9457 §4.2.1: `type` defaults to "about:blank").
  */
-export function parseProblem(body: unknown, httpStatus: number, statusText = ''): ProblemError {
+export function parseProblem(
+  body: unknown,
+  httpStatus: number,
+  statusText = '',
+  retryAfterS?: number,
+): ProblemError {
   const obj = body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {}
   const status = typeof obj.status === 'number' ? obj.status : httpStatus
   return new ProblemError({
@@ -72,7 +80,14 @@ export function parseProblem(body: unknown, httpStatus: number, statusText = '')
     code: str(obj.code),
     trace_id: str(obj.trace_id),
     retryable: obj.retryable === true,
-  })
+  }, retryAfterS)
+}
+
+/** `Retry-After` as delay-seconds (the form our services send); an HTTP date or junk → undefined. */
+export function parseRetryAfter(value: string | null | undefined): number | undefined {
+  const trimmed = value?.trim()
+  if (!trimmed || !/^\d+$/.test(trimmed)) return undefined
+  return Number(trimmed)
 }
 
 export function isProblemContentType(contentType: string | null): boolean {

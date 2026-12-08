@@ -4,6 +4,7 @@ import { AdminPage } from '@/pages/AdminPage'
 import { AnalyticsPage } from '@/pages/AnalyticsPage'
 import { CivicMapPage } from '@/pages/CivicMapPage'
 import { DispatcherConsolePage } from '@/pages/DispatcherConsolePage'
+import { DispatcherHistoryPage } from '@/pages/DispatcherHistoryPage'
 import { DisputesPage } from '@/pages/DisputesPage'
 import { KitPage } from '@/pages/KitPage'
 import { LoginPage } from '@/pages/LoginPage'
@@ -53,6 +54,7 @@ function guard(path: ConsolePath, element: ReactNode): RouteObject {
 /** Console routes, each wrapped by `RequireRole` (P1-03 R5). */
 const consoleRoutes: RouteObject[] = [
   guard('/dispatcher', <DispatcherConsolePage />),
+  guard('/dispatcher/history', <DispatcherHistoryPage />),
   guard('/civic', <CivicMapPage />),
   guard('/triage', <TriagePage />),
   guard('/disputes', <DisputesPage />),

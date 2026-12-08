@@ -1,0 +1,19 @@
+# P3-06 AC2 live check (civic on uvloop, docker compose stop/start redis), 2026-12-07
+== baseline (Redis up)
+202 time_total=0.062871s  QUEUED 
+ Container citypulse-redis-1 Stopped 
+== docker compose stop redis
+503 time_total=4.038354s  INTAKE_UNAVAILABLE retryable=True
+503 time_total=0.010607s  INTAKE_UNAVAILABLE retryable=True
+== after the 5 s memo expired
+503 time_total=4.037422s  INTAKE_UNAVAILABLE retryable=True
+503 time_total=0.011079s  INTAKE_UNAVAILABLE retryable=True
+ Container citypulse-redis-1 Started 
+t+1s 503 time_total=0.011388s  INTAKE_UNAVAILABLE retryable=True
+t+3s 503 time_total=0.010591s  INTAKE_UNAVAILABLE retryable=True
+t+4s 202 time_total=0.015757s  QUEUED 
+== civic log since stop: 'never retrieved' count
+0
+      1 "msg": "category cache unavailable"
+      6 "msg": "intake queue unavailable"
+      2 "msg": "ticket submission queued"

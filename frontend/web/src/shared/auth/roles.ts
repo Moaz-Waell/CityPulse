@@ -6,6 +6,7 @@ export const CONSOLE_ROLES: readonly Role[] = ['DISPATCHER', 'MANAGER']
 /** Who may open each console page (P1-03 R5). */
 export const PAGE_ROLES = {
   '/dispatcher': ['DISPATCHER'],
+  '/dispatcher/history': ['DISPATCHER', 'MANAGER'], // P4-04 R8: SOS history for both console roles
   '/civic': ['DISPATCHER', 'MANAGER'], // P3-04 R1: the civic map is for both console roles
   '/triage': ['MANAGER'],
   '/disputes': ['MANAGER'],
