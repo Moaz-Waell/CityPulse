@@ -19,6 +19,7 @@ from civic.domain.access import (
     CITIZEN,
     Caller,
     CivicError,
+    ConflictError,
     ForbiddenError,
     InvalidInputError,
     NotFoundError,
@@ -48,6 +49,14 @@ TITLES = {
     access.SERVICE_UNAVAILABLE: "Service temporarily unavailable",
     access.RECEIPT_NOT_FOUND: "Receipt not found",
     access.TICKET_NOT_FOUND: "Ticket not found",
+    access.NOT_FOUND: "Not found",
+    access.TICKET_INVALID_TRANSITION: "Not possible in the ticket's current status",
+    access.ACTIVE_WORK_ORDER_EXISTS: "The ticket already has an active work order",
+    access.CREW_INACTIVE: "Crew not available",
+    access.OUTSIDE_GEOFENCE: "Photo taken outside the work site",
+    access.PHOTO_TOO_OLD: "Photo is too old",
+    access.DISPUTE_EXISTS: "A dispute already exists",
+    access.DISPUTE_ALREADY_DECIDED: "Dispute already decided",
 }
 
 
@@ -120,6 +129,8 @@ def _status(exc: CivicError) -> int:
         return 403
     if isinstance(exc, NotFoundError):
         return 404
+    if isinstance(exc, ConflictError):
+        return 409
     if isinstance(exc, InvalidInputError):
         return 422
     if isinstance(exc, UnavailableError):
@@ -146,4 +157,5 @@ async def civic_error_handler(request: Request, exc: Exception) -> JSONResponse:
         retryable=isinstance(exc, UnavailableError),
         headers=headers,
         errors=errors,
+        **exc.extensions,
     )
