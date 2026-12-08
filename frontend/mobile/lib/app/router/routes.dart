@@ -41,6 +41,11 @@ abstract final class Routes {
 
   /// Always reachable for a signed-in citizen, whatever the KYC status (D6-3).
   static const sos = '/sos';
+
+  /// `/sos/alert/:alertId`: the SOS status screen (P4-05). Top-level, so system
+  /// back never lands on `/sos` (which would re-attach straight back here).
+  static const sosAlertPattern = '/sos/alert/:alertId';
+  static String sosAlert(String alertId) => '/sos/alert/$alertId';
   static const crew = '/crew';
   static const staffUseWeb = '/staff-use-web';
 
