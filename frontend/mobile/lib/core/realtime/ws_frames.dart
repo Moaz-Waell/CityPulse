@@ -18,6 +18,46 @@ abstract final class WsCloseCodes {
 
   /// No auth frame within 5 s: reconnect with back-off.
   static const authTimeout = 4408;
+
+  /// 3 pings without a `pong`: reconnect (P4-02 §10).
+  static const goingAway = 1001;
+
+  /// Too many malformed frames: reconnect (and fix the client).
+  static const policyViolation = 1008;
+
+  /// A frame over 16 KB: reconnect (and fix the client).
+  static const tooBig = 1009;
+
+  /// Send queue full, Redis down at connect or JWKS not loaded: reconnect
+  /// with back-off — **never** a logout.
+  static const tryAgainLater = 1013;
+}
+
+/// Frame `type`s of the live tracking channel `/ws/emergency/{id}/track`
+/// (SAD Table 4.6, architecture.md §19.8, P4-02/P4-03 §10).
+abstract final class TrackFrameTypes {
+  // Server → app.
+  static const ready = 'ready';
+  static const ack = 'ack';
+  static const status = 'status';
+  static const callIncoming = 'call.incoming';
+  static const callOffer = 'call.offer';
+
+  // App → server.
+  static const gps = 'gps';
+  static const gpsBatch = 'gps_batch';
+  static const callAnswer = 'call.answer';
+  static const callReject = 'call.reject';
+  static const callConnected = 'call.connected';
+
+  // Both ways.
+  static const callIce = 'call.ice';
+  static const callHangup = 'call.hangup';
+
+  /// Most points in one `gps_batch` (more → the server drops the whole frame).
+  static const maxBatchPoints = 50;
+
+  static bool isCall(Object? type) => type is String && type.startsWith('call.');
 }
 
 /// Frame helpers shared by every channel (JSON text frames, SAD §4.5).
