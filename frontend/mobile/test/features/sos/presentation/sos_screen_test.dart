@@ -110,6 +110,29 @@ void main() {
     await h.finish(tester);
   });
 
+  testWidgets('location allowed → GPS warms up while the screen is open (a fresh fix is ready for the hold); stopped on leave', (
+    tester,
+  ) async {
+    final h = SosHarness();
+    h.repo.activeReplies.add(null);
+    await h.pump(tester);
+    await tester.pump();
+    expect(h.fixes.warmUps, 1);
+    expect(h.fixes.warmStops, 0);
+    h.router.go(Routes.home);
+    await tester.pumpAndSettle();
+    expect(h.fixes.warmStops, 1);
+    await h.finish(tester);
+  });
+
+  testWidgets('location refused → no warm-up', (tester) async {
+    final h = SosHarness()..locationPermission = false;
+    await h.pump(tester);
+    await tester.pump();
+    expect(h.fixes.warmUps, 0);
+    await h.finish(tester);
+  });
+
   testWidgets('every permission denied: the panic still works — direct dial at once, the SOS waits for a fix', (tester) async {
     final h = SosHarness()
       ..locationPermission = false
