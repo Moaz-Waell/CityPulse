@@ -29,7 +29,8 @@ def _who(pushes: list[n.OutgoingPush]) -> list[tuple[str, UUID]]:
     return [(p.push.template, p.user_id) for p in pushes]
 
 
-def test_phase5_names_are_templates_and_report_names_stay() -> None:
+def test_report_templates_unchanged_and_phase5_names_kept_apart() -> None:
+    assert {n.REPORT_ACCEPTED, n.REPORT_MERGED, n.REPORT_FAILED} == n.TEMPLATES
     assert {
         n.WORK_ORDER_ASSIGNED,
         n.WORK_ORDER_CANCELLED,
@@ -37,10 +38,25 @@ def test_phase5_names_are_templates_and_report_names_stay() -> None:
         n.TICKET_REJECTED,
         n.TICKET_UPDATED,
         n.DISPUTE_DECIDED,
-        n.REPORT_ACCEPTED,
-        n.REPORT_MERGED,
-        n.REPORT_FAILED,
-    } == n.TEMPLATES
+    } == n.WORKFLOW_TEMPLATES
+    assert not (n.TEMPLATES & n.WORKFLOW_TEMPLATES)
+    assert n.TEMPLATES | n.WORKFLOW_TEMPLATES == n.ALL_TEMPLATES
+
+
+def test_every_built_push_uses_a_workflow_template() -> None:
+    old_crew, new_crew = uuid4(), uuid4()
+    built = [p for status in TicketStatus for p in n.pushes_for_move(TICKET, status, SUBS, STAFF)]
+    built += n.pushes_for_move(TICKET, TicketStatus.REOPENED, SUBS, STAFF, decision="ACCEPTED")
+    built += n.work_order_pushes(
+        TICKET,
+        work_order_id=uuid4(),
+        crew_members=[new_crew],
+        actor_user_id=STAFF,
+        cancelled_work_order_id=uuid4(),
+        old_crew_members=[old_crew],
+    )
+    names = {p.push.template for p in built}
+    assert names == n.WORKFLOW_TEMPLATES  # every Phase 5 name is reachable, nothing else
 
 
 def test_work_order_links() -> None:

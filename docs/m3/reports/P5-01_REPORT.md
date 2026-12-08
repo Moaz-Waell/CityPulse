@@ -17,7 +17,7 @@
 ## 1. Summary
 - `civic.domain.ticket_state_machine`: `Action` (11), one transition table that copies §20.2 (from states, to state, roles, `sets_resolved_at` / `sets_closed_at` / `clears_resolved_at`), `plan()`, `InvalidTransition` (→ `409 TICKET_INVALID_TRANSITION` + `current_status`), `FINAL_STATUSES`, role `SYSTEM`.
 - `civic.domain.workflow`: `Actor`, `LockedTicket`, `Subscriber`, the ports `TicketTx` and `UnitOfWork[TxT]`, and `PushOutbox`. `PushOutbox.flush` publishes after `COMMIT` and never raises on a publish error.
-- `civic.domain.notifications`: the 6 Phase 5 template names, `work_order_link()`, `OutgoingPush`, `pushes_for_move()` (the §20.6 recipient table) and `work_order_pushes()` (assign / reassign). The `REPORT_*` code is unchanged.
+- `civic.domain.notifications`: the 6 Phase 5 template names (in `WORKFLOW_TEMPLATES`, see §6 #3), `work_order_link()`, `OutgoingPush`, `pushes_for_move()` (the §20.6 recipient table) and `work_order_pushes()` (assign / reassign). The `REPORT_*` code is unchanged.
 - `civic.domain.access` adds `ConflictError` (409) with extension members, `InvalidInputError(…, extensions=)` and the Phase 5 code constants. `civic.api.deps` maps `ConflictError` to 409, passes the extensions on as problem members, and adds titles for the new codes.
 - `civic.adapters.workflow_repository`: `SqlTicketTx` (`lock` FOR UPDATE, guarded `move` + history row, `subscribers`, `audit`) and `SqlUnitOfWork(engine, tx_factory=SqlTicketTx)`, which opens one connection per transaction at READ COMMITTED.
 
@@ -26,7 +26,7 @@
 |---|---|---|
 | `backend/packages/civic/src/civic/domain/ticket_state_machine.py` | created | R1 |
 | `backend/packages/civic/src/civic/domain/workflow.py` | created | R2 ports, `Actor`, `LockedTicket`, `Subscriber`, `PushOutbox` |
-| `backend/packages/civic/src/civic/domain/notifications.py` | edited (appended) | R3 Phase 5 names, deep links, `OutgoingPush`, `pushes_for_move`, `work_order_pushes` |
+| `backend/packages/civic/src/civic/domain/notifications.py` | edited (appended) | R3 Phase 5 names in `WORKFLOW_TEMPLATES` + `ALL_TEMPLATES` (`TEMPLATES` unchanged), deep links, `OutgoingPush`, `pushes_for_move`, `work_order_pushes` |
 | `backend/packages/civic/src/civic/domain/access.py` | edited | R4 `ConflictError`, `CivicError.extensions`, `InvalidInputError(extensions=)`, 8 code constants |
 | `backend/packages/civic/src/civic/api/deps.py` | edited | R4 `ConflictError` → 409, `**exc.extensions` passed to `problem_response`, 8 titles |
 | `backend/packages/civic/src/civic/adapters/workflow_repository.py` | created | R5 `SqlTicketTx`, `SqlUnitOfWork` |
@@ -84,6 +84,9 @@ Contracts: 9 kept, 0 broken.
 $ uv run pytest packages/civic/tests -q
 513 passed in 112.30s            (PostGIS + Redis testcontainers, Docker Desktop 29.10.1)
 
+$ uv run pytest packages -q      (full, no -k filter; after the WORKFLOW_TEMPLATES fix)
+1730 passed, 1 skipped in 234.49s
+
 $ uv run pytest packages/civic/tests/test_workflow_repository.py -q
 14 passed in 13.60s
 
@@ -120,12 +123,15 @@ web console 200 · /api/nope -> 404 · worker started · smoke: done
 | 2 | Edits made with a Python script left CRLF line endings | `Path.write_text` on Windows | Converted to LF before committing |
 | 3 | ruff `N818` on `InvalidTransition` | The name has no `Error` suffix, but §20.1 fixes it | `# noqa: N818` with the reason |
 | 4 | Import cycle risk: `workflow` ↔ `notifications` | `PushOutbox` needs the push type; `pushes_for_move` needs subscribers | `OutgoingPush` lives in `notifications.py` (re-exported by `workflow`); `pushes_for_move` takes a structural `Recipient` protocol |
+| 6 | PR #52 `backend` check failed: `test_names_match_civic_domain` (1 failed, 1728 passed) | Phase 5 names were added to `TEMPLATES`, which the worker test requires to have texts; locally I had run the worker tests only with `-k "intake or notify"`, which skipped that test | Names moved to `WORKFLOW_TEMPLATES` (§6 #3); the full `uv run pytest packages -q` now runs before every push |
+| 7 | One full local run failed `test_api_intake.py::test_redis_down_second_intake_is_fast_and_leaves_no_future` (second 503 took more than 100 ms) | Timing assertion under load: the compose stack was running at the same time; the file is not touched by P5-01 | It passed 3 times in isolation (52/52) and the full rerun passed (1730 passed, 1 skipped) |
 | 5 | First strict smoke run reported FAILED | Ran before the rebuilt services were healthy | Waited for healthy and reran: exit 0 |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
 |---|---|---|---|
 | 1 | `pushes_for_move(…, decision=…)` raises `ValueError` unless the decision matches the target status (`ACCEPTED`↔REOPENED, `REJECTED`↔CLOSED_BY_MANAGER) | This guards against a P5-02 wiring mistake; it is not in §20.6, which only says the decision is `ACCEPTED`/`REJECTED` | P5-02: pass `decision` only from `POST /disputes/{id}/decision` |
+| 3 | **Deviation from R3:** the 6 Phase 5 names are in a separate `WORKFLOW_TEMPLATES` set (`ALL_TEMPLATES = TEMPLATES \| WORKFLOW_TEMPLATES`), and `TEMPLATES` stays the 3 `REPORT_*` names exactly as on `origin/dev`. Approved by Zeyad (option A) | The P3-02 test `worker/tests/civic/test_civic_templates.py::test_names_match_civic_domain` asserts `set(PUSH_TEMPLATES) >= notifications.TEMPLATES`, so it requires a worker text for every name in `TEMPLATES`. Those texts belong to P5-02 (`templates.py`), so CI went red on PR #52. No civic code checks a template name against `TEMPLATES` (checked with grep) | P5-02, see §10 |
 | 2 | `work_order_pushes` uses `"{template}:{work_order_id}:{user_id}"` for both assign and reassign | §20.6 names this format for reassign and says nothing explicit about the first assign; with the work-order id, reassigning back to a crew still sends a push | Confirm at wrap-up |
 
 ## 7. Manual human steps needed
@@ -145,6 +151,8 @@ web console 200 · /api/nope -> 404 · worker started · smoke: done
 | none | | |
 
 ## 10. Notes for the next task / reviewer (P5-02 Youstina, P5-01 Part B, P5-03/P5-05)
+
+**P5-02, push texts (required):** add the `en` + `ar` texts for `WORK_ORDER_ASSIGNED`, `WORK_ORDER_CANCELLED`, `TICKET_RESOLVED`, `TICKET_REJECTED`, `TICKET_UPDATED` and `DISPUTE_DECIDED` (params as §20.6) to `PUSH_TEMPLATES` in `worker/identity/notify/templates.py`, and change `test_names_match_civic_domain` to `assert set(PUSH_TEMPLATES) >= notifications.ALL_TEMPLATES`. `pushes_for_move` / `work_order_pushes` only ever produce names in `WORKFLOW_TEMPLATES` (`test_every_built_push_uses_a_workflow_template`).
 
 **Kernel files are frozen after this PR:** `ticket_state_machine.py`, `workflow.py`, `workflow_repository.py` and the Phase 5 part of `notifications.py`. Extend them by subclassing in your own files (§20.1).
 

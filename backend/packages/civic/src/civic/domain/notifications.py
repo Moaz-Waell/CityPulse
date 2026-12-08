@@ -26,11 +26,12 @@ TICKET_REJECTED: Final = "TICKET_REJECTED"
 TICKET_UPDATED: Final = "TICKET_UPDATED"
 DISPUTE_DECIDED: Final = "DISPUTE_DECIDED"
 
-TEMPLATES: Final = frozenset(
+TEMPLATES: Final = frozenset({REPORT_ACCEPTED, REPORT_MERGED, REPORT_FAILED})
+
+#: Phase 5 names, kept apart from :data:`TEMPLATES` until the worker registry has their texts
+#: (P5-02); the P3-02 worker test requires a text for every name in :data:`TEMPLATES`.
+WORKFLOW_TEMPLATES: Final[frozenset[str]] = frozenset(
     {
-        REPORT_ACCEPTED,
-        REPORT_MERGED,
-        REPORT_FAILED,
         WORK_ORDER_ASSIGNED,
         WORK_ORDER_CANCELLED,
         TICKET_RESOLVED,
@@ -39,6 +40,7 @@ TEMPLATES: Final = frozenset(
         DISPUTE_DECIDED,
     }
 )
+ALL_TEMPLATES: Final[frozenset[str]] = TEMPLATES | WORKFLOW_TEMPLATES
 
 DEEP_LINK_TICKETS: Final = "citypulse://tickets"
 DEEP_LINK_WORK_ORDERS: Final = "citypulse://work-orders"
@@ -222,6 +224,7 @@ def work_order_pushes(
 
 
 __all__ = [
+    "ALL_TEMPLATES",
     "DECISION_STATUS",
     "DEEP_LINK_TICKETS",
     "DEEP_LINK_WORK_ORDERS",
@@ -233,6 +236,7 @@ __all__ = [
     "TICKET_REJECTED",
     "TICKET_RESOLVED",
     "TICKET_UPDATED",
+    "WORKFLOW_TEMPLATES",
     "WORK_ORDER_ASSIGNED",
     "WORK_ORDER_CANCELLED",
     "CivicPush",
