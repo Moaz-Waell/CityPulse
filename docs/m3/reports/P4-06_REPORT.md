@@ -71,7 +71,7 @@
 | AC4 Live calls | ✅ | §4b rows 1–4 |
 | AC5 Live WS limit | ✅ | §4b row 5: 25 spaced → 25 × 101; burst of 100 → 21 × 101, 79 × 429 |
 | AC6 Live voice note | ✅ | §4b row 6 |
-| AC7 Log grep | ✅ | `0` matches over 616 log lines |
+| AC7 Log grep | ✅ | `0` on the webrtc emergency instance that relayed a real `call.offer` + 7 `call.ice` (62 lines), and `0` over all five services (676 lines) — §4b row 7 |
 | AC8 PR CI + report | pending | CI results go into §4 after the PR run |
 
 ## 4. Verification commands — real results
@@ -84,6 +84,9 @@ uv run pytest packages/common/tests packages/emergency/tests packages/worker/tes
 
 uv run pytest tests/integration -q
 73 passed in 66.97s
+
+make openapi && git diff --exit-code docs/api        (what CI's backend job checks)
+wrote docs/api/openapi-{identity,civic,emergency}.json · diff exit=0 (no drift)
 
 uv run pytest packages -q            (full, no -k; requested by the member)
 2 failed, 1872 passed, 1 skipped in 241.99s
@@ -113,7 +116,7 @@ exit 0 (health, 3 × openapi 200, JWKS 200, console 200, problem+json 404s). The
 started before the services were healthy (503 → FAILED); rerun after all 8 containers were healthy.
 
 docker compose logs emergency gateway worker identity civic | grep -cE "\+20[0-9]{9}|eyJ|a=candidate|(^|[^a-z])v=0|X-Amz-"
-0          (616 log lines)
+0          (676 log lines; emergency = the webrtc instance created 13:46:48 that relayed SDP/ICE, §4b row 7)
 ```
 
 **R3 gateway lines (old → new):**
@@ -132,13 +135,13 @@ Live `nginx -T` shows both new lines; `otp_ip`, `login_ip`, `api_ip` and `limit_
 ### 4b. Live verification (Moaz's own laptop, 2026-12-09; stack + Playwright console + `simulate_sos.py`)
 | Step | Run by | Result | Evidence |
 |---|---|---|---|
-| 1. AC4 webrtc decline: `simulate_sos.py --citizen sara --answer-calls`, Dina clicks **Call citizen** in the Playwright console | Moaz | ✅ | Console frames for call `021cbd9b…` (Dina's recorder socket): `call.updated QUEUED`, `call.updated RINGING`, `call.updated NO_ANSWER`, `call.reject` — **one each, no `call.hangup`**. App: `recv call.incoming` → `sent call.reject`. Drawer shows "No answer" |
-| 2. AC4 close during a webrtc call (Nour, call RINGING, Dina acknowledge → dispatch → on-scene → close) | Moaz | ✅ | Console: `call.updated QUEUED/RINGING/NO_ANSWER` once each, **one** `call.hangup reason=ALERT_FINAL`, then `alert.updated CLOSED`. App: `recv call.hangup` → `status CLOSED` → close 4000. Emergency log: **one** `"msg": "call status", "logger": "emergency.domain.lifecycle", "status": "NO_ANSWER", "reason": "ALERT_FINAL"` (ids only) |
+| 1. AC4 webrtc decline: `simulate_sos.py --citizen sara --answer-calls`, Dina clicks **Call citizen** in the Playwright console | Moaz | ✅ | Run twice (13:36, call `021cbd9b…`; again after the webrtc restart at 13:47, call `deec6c60…`). Both times Dina's recorder socket got `call.updated QUEUED`, `call.updated RINGING`, `call.updated NO_ANSWER`, `call.reject`, **one each, no `call.hangup`**. App: `recv call.incoming` → `sent call.reject`. Drawer shows "No answer" |
+| 2. AC4 close during a webrtc call (Nour, call RINGING, Dina acknowledge → dispatch → on-scene → close) | Moaz | ✅ | Run twice: API call (13:36, `0053578a…`) and **browser call** (13:48, `44227cd9…`: the console sent a real `call.offer` + 7 `call.ice`, all relayed to the app). Both times the console got `call.updated QUEUED/RINGING/NO_ANSWER` once each, **one** `call.hangup reason=ALERT_FINAL`, then `alert.updated CLOSED`. App: `recv call.hangup` → `status CLOSED` → close 4000. Emergency log: **one** `"msg": "call status", "logger": "emergency.domain.lifecycle", "status": "NO_ANSWER", "reason": "ALERT_FINAL"` (ids only); 0 `call frame dropped` |
 | 3. AC4 fake mode (`VOICE_PROVIDER=fake`), call from the Playwright console | Moaz | ✅ | Browser socket frames: `call.updated QUEUED` **once**, then RINGING, IN_PROGRESS, COMPLETED; no `call.hangup`/`call.reject`; drawer "Call ended" |
 | 4. Fake mode, close during a call (Ali) | Moaz | ✅ | Console: `call.updated` QUEUED → RINGING → IN_PROGRESS → COMPLETED only. App: only `status` ACKNOWLEDGED/DISPATCHED/ON_SCENE/CLOSED + close 4000, **no call frame**. Log: one `call status` from `emergency.domain.lifecycle` (COMPLETED) |
 | 5. AC5 handshakes from one IP (Python client on `/ws/emergency/console`) | Moaz | ✅ | 25 handshakes 2.4 s apart (13:38:12 → 13:39:13): `{"101": 25}`. Then 100 back-to-back: `{"101": 21, "429": 79}` (burst 20 + 1) |
 | 6. AC6 voice note on an open drawer | Moaz | ✅ | Drawer for Sara's alert open showing "Audio not available"; Sara `audio-url` → `PUT` 200 → `POST /audio` 204 at 13:39:30; console got `alert.updated seq=5` at 13:39:30.085; `<audio>` present with `src` on `localhost:9000`, notice gone, drawer never closed. Browser console: no CSP error and no error in this step (the only errors are WS 503/504 during the deliberate emergency restart for step 3, then it reconnected) |
-| 7. AC7 log grep | Moaz | ✅ | `0` |
+| 7. AC7 log grep | Moaz | ✅ | Switching `VOICE_PROVIDER` recreates the emergency container and drops its logs, so the webrtc steps were rerun on a fresh webrtc instance (created 13:46:48, rows 1–2) and grepped **before** any further switch: emergency `0` / 62 lines (the instance that relayed SDP + ICE), all five services `0` / 676 lines |
 
 ## 5. Problems faced & how they were fixed
 | # | Problem | Root cause | Fix |
@@ -146,7 +149,8 @@ Live `nginx -T` shows both new lines; `otp_ip`, `login_ip`, `api_ip` and `limit_
 | 1 | Where the hangup goes after a peer's `call.hangup` | The kernel did not know which side ended the call | `hangup(..., by=Side)`; `None` (timer, fake timeline) = both sides. The forwarded reason = the peer's `reason` if sent, else the event reason (CANCELLED / ICE_FAILED; none for COMPLETED), so the earlier relay's meaning is kept |
 | 2 | Fake voice through lifecycle would have sent `call.hangup` to app and console | `end_for_final` is called from the state machine, which does not know the provider | Filtering in `LifecycleService` (`timeline_only`), wired from settings; the kernel state machine stays provider-free |
 | 3 | The web R6 test passed on first run | The web side was already right: the cause was the missing frame (backend test was red first: no frame on `emergency:dispatch`) | Kept the web test as a guard for the drawer half of the fix |
-| 4 | Python file edits on Windows wrote CRLF | `open(..., "w")` text mode | Git stores LF (`.gitattributes eol=lf`); working copies re-checked out with LF |
+| 4 | First AC7 grep did not cover the webrtc session | `VOICE_PROVIDER=fake docker compose up -d emergency` recreated the container, dropping the webrtc instance's logs | Reran the webrtc decline + close (browser call with real SDP/ICE) on a fresh webrtc instance and grepped before switching again (§4b row 7) |
+| 5 | Python file edits on Windows wrote CRLF | `open(..., "w")` text mode | Git stores LF (`.gitattributes eol=lf`); working copies re-checked out with LF |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
@@ -155,7 +159,7 @@ Live `nginx -T` shows both new lines; `otp_ip`, `login_ip`, `api_ip` and `limit_
 | 2 | `alert.updated` on audio attach carries no `audio_available` (frame shape unchanged by design) | Consoles refetch `GET /{id}` to learn it, ~1 request per attach | Already on the §19.13 #7 list (`audio_available` on frames) |
 
 ## 7. Manual human steps needed
-- None. (The live stack on this laptop ended in `VOICE_PROVIDER=fake` for the emergency service, which is the default.)
+- None. (The live stack on this laptop was left with `VOICE_PROVIDER=webrtc` for the emergency service; `docker compose up -d emergency` returns it to the `fake` default.)
 
 ## 8. Contract & architecture checks
 - [x] Endpoints / fields / error codes match SAD Section 4: no new endpoint, frame type, Redis key, column, event or migration; `gen:api` no diff
