@@ -10,7 +10,9 @@ import 'package:citypulse_mobile/features/auth/presentation/screens/staff_use_we
 import 'package:citypulse_mobile/features/civic_report/presentation/screens/citizen_home_screen.dart';
 import 'package:citypulse_mobile/features/civic_report/presentation/screens/receipt_screen.dart';
 import 'package:citypulse_mobile/features/civic_report/presentation/screens/report_screen.dart';
+import 'package:citypulse_mobile/features/crew_work_orders/presentation/screens/completion_camera_screen.dart';
 import 'package:citypulse_mobile/features/crew_work_orders/presentation/screens/crew_home_screen.dart';
+import 'package:citypulse_mobile/features/crew_work_orders/presentation/screens/work_order_detail_screen.dart';
 import 'package:citypulse_mobile/features/my_tickets/presentation/screens/my_tickets_screen.dart';
 import 'package:citypulse_mobile/features/my_tickets/presentation/screens/ticket_detail_screen.dart';
 import 'package:citypulse_mobile/features/onboarding/account/presentation/screens/signup_screens.dart';
@@ -96,7 +98,23 @@ GoRouter appRouter(Ref ref) {
         path: Routes.sosAlertPattern,
         builder: (context, state) => SosStatusScreen(alertId: state.pathParameters['alertId']!),
       ),
-      GoRoute(path: Routes.crew, builder: (context, state) => const CrewHomeScreen()),
+      // Field crew (P5-03): list → work order → completion camera (WORKER only, role guard).
+      GoRoute(
+        path: Routes.crew,
+        builder: (context, state) => const CrewHomeScreen(),
+        routes: [
+          GoRoute(
+            path: 'work-orders/:workOrderId',
+            builder: (context, state) => WorkOrderDetailScreen(workOrderId: state.pathParameters['workOrderId']!),
+            routes: [
+              GoRoute(
+                path: _child(Routes.crewCompletionPattern),
+                builder: (context, state) => CompletionCameraScreen(workOrderId: state.pathParameters['workOrderId']!),
+              ),
+            ],
+          ),
+        ],
+      ),
       GoRoute(path: Routes.staffUseWeb, builder: (context, state) => const StaffUseWebScreen()),
       if (kDebugMode) GoRoute(path: Routes.devKit, builder: (context, state) => const DevKitScreen()),
     ],
