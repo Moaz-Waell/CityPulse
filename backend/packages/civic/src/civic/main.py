@@ -25,26 +25,34 @@ from civic.adapters.category_cache import CachedCategoryCatalog, SqlCategoryCata
 from civic.adapters.geo_queries import SqlNearbyFinder
 from civic.adapters.intake_publisher import ApiReceiptReader, RedisIntakeQueue
 from civic.adapters.media_signer import PresignMediaSigner
+from civic.adapters.notify_publisher import RedisCivicNotifier
 from civic.adapters.receipt_store import RedisReceiptStore
 from civic.adapters.redis_connection import ExecutorResolvedConnection
 from civic.adapters.redis_health import RedisHealth
 from civic.adapters.ticket_queries import SqlTicketQueries
-from civic.api import admin, health, intake, media, workflow
+from civic.adapters.work_order_repository import SqlAssignmentTx, SqlWorkOrderQueries
+from civic.adapters.workflow_repository import SqlUnitOfWork
+from civic.api import admin, crews, health, intake, media, workflow
 from civic.api.deps import (
+    ASSIGNMENT_SERVICE_ATTR,
     CATEGORY_SERVICE_ATTR,
+    CREW_READER_ATTR,
     INTAKE_SERVICE_ATTR,
     MEDIA_SERVICE_ATTR,
     RECEIPT_SERVICE_ATTR,
     TICKET_READS_ATTR,
+    WORK_ORDER_SERVICE_ATTR,
     ZONE_READER_ATTR,
     civic_error_handler,
 )
 from civic.config import Settings, get_settings
 from civic.domain.access import CivicError
+from civic.domain.assignment_service import AssignmentService
 from civic.domain.categories import CategoryService, ZoneReader
 from civic.domain.intake_service import IntakeService, ReceiptQueryService
 from civic.domain.media_rules import MediaUploadService
 from civic.domain.ticket_reads import TicketReadService
+from civic.domain.work_orders import CrewReader, WorkOrderService
 
 API_PREFIX = "/api/civic"
 
@@ -98,6 +106,9 @@ class CivicServices:
     receipts: ReceiptQueryService
     reads: TicketReadService
     media: MediaUploadService
+    assignments: AssignmentService | None = None  # P5-01
+    work_orders: WorkOrderService | None = None  # P5-01
+    crews: CrewReader | None = None  # P5-01
     #: Verification keys; ``None`` → the cached JWKS from Identity (ADR-008).
     keys: KeySource | None = None
     close: Callable[[], Awaitable[None]] | None = None
@@ -144,6 +155,11 @@ async def build_services(
     )
     queries = SqlTicketQueries(db)
     signer = PresignMediaSigner(settings)
+    reads = TicketReadService(queries, SqlNearbyFinder(db), categories, signer)
+    # P5-01: the workflow kernel extended with the work-order statements (§20.1)
+    workflow_uow = SqlUnitOfWork(db, SqlAssignmentTx)
+    work_order_queries = SqlWorkOrderQueries(db)
+    notifier = RedisCivicNotifier(cache)
 
     async def close() -> None:
         if owned_redis:
@@ -156,8 +172,11 @@ async def build_services(
         zones=queries,
         intake=IntakeService(queue, categories),
         receipts=ReceiptQueryService(ApiReceiptReader(RedisReceiptStore(cache))),
-        reads=TicketReadService(queries, SqlNearbyFinder(db), categories, signer),
+        reads=reads,
         media=MediaUploadService(signer, queries),
+        assignments=AssignmentService(workflow_uow, reads, notifier),
+        work_orders=WorkOrderService(workflow_uow, work_order_queries, notifier),
+        crews=work_order_queries,
         close=close,
     )
 
@@ -170,6 +189,9 @@ def install_services(app: FastAPI, services: CivicServices) -> None:
     setattr(app.state, RECEIPT_SERVICE_ATTR, services.receipts)
     setattr(app.state, TICKET_READS_ATTR, services.reads)
     setattr(app.state, MEDIA_SERVICE_ATTR, services.media)
+    setattr(app.state, ASSIGNMENT_SERVICE_ATTR, services.assignments)
+    setattr(app.state, WORK_ORDER_SERVICE_ATTR, services.work_orders)
+    setattr(app.state, CREW_READER_ATTR, services.crews)
     if services.keys is not None:
         set_key_source(app, services.keys)
 
@@ -213,6 +235,7 @@ def create_app(
     app.add_middleware(TraceMiddleware)
     app.include_router(health.router)
     app.include_router(admin.router, prefix=API_PREFIX)
+    app.include_router(crews.router, prefix=API_PREFIX)
     app.include_router(media.router, prefix=API_PREFIX)
     app.include_router(intake.router, prefix=API_PREFIX)
     app.include_router(workflow.router, prefix=API_PREFIX)

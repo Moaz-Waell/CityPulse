@@ -23,6 +23,7 @@ from civic.domain.ticket_reads import (
     TicketFilter,
     TicketRow,
     ViewScope,
+    WorkOrderRef,
 )
 from civic.domain.tickets import MediaType
 
@@ -105,6 +106,15 @@ IN_ACTIVE_CREW_SQL = text(
       JOIN civic.crew_members m ON m.crew_id = w.crew_id
       WHERE w.ticket_id = :ticket_id AND w.status = 'ACTIVE' AND m.user_id = :user_id
     )
+    """
+)
+CURRENT_WORK_ORDER_SQL = text(
+    """
+    SELECT id, crew_id, status::text AS status, assigned_at, completed_at
+    FROM civic.work_orders
+    WHERE ticket_id = :ticket_id
+    ORDER BY (status = 'ACTIVE') DESC, assigned_at DESC, id DESC
+    LIMIT 1
     """
 )
 ZONES_SQL = text(
@@ -233,6 +243,19 @@ class SqlTicketQueries:
             FIRST_INITIAL_SQL, {"ticket_id": ticket_id, "media_type": MediaType.INITIAL.value}
         )
         return None if key is None else str(key)
+
+    async def current_work_order(self, ticket_id: UUID) -> WorkOrderRef | None:
+        rows = await self._all(CURRENT_WORK_ORDER_SQL, {"ticket_id": ticket_id})
+        if not rows:
+            return None
+        r = rows[0]
+        return WorkOrderRef(
+            id=r.id,
+            crew_id=r.crew_id,
+            status=r.status,
+            assigned_at=r.assigned_at,
+            completed_at=r.completed_at,
+        )
 
     # ------------------------------------------------------------ TicketAccess
     async def is_reporter(self, ticket_id: UUID, user_id: UUID) -> bool:

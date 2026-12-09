@@ -25,10 +25,12 @@ from civic.domain.access import (
     NotFoundError,
     UnavailableError,
 )
+from civic.domain.assignment_service import AssignmentService
 from civic.domain.categories import CategoryService, ZoneReader
 from civic.domain.intake_service import IntakeService, ReceiptQueryService
 from civic.domain.media_rules import MediaUploadService
 from civic.domain.ticket_reads import TicketReadService
+from civic.domain.work_orders import CrewReader, WorkOrderService
 
 CATEGORY_SERVICE_ATTR = "civic_categories"
 ZONE_READER_ATTR = "civic_zones"
@@ -36,6 +38,9 @@ INTAKE_SERVICE_ATTR = "civic_intake"
 RECEIPT_SERVICE_ATTR = "civic_receipts"
 TICKET_READS_ATTR = "civic_ticket_reads"
 MEDIA_SERVICE_ATTR = "civic_media"
+ASSIGNMENT_SERVICE_ATTR = "civic_assignments"  # P5-01
+WORK_ORDER_SERVICE_ATTR = "civic_work_orders"  # P5-01
+CREW_READER_ATTR = "civic_crews"  # P5-01
 
 TITLES = {
     access.AUTH_ROLE_FORBIDDEN: "Not allowed for your role",
@@ -106,6 +111,21 @@ def get_ticket_reads(request: Request) -> TicketReadService:
 
 def get_media_service(request: Request) -> MediaUploadService:
     service: MediaUploadService = _get(request, MEDIA_SERVICE_ATTR)
+    return service
+
+
+def get_assignment_service(request: Request) -> AssignmentService:
+    service: AssignmentService = _get(request, ASSIGNMENT_SERVICE_ATTR)
+    return service
+
+
+def get_work_order_service(request: Request) -> WorkOrderService:
+    service: WorkOrderService = _get(request, WORK_ORDER_SERVICE_ATTR)
+    return service
+
+
+def get_crew_reader(request: Request) -> CrewReader:
+    service: CrewReader = _get(request, CREW_READER_ATTR)
     return service
 
 
