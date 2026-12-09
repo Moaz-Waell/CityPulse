@@ -78,7 +78,7 @@
 | AC5 Live WS limit | ✅ | §4b row 5: 25 spaced → 25 × 101; burst of 100 → 21 × 101, 79 × 429 |
 | AC6 Live voice note | ✅ | §4b row 6 |
 | AC7 Log grep | ✅ | `0` on the webrtc emergency instance that relayed a real `call.offer` + 7 `call.ice` (62 lines), and `0` over all five services (676 lines) — §4b row 7 |
-| AC8 PR CI + report | pending | CI results go into §4 after the PR run |
+| AC8 PR CI + report | ✅ | PR #54 on `bf5440b`: backend, web, mobile, agent-docs, protected-docs, no-ai-attribution all pass (§4); report written; no AI attribution |
 
 ## 4. Verification commands — real results
 ```text
@@ -136,7 +136,18 @@ infra/nginx/conf.d/citypulse.conf  (location /ws/emergency/)
 ```
 Live `nginx -T` shows both new lines; `otp_ip`, `login_ip`, `api_ip` and `limit_req_status 429` are unchanged.
 
-**PR CI:** added after the PR run.
+**PR CI** — PR #54 https://github.com/Moaz-Waell/CityPulse/pull/54, checks on `bf5440b` (`gh pr checks 54`):
+
+| Check | Result | Time |
+|---|---|---|
+| `backend` | ✅ pass | 3m41s |
+| `web` | ✅ pass | 51s |
+| `mobile` | ✅ pass | 8m33s |
+| `agent-docs` | ✅ pass | 5s |
+| `protected-docs` | ✅ pass | 5s |
+| `no-ai-attribution` | ✅ pass | 5s |
+
+No re-runs were needed. The civic timing flake of §6 #1 did not show in CI.
 
 ### 4b. Live verification (Moaz's own laptop, 2026-12-09; stack + Playwright console + `simulate_sos.py`)
 | Step | Run by | Result | Evidence |
