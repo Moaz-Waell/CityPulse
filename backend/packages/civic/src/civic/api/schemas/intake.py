@@ -206,8 +206,14 @@ class TicketDetailOut(BaseModel):
     )
     history: list[HistoryOut]
     photos: list[PhotoOut]
+    # Default None: always sent, but optional in the schema, so clients built before P5-01
+    # (and their typed mocks) keep compiling (additive change).
     work_order: TicketWorkOrderOut | None = Field(
-        description="ACTIVE work order, else the latest one; null when the ticket has none."
+        default=None,
+        description=(
+            "P5-01: ACTIVE work order, else the latest one; null when the ticket has none. "
+            "Always present in responses."
+        ),
     )
 
     @classmethod

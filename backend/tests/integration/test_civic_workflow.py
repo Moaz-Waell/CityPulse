@@ -1,7 +1,7 @@
 """P5-01 R12: the repair workflow across the Civic API → PostgreSQL (PostGIS) → Redis
 ``notify.outbound`` (testcontainers; the real app in-process, RS256 tokens from a throw-away key).
 
-Flow: triage → assign (crew 1, Omar) → reassign (crew 5) → reassign back → start travel → start
+Flow: triage → assign (Omar's crew) → reassign (Tarek's crew) → reassign back → start travel → start
 work → completion at 51 m (``OUTSIDE_GEOFENCE``) → an 11-minute-old photo (``PHOTO_TOO_OLD``)
 → completion at 49 m → RESOLVED. Then the parallel double assignment of the same crew. Capture
 points are made with PostGIS ``ST_Project`` (geodesic), never with degree arithmetic.
@@ -34,17 +34,18 @@ from citypulse_common.streams import NOTIFY_OUTBOUND
 from civic.config import Settings
 from civic.domain.media import new_media_key
 from civic.main import API_PREFIX, build_services, create_app, create_redis, install_services
-from civic.seed import load_manifest, run
-from pg_harness import ADMIN, Postgres
+from pg_harness import Postgres
 
-MANIFEST = Path(__file__).resolve().parents[3] / "infra" / "seed" / "seed_manifest.json"
 TICKETS = f"{API_PREFIX}/tickets"
 WORK_ORDERS = f"{API_PREFIX}/work-orders"
 PIN = (30.0444, 31.2357)  # lat, lng
+# The seed's user ids (identity), used only as JWT subjects and crew members here. The crews,
+# zone and category are this test's own (created and removed by the fixture), so the shared
+# server keeps no rows that other civic tests could match (e.g. a zone over their points).
 MONA = UUID("7c1a0000-0000-4000-8000-000000000001")  # MANAGER
 DINA = UUID("7c1a0000-0000-4000-8000-000000000002")  # DISPATCHER
-OMAR = UUID("7c1a0000-0000-4000-8000-000000000004")  # WORKER, crew 1
-TAREK = UUID("7c1a0000-0000-4000-8000-000000000008")  # WORKER, crew 5
+OMAR = UUID("7c1a0000-0000-4000-8000-000000000004")  # WORKER, the test's roads crew
+TAREK = UUID("7c1a0000-0000-4000-8000-000000000008")  # WORKER, the test's parks crew
 SARA = UUID("7c1a0000-0000-4000-8000-000000000009")  # CITIZEN, reporter
 NOUR = UUID("7c1a0000-0000-4000-8000-000000000011")  # CITIZEN, upvoter
 
@@ -55,6 +56,9 @@ class World:
     admin: AsyncEngine
     redis: Redis
     key: RSAPrivateKey
+    roads: int  # crew of Omar
+    parks: int  # crew of Tarek
+    category: int
 
     def auth(self, sub: UUID, role: str) -> dict[str, str]:
         now = int(time.time())
@@ -83,11 +87,11 @@ class World:
             """
             INSERT INTO civic.tickets (intake_receipt_id, reporter_id, category_id, status,
                                        location)
-            VALUES (gen_random_uuid(), :sara, 1, 'SUBMITTED',
+            VALUES (gen_random_uuid(), :sara, :category, 'SUBMITTED',
                     ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography)
             RETURNING id
             """,
-            {"sara": SARA, "lat": PIN[0], "lng": PIN[1]},
+            {"sara": SARA, "category": self.category, "lat": PIN[0], "lng": PIN[1]},
         )
         ticket_id = UUID(str(rows[0].id))
         await self.sql(
@@ -125,6 +129,36 @@ class World:
         return out
 
 
+SETUP = [
+    "INSERT INTO civic.departments (code, name) VALUES ('ROADS_P501', 'Roads P5-01')",
+    "INSERT INTO civic.categories (department_id, code, name, sla_hours, sort_order)"
+    " SELECT id, 'POTHOLE_P501', 'Pothole P5-01', 48, 90 FROM civic.departments"
+    " WHERE code = 'ROADS_P501'",
+    # far from every civic test point (Aswan), so it never resolves another test's zone
+    "INSERT INTO civic.zones (name, boundary) VALUES ('Aswan P5-01',"
+    " ST_Buffer(ST_SetSRID(ST_MakePoint(32.8998, 24.0889), 4326)::geography, 500))",
+    "INSERT INTO civic.crews (zone_id, department_id, name)"
+    " SELECT z.id, d.id, n FROM civic.zones z, civic.departments d,"
+    " unnest(ARRAY['Roads P5-01', 'Parks P5-01']) AS n"
+    " WHERE z.name = 'Aswan P5-01' AND d.code = 'ROADS_P501'",
+]
+TEARDOWN = [
+    "TRUNCATE civic.tickets CASCADE",
+    "DELETE FROM civic.crew_members WHERE crew_id IN"
+    " (SELECT id FROM civic.crews WHERE name LIKE '% P5-01')",
+    "DELETE FROM civic.crews WHERE name LIKE '% P5-01'",
+    "DELETE FROM civic.zones WHERE name = 'Aswan P5-01'",
+    "DELETE FROM civic.categories WHERE code = 'POTHOLE_P501'",
+    "DELETE FROM civic.departments WHERE code = 'ROADS_P501'",
+]
+
+
+async def _run(engine: AsyncEngine, statements: list[str]) -> None:
+    async with engine.begin() as conn:
+        for statement in statements:
+            await conn.execute(text(statement))
+
+
 @pytest.fixture
 async def world(
     migrations: Postgres,
@@ -133,7 +167,29 @@ async def world(
     redis: Redis,
     tmp_path: Path,
 ) -> AsyncIterator[World]:
-    await run(load_manifest(MANIFEST), migrations.url(ADMIN, "citypulse_db"))
+    admin = engines["admin"]
+    await _run(admin, TEARDOWN)  # a previous run that died half-way
+    await _run(admin, SETUP)
+    async with admin.begin() as conn:
+        rows = await conn.execute(
+            text("SELECT name, id FROM civic.crews WHERE name LIKE '% P5-01'")
+        )
+        crews: dict[str, int] = {str(r.name): int(r.id) for r in rows}
+        category = (
+            await conn.execute(text("SELECT id FROM civic.categories WHERE code = 'POTHOLE_P501'"))
+        ).scalar_one()
+        await conn.execute(
+            text(
+                "INSERT INTO civic.crew_members (crew_id, user_id, display_name)"
+                " VALUES (:roads, :omar, 'Omar'), (:parks, :tarek, 'Tarek')"
+            ),
+            {
+                "roads": crews["Roads P5-01"],
+                "parks": crews["Parks P5-01"],
+                "omar": OMAR,
+                "tarek": TAREK,
+            },
+        )
     secrets = tmp_path / "secrets"
     secrets.mkdir()
     (secrets / "redis_password").write_text((settings.secrets_dir / "redis_password").read_text())
@@ -145,9 +201,6 @@ async def world(
         redis_port=settings.redis_port,
         storage_public_endpoint="http://localhost:9000",
     )
-    admin = engines["admin"]
-    async with admin.begin() as conn:
-        await conn.execute(text("TRUNCATE civic.tickets CASCADE"))
     client_redis = create_redis(civic_settings)
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     services = await build_services(civic_settings, engine=engines["civic_svc"], redis=client_redis)
@@ -157,11 +210,12 @@ async def world(
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://civic") as client:
         try:
-            yield World(client, admin, redis, key)
+            yield World(
+                client, admin, redis, key, crews["Roads P5-01"], crews["Parks P5-01"], category
+            )
         finally:
             await client_redis.aclose()
-            async with admin.begin() as conn:
-                await conn.execute(text("TRUNCATE civic.tickets CASCADE"))
+            await _run(admin, TEARDOWN)
 
 
 def completion(lat: float, lng: float, age: timedelta = timedelta(seconds=15)) -> dict[str, Any]:
@@ -187,15 +241,15 @@ async def test_repair_flow_end_to_end(world: World) -> None:
 
     # assign → reassign → reassign back
     first = await world.client.post(
-        f"{TICKETS}/{ticket}/assignments", json={"crew_id": 1}, headers=mona
+        f"{TICKETS}/{ticket}/assignments", json={"crew_id": world.roads}, headers=mona
     )
     assert first.status_code == 201, first.text
     to_parks = await world.client.post(
-        f"{TICKETS}/{ticket}/assignments", json={"crew_id": 5}, headers=mona
+        f"{TICKETS}/{ticket}/assignments", json={"crew_id": world.parks}, headers=mona
     )
     assert to_parks.status_code == 201, to_parks.text
     back = await world.client.post(
-        f"{TICKETS}/{ticket}/assignments", json={"crew_id": 1}, headers=mona
+        f"{TICKETS}/{ticket}/assignments", json={"crew_id": world.roads}, headers=mona
     )
     assert back.status_code == 201, back.text
     assert back.json()["ticket_status"] == "ASSIGNED"
@@ -206,9 +260,9 @@ async def test_repair_flow_end_to_end(world: World) -> None:
         {"t": ticket},
     )
     assert [(r.crew_id, r.s) for r in statuses] == [
-        (1, "CANCELLED"),
-        (5, "CANCELLED"),
-        (1, "ACTIVE"),
+        (world.roads, "CANCELLED"),
+        (world.parks, "CANCELLED"),
+        (world.roads, "ACTIVE"),
     ]
 
     # Omar's list shows it with a distance
@@ -272,8 +326,8 @@ async def test_repair_flow_end_to_end(world: World) -> None:
         "TICKET_REASSIGNED",
         "TICKET_REASSIGNED",
     ]
-    assert audit[2].details == {"from_crew_id": 1, "to_crew_id": 5}
-    assert audit[3].details == {"from_crew_id": 5, "to_crew_id": 1}
+    assert audit[2].details == {"from_crew_id": world.roads, "to_crew_id": world.parks}
+    assert audit[3].details == {"from_crew_id": world.parks, "to_crew_id": world.roads}
     media = await world.sql(
         "SELECT media_type::text AS m, ST_Distance(capture_location, t.location) AS d"
         " FROM civic.ticket_media m JOIN civic.tickets t ON t.id = m.ticket_id"
@@ -299,8 +353,8 @@ async def test_parallel_double_assignment_of_the_same_crew(world: World) -> None
     mona, dina = world.auth(MONA, "MANAGER"), world.auth(DINA, "DISPATCHER")
     url = f"{TICKETS}/{ticket}/assignments"
     responses = await asyncio.gather(
-        world.client.post(url, json={"crew_id": 1}, headers=mona),
-        world.client.post(url, json={"crew_id": 1}, headers=dina),
+        world.client.post(url, json={"crew_id": world.roads}, headers=mona),
+        world.client.post(url, json={"crew_id": world.roads}, headers=dina),
     )
     codes = sorted(r.status_code for r in responses)
     assert codes == [201, 409], [r.text for r in responses]
