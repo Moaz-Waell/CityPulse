@@ -775,3 +775,107 @@ async def test_fake_call_on_a_final_alert_is_left_alone() -> None:
     env.clock.advance(9)
     await env.service.tick()
     assert env.alert(alert.id).call_status is CallStatus.QUEUED
+
+
+# ------------------------------------------------------------------ P4-06 R1: no duplicate messages
+def frame_log(env: Env) -> list[tuple[str, str, Any]]:
+    """Every published frame as ``(target, type, status-or-reason)``."""
+    out: list[tuple[str, str, Any]] = []
+    for m in env.all_messages():
+        if m.console is not None:
+            target = f"console:{m.console_to}" if m.console_to else "consoles"
+            out.append(
+                (target, m.console["type"], m.console.get("status", m.console.get("reason")))
+            )
+        if m.citizen is not None:
+            out.append(("citizen", m.citizen["type"], m.citizen.get("reason")))
+    return out
+
+
+async def test_request_sends_queued_exactly_once(env: Env) -> None:
+    alert = env.add()
+    await env.service.request(alert.id, DINA)
+    assert frame_log(env) == [
+        ("consoles", "call.updated", "QUEUED"),
+        ("citizen", "call.incoming", None),
+    ]
+
+
+async def test_decline_reaches_the_console_exactly_once(env: Env) -> None:
+    """AC4: one call.updated NO_ANSWER + one call.reject, no call.hangup anywhere."""
+    alert, call_id = await ringing(env)
+    await env.service.citizen_frame(alert.id, REPORTER, {"type": "call.reject", "call_id": call_id})
+    assert frame_log(env) == [
+        ("consoles", "call.updated", "NO_ANSWER"),
+        (f"console:{DINA}", "call.reject", None),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("side", "user", "expected_peer"),
+    [
+        ("console", DINA, ("citizen", "call.hangup", None)),
+        ("citizen", REPORTER, (f"console:{DINA}", "call.hangup", None)),
+    ],
+)
+async def test_hangup_reaches_the_other_side_exactly_once(
+    env: Env, side: str, user: str, expected_peer: tuple[str, str, Any]
+) -> None:
+    alert, call_id = await in_progress(env)
+    frame: dict[str, Any] = {"type": "call.hangup", "call_id": call_id}
+    if side == "console":
+        await env.service.console_frame(alert.id, user, {**frame, "id": alert.id})
+    else:
+        await env.service.citizen_frame(alert.id, user, frame)
+    assert frame_log(env) == [("consoles", "call.updated", "COMPLETED"), expected_peer]
+
+
+@pytest.mark.parametrize(("advance", "reason"), [(6, "CITIZEN_OFFLINE"), (31, "NO_ANSWER")])
+async def test_deadlines_hang_up_both_sides_exactly_once(
+    env: Env, advance: int, reason: str
+) -> None:
+    alert = env.add()
+    started = await env.service.request(alert.id, DINA)
+    if reason == "NO_ANSWER":
+        await env.service.delivered(alert.id, started.call_id)
+    env.clear()
+    env.clock.advance(advance)
+    await env.service.tick()
+    await env.service.tick()  # a second tick changes nothing
+    status = "FAILED" if reason == "CITIZEN_OFFLINE" else "NO_ANSWER"
+    assert sorted(frame_log(env)) == sorted(
+        [
+            ("consoles", "call.updated", status),
+            ("citizen", "call.hangup", reason),
+            (f"console:{DINA}", "call.hangup", reason),
+        ]
+    )
+
+
+async def test_fake_mode_sends_only_the_call_updated_timeline() -> None:
+    """Fake voice: every path (request, timeline ticks) → consoles see only call.updated."""
+    env = build(VoiceMode.FAKE, fake_voice=RealFakeVoice())
+    alert = env.add()
+    await env.service.request(alert.id, DINA)
+    for _ in range(10):
+        env.clock.advance(1)
+        await env.service.tick()
+    assert frame_log(env) == [
+        ("consoles", "call.updated", s) for s in ("QUEUED", "RINGING", "IN_PROGRESS", "COMPLETED")
+    ]
+
+
+async def test_fake_mode_call_past_the_ring_deadline_sends_no_hangup() -> None:
+    """Fake voice, a RINGING call far past 30 s: no call.hangup / call.reject frame anywhere."""
+    env = build(VoiceMode.FAKE, fake_voice=RealFakeVoice())
+    alert = env.add(
+        call_id="c1",
+        call_status=CallStatus.RINGING,
+        call_dispatcher_id=DINA,
+        call_requested_at=T0 - timedelta(seconds=60),
+    )
+    for _ in range(3):
+        await env.service.tick()
+    assert env.alert(alert.id).call_status is CallStatus.COMPLETED
+    assert {t for _, t, _ in frame_log(env)} == {"call.updated"}
+    assert all(m.citizen is None and m.console_to is None for m in env.all_messages())

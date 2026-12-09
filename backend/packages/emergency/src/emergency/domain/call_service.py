@@ -3,13 +3,11 @@
 tick. Pure Python; every state change goes through :meth:`AlertStore.mutate` with the kernel's
 :mod:`~emergency.domain.call_state` functions.
 
-Beyond the kernel (no kernel edit, composed with :meth:`Change.then`):
-
-* ``POST /{id}/call`` also sends ``call.updated`` (QUEUED) to every console; the kernel's
-  ``request`` sends only ``call.incoming``.
-* A terminal status reaches the side that did not end the call: a ``call.hangup`` / ``call.reject``
-  from one peer is relayed to the other **in the same** ``mutate``; a deadline
-  (``CITIZEN_OFFLINE``, ``NO_ANSWER``) sends ``call.hangup {reason}`` to both peers.
+Every call message comes from the kernel (P4-06): ``call.updated`` (QUEUED) on ``request``, the
+``call.hangup {reason}`` to each side that did not end the call, and the citizen's ``call.reject``
+to the call's dispatcher, all **in the same** ``mutate`` as the status change. This service only
+relays ``call.offer`` / ``call.answer`` / ``call.ice``. With ``VOICE_PROVIDER=fake`` every change
+goes through :func:`call_state.timeline_only` (consoles see only ``call.updated``, the app nothing).
 
 "Connected from both sides" has no hash field (§19.3), so the sides that already sent
 ``call.connected`` are kept in this process's memory, keyed by ``(alert_id, call_id)``. The side is
@@ -32,11 +30,10 @@ from enum import StrEnum
 from typing import Any, Protocol
 from uuid import uuid4
 
-from emergency.domain import call_state, dispatch
+from emergency.domain import call_state
 from emergency.domain.alerts import ACTIVE_CALL_STATUSES, Alert, CallStatus
 from emergency.domain.call_state import CallReason, Side
 from emergency.domain.dispatch import DispatchMessage, Frame
-from emergency.domain.events import ArchiveType
 from emergency.domain.ports import NO_CHANGE, AlertNotFound, AlertStore, Change, DispatchBus
 
 log = logging.getLogger(__name__)
@@ -156,10 +153,7 @@ class CallService:
         ice = self._ice
 
         def fn(alert: Alert) -> Change:
-            change = call_state.request(alert, call_id, dispatcher_id, now, ice)
-            updated = dispatch.call_updated(change.applied_to(alert))
-            incoming = change.messages if self._mode is VoiceMode.WEBRTC else ()
-            return Change(fields=change.fields, events=change.events, messages=(updated, *incoming))
+            return self._for_mode(call_state.request(alert, call_id, dispatcher_id, now, ice))
 
         await self._store.mutate(alert_id, fn)
         self._log_status(alert_id, call_id, CallStatus.QUEUED, None)
@@ -212,14 +206,9 @@ class CallService:
         hang_reason = reason_field if isinstance(reason_field, str) else None
 
         def end(a: Alert) -> Change:
-            change = (
-                call_state.rejected(a, call_id, now)
-                if kind == "call.reject"
-                else call_state.hangup(a, call_id, now, hang_reason)
-            )
-            if change.is_empty:
-                return change
-            return change.then(Change(messages=(_relay(a, frame, side),)))
+            if kind == "call.reject":
+                return call_state.rejected(a, call_id, now)
+            return call_state.hangup(a, call_id, now, hang_reason, by=side)
 
         if not await self._apply(alert_id, call_id, end):
             self._drop(kind, side, "call_not_active", alert_id)
@@ -250,24 +239,15 @@ class CallService:
             fake = self._fake
             if fake is None:  # pragma: no cover - checked in __init__
                 return
-            await self._apply(alert_id, call_id, lambda a: fake.step(a, now))
+            await self._apply(
+                alert_id, call_id, lambda a: call_state.timeline_only(fake.step(a, now))
+            )
             return
 
         def expire(a: Alert) -> Change:
-            change = call_state.expire(
+            return call_state.expire(
                 a, now, delivery_timeout_s=self._delivery_s, ring_timeout_s=self._ring_s
             )
-            if change.is_empty or a.call_id is None:
-                return change
-            reason = _event_reason(change)
-            hangups: list[DispatchMessage] = [
-                DispatchMessage(a.id, citizen=dispatch.citizen_call_hangup_frame(a.call_id, reason))
-            ]
-            if a.call_dispatcher_id is not None:
-                hangups.append(
-                    dispatch.call_hangup_to_console(a.id, a.call_dispatcher_id, a.call_id, reason)
-                )
-            return change.then(Change(messages=tuple(hangups)))
 
         try:
             await self._apply(alert_id, call_id, expire)
@@ -275,6 +255,10 @@ class CallService:
             self._forget(alert_id)
 
     # ------------------------------------------------------------------ helpers
+    def _for_mode(self, change: Change) -> Change:
+        """Fake voice: consoles see only the ``call.updated`` timeline, the app nothing."""
+        return call_state.timeline_only(change) if self._mode is VoiceMode.FAKE else change
+
     async def _apply(self, alert_id: str, call_id: str, fn: Callable[[Alert], Change]) -> bool:
         """``mutate`` with ``fn``; logs the status the committed attempt wrote. Returns whether
         the call status changed. ``AlertNotFound`` counts as no change."""
@@ -294,7 +278,7 @@ class CallService:
         if status is None:
             return False
         status = CallStatus(status)
-        self._log_status(alert_id, call_id, status, _event_reason(change))
+        self._log_status(alert_id, call_id, status, call_state.event_reason(change))
         if status not in ACTIVE_CALL_STATUSES or status is CallStatus.IN_PROGRESS:
             self._connected.pop((alert_id, call_id), None)
         return True
@@ -350,14 +334,6 @@ def _relay(alert: Alert, frame: Frame, side: Side) -> DispatchMessage:
     return DispatchMessage(
         alert.id, console={**frame, "id": alert.id}, console_to=alert.call_dispatcher_id
     )
-
-
-def _event_reason(change: Change) -> str | None:
-    for event in change.events:
-        if event.type is ArchiveType.CALL_STATUS:
-            reason = event.detail.get("reason")
-            return reason if isinstance(reason, str) else None
-    return None
 
 
 __all__ = [
