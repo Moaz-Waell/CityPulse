@@ -156,15 +156,36 @@ void main() {
       expect(sleep.waits, [const Duration(seconds: 5), const Duration(seconds: 2), const Duration(seconds: 4)]);
     });
 
-    test('retries never stop and every wait is capped at 30 s', () async {
+    test('retries never stop and every wait is capped at 10 s (P4-06 R4)', () async {
       for (var i = 0; i < 12; i++) {
         repo.sendReplies.add(problem(503, SosProblemCodes.unavailable, retryAfter: 120));
       }
       final r = await run();
       expect(r, isNotNull);
       expect(repo.sentRequests, hasLength(13));
-      expect(sleep.waits.every((d) => d <= const Duration(seconds: 30)), isTrue);
-      expect(sleep.waits.last, const Duration(seconds: 30));
+      expect(sleep.waits, List.filled(12, const Duration(seconds: 10)));
+    });
+
+    test('SOS wait = min(max(back-off, Retry-After), 10 s) on the fake clock (P4-06 R4)', () async {
+      repo.sendReplies.addAll([
+        problem(503, SosProblemCodes.unavailable, retryAfter: 25), // Retry-After above the cap
+        problem(429, ProblemCodes.httpError, retryAfter: 3), // back-off 2 s < Retry-After 3 s
+        const Problem.network(), // back-off 4 s
+        const Problem.network(), // back-off 8 s
+        const Problem.network(), // back-off 16 s → 10 s
+        problem(503, SosProblemCodes.unavailable, retryAfter: 9), // back-off 30 s → 10 s
+      ]);
+      final r = await run();
+      expect(r, isNotNull);
+      expect(sleep.waits, const [
+        Duration(seconds: 10),
+        Duration(seconds: 3),
+        Duration(seconds: 4),
+        Duration(seconds: 8),
+        Duration(seconds: 10),
+        Duration(seconds: 10),
+      ]);
+      expect(events.whereType<SosRetrying>().map((e) => e.delay), sleep.waits);
     });
 
     test('413 → drop optional fields and resend once with the same key', () async {

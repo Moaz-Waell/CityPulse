@@ -121,3 +121,40 @@ def test_urls_are_masked_in_logs(
     text = out.out + out.err
     assert "upload url" in text
     assert _query(url)["X-Amz-Signature"] not in text
+
+
+class _Raw(logging.Handler):
+    """Collects the unformatted messages (no redaction), to prove the records never exist."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.DEBUG)
+        self.lines: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.lines.append(f"{record.name} {record.getMessage()}")
+
+
+@pytest.mark.parametrize("level", ["DEBUG", logging.DEBUG, "INFO"])
+def test_debug_logging_never_prints_a_canonical_request(
+    settings: BaseServiceSettings, level: str | int
+) -> None:
+    """P4-06 R8: botocore / boto3 stay at WARNING whatever LOG_LEVEL is."""
+    import io
+
+    stream = io.StringIO()
+    raw = _Raw()
+    configure_logging("test", level, stream=stream)
+    logging.getLogger().addHandler(raw)
+    try:
+        assert logging.getLogger("botocore").getEffectiveLevel() == logging.WARNING
+        assert logging.getLogger("boto3").getEffectiveLevel() == logging.WARNING
+        presign_put("media", f"civic-media/uploads/{uuid4()}/{uuid4()}.jpg", settings=settings)
+        presign_get("media", f"civic-media/uploads/{uuid4()}/{uuid4()}.jpg", settings=settings)
+        logging.getLogger("citypulse.test").debug("still at the service level")
+    finally:
+        logging.getLogger().removeHandler(raw)
+        configure_logging("test", "INFO", stream=io.StringIO())
+    assert "x-amz-" not in stream.getvalue().lower()
+    assert not [line for line in raw.lines if line.startswith(("botocore", "boto3"))]
+    if level != "INFO":  # the service's own DEBUG lines still come through
+        assert "still at the service level" in stream.getvalue()

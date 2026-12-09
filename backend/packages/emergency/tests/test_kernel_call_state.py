@@ -73,7 +73,15 @@ def test_request_queues_the_call(new_alert: Factory) -> None:
             "requested_at": "2026-12-07T10:00:00Z",
         }
     }
-    (message,) = change.messages
+    # P4-06 R1: call.updated QUEUED to every console first, then call.incoming to the app
+    updated, message = change.messages
+    assert updated.console == {
+        "type": "call.updated",
+        "id": alert.id,
+        "call_id": "call-1",
+        "status": "QUEUED",
+    }
+    assert (updated.console_to, updated.citizen) == (None, None)
     assert message.console is None
     assert message.citizen == {
         "type": "call.incoming",
@@ -216,3 +224,160 @@ def test_reexports_for_p4_03() -> None:
         "RINGING",
         "IN_PROGRESS",
     }
+
+
+# ------------------------------------------------------------------ P4-06 R1: kernel call messages
+CONSOLES, DISPATCHER, CITIZEN = "consoles", "dispatcher", "citizen"
+
+
+def deliveries(change: Change) -> list[tuple[str, str, str | None]]:
+    """Every frame of ``change`` as ``(target, type, status-or-reason)``, in publish order."""
+    out: list[tuple[str, str, str | None]] = []
+    for m in change.messages:
+        if m.console is not None:
+            target = DISPATCHER if m.console_to == DINA else CONSOLES
+            if m.console_to not in (None, DINA):  # pragma: no cover - would be a bug
+                target = f"console:{m.console_to}"
+            value = m.console.get("status", m.console.get("reason"))
+            out.append((target, m.console["type"], value))
+        if m.citizen is not None:
+            out.append((CITIZEN, m.citizen["type"], m.citizen.get("reason")))
+    return out
+
+
+def _transitions(new_alert: Factory) -> dict[str, tuple[Change, list[tuple[str, str, Any]]]]:
+    later = NOW + timedelta(seconds=40)
+    ringing = with_call(new_alert, CallStatus.RINGING)
+    talking = with_call(new_alert, CallStatus.IN_PROGRESS, call_answered_at=NOW)
+    queued = with_call(new_alert, CallStatus.QUEUED)
+    fresh = new_alert(status=AlertStatus.ACKNOWLEDGED, handled_by=DINA)
+    return {
+        "request": (
+            call_state.request(fresh, "call-1", DINA, NOW, ICE),
+            [(CONSOLES, "call.updated", "QUEUED"), (CITIZEN, "call.incoming", None)],
+        ),
+        # the relayed call.reject counts as the citizen's hangup: no call.hangup anywhere
+        "rejected": (
+            call_state.rejected(ringing, "call-1", NOW),
+            [(CONSOLES, "call.updated", "NO_ANSWER"), (DISPATCHER, "call.reject", None)],
+        ),
+        "hangup by console": (
+            call_state.hangup(talking, "call-1", later, by=Side.CONSOLE),
+            [(CONSOLES, "call.updated", "COMPLETED"), (CITIZEN, "call.hangup", None)],
+        ),
+        "hangup by citizen before answer": (
+            call_state.hangup(ringing, "call-1", NOW, by=Side.CITIZEN),
+            [(CONSOLES, "call.updated", "NO_ANSWER"), (DISPATCHER, "call.hangup", "CANCELLED")],
+        ),
+        "hangup by citizen ICE_FAILED": (
+            call_state.hangup(talking, "call-1", later, "ICE_FAILED", by=Side.CITIZEN),
+            [(CONSOLES, "call.updated", "FAILED"), (DISPATCHER, "call.hangup", "ICE_FAILED")],
+        ),
+        "hangup by nobody (timer)": (
+            call_state.hangup(talking, "call-1", later),
+            [
+                (CONSOLES, "call.updated", "COMPLETED"),
+                (CITIZEN, "call.hangup", None),
+                (DISPATCHER, "call.hangup", None),
+            ],
+        ),
+        "expire QUEUED": (
+            call_state.expire(queued, later, delivery_timeout_s=5, ring_timeout_s=30),
+            [
+                (CONSOLES, "call.updated", "FAILED"),
+                (CITIZEN, "call.hangup", "CITIZEN_OFFLINE"),
+                (DISPATCHER, "call.hangup", "CITIZEN_OFFLINE"),
+            ],
+        ),
+        "expire RINGING": (
+            call_state.expire(ringing, later, delivery_timeout_s=5, ring_timeout_s=30),
+            [
+                (CONSOLES, "call.updated", "NO_ANSWER"),
+                (CITIZEN, "call.hangup", "NO_ANSWER"),
+                (DISPATCHER, "call.hangup", "NO_ANSWER"),
+            ],
+        ),
+        "end_for_final IN_PROGRESS": (
+            call_state.end_for_final(talking, later),
+            [
+                (CONSOLES, "call.updated", "COMPLETED"),
+                (CITIZEN, "call.hangup", "ALERT_FINAL"),
+                (DISPATCHER, "call.hangup", "ALERT_FINAL"),
+            ],
+        ),
+        "end_for_final RINGING": (
+            call_state.end_for_final(ringing, later),
+            [
+                (CONSOLES, "call.updated", "NO_ANSWER"),
+                (CITIZEN, "call.hangup", "ALERT_FINAL"),
+                (DISPATCHER, "call.hangup", "ALERT_FINAL"),
+            ],
+        ),
+    }
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "request",
+        "rejected",
+        "hangup by console",
+        "hangup by citizen before answer",
+        "hangup by citizen ICE_FAILED",
+        "hangup by nobody (timer)",
+        "expire QUEUED",
+        "expire RINGING",
+        "end_for_final IN_PROGRESS",
+        "end_for_final RINGING",
+    ],
+)
+def test_every_transition_emits_each_message_exactly_once(new_alert: Factory, name: str) -> None:
+    change, expected = _transitions(new_alert)[name]
+    got = deliveries(change)
+    assert sorted(got) == sorted(expected)
+    assert len(got) == len(set(got))  # nothing duplicated
+    assert got[0] == expected[0]  # call.updated is always published first
+
+
+def test_kernel_call_frames_carry_ids_and_never_the_hangers_side(new_alert: Factory) -> None:
+    talking = with_call(new_alert, CallStatus.IN_PROGRESS, call_answered_at=NOW)
+    by_console = call_state.hangup(talking, "call-1", NOW, by=Side.CONSOLE)
+    assert [m.citizen for m in by_console.messages if m.citizen] == [
+        {"type": "call.hangup", "call_id": "call-1"}
+    ]
+    assert not [m for m in by_console.messages if m.console_to]
+    by_citizen = call_state.hangup(talking, "call-1", NOW, by=Side.CITIZEN)
+    assert [m.console for m in by_citizen.messages if m.console_to == DINA] == [
+        {"type": "call.hangup", "id": talking.id, "call_id": "call-1"}
+    ]
+    assert all(m.citizen is None for m in by_citizen.messages)
+    ringing = with_call(new_alert, CallStatus.RINGING)
+    reject = call_state.rejected(ringing, "call-1", NOW)
+    assert [m.console for m in reject.messages if m.console_to == DINA] == [
+        {"type": "call.reject", "id": ringing.id, "call_id": "call-1"}
+    ]
+
+
+def test_timeline_only_keeps_console_call_updated_and_alert_frames(new_alert: Factory) -> None:
+    """``VOICE_PROVIDER=fake``: consoles see only ``call.updated``, the app no call frame."""
+    talking = with_call(new_alert, CallStatus.IN_PROGRESS, call_answered_at=NOW)
+    for change in (
+        call_state.request(new_alert(), "call-1", DINA, NOW, ICE),
+        call_state.end_for_final(talking, NOW),
+        call_state.hangup(talking, "call-1", NOW),
+        call_state.expire(
+            with_call(new_alert, CallStatus.RINGING),
+            NOW + timedelta(seconds=31),
+            delivery_timeout_s=5,
+            ring_timeout_s=30,
+        ),
+    ):
+        kept = call_state.timeline_only(change)
+        assert [t for _, t, _ in deliveries(kept)] == ["call.updated"]
+        assert (kept.fields, kept.events) == (change.fields, change.events)
+    # non-call frames (alert.updated + status + close) pass untouched
+    from emergency.domain import dispatch
+
+    closing = dispatch.alert_updated(new_alert(status=AlertStatus.CLOSED), status_at=NOW)
+    both = call_state.end_for_final(talking, NOW).then(Change(messages=(closing,)))
+    assert call_state.timeline_only(both).messages[-1] == closing
