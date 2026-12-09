@@ -41,6 +41,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/civic/crews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All crews ordered by id
+         * @description MANAGER. Every crew (active or not) with its zone and department.
+         */
+        get: operations["crews_api_civic_crews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/civic/media/upload-urls": {
         parameters: {
             query?: never;
@@ -179,10 +199,169 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/civic/tickets/{ticket_id}/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Triage a new ticket: set its severity (SUBMITTED → TRIAGED)
+         * @description DISPATCHER, MANAGER. `note` is trimmed (≤ 500, empty → null) and kept as the history
+         *     reason. Unknown ticket → 404 `TICKET_NOT_FOUND`; not SUBMITTED → 409
+         *     `TICKET_INVALID_TRANSITION` with `current_status`.
+         */
+        post: operations["triage_api_civic_tickets__ticket_id__triage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/civic/tickets/{ticket_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a ticket (SUBMITTED or TRIAGED → REJECTED)
+         * @description DISPATCHER, MANAGER. `reason` 1 to 500 characters after trimming (else 422). Every
+         *     subscriber gets the `TICKET_REJECTED` push after the commit.
+         */
+        post: operations["reject_api_civic_tickets__ticket_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/civic/tickets/{ticket_id}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign a crew, or reassign an ASSIGNED ticket to another crew
+         * @description DISPATCHER, MANAGER. Unknown or inactive crew → 422 `CREW_INACTIVE`; unknown ticket →
+         *     404 `TICKET_NOT_FOUND`. SUBMITTED / TRIAGED / REOPENED → new ACTIVE work order, ticket
+         *     ASSIGNED. ASSIGNED with another crew → reassign (old work order CANCELLED, ticket stays
+         *     ASSIGNED). Same crew, EN_ROUTE or IN_PROGRESS → 409 `ACTIVE_WORK_ORDER_EXISTS`; any other
+         *     state → 409 `TICKET_INVALID_TRANSITION`. The crew members get `WORK_ORDER_ASSIGNED`.
+         */
+        post: operations["assign_api_civic_tickets__ticket_id__assignments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/civic/work-orders/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's crews' active work orders, nearest first when a position is given
+         * @description WORKER. Send `lat` and `lng` together (one alone → 422): items are then ordered by
+         *     distance and carry `distance_m` (0.1 m); without them, by `assigned_at` with `distance_m:
+         *     null`. At most 100 items, no cursor.
+         */
+        get: operations["my_work_orders_api_civic_work_orders_mine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/civic/work-orders/{work_order_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start travel (ASSIGNED → EN_ROUTE) or start work (EN_ROUTE → IN_PROGRESS)
+         * @description WORKER in the work order's crew (else, or unknown id → 403 `NOT_ASSIGNED_CREW`). Work
+         *     order not ACTIVE or ticket not in the action's from-state → 409
+         *     `TICKET_INVALID_TRANSITION` with `current_status`.
+         */
+        post: operations["change_status_api_civic_work_orders__work_order_id__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/civic/work-orders/{work_order_id}/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete the work with a live photo taken at the site (IN_PROGRESS → RESOLVED)
+         * @description WORKER in the work order's crew (403 `NOT_ASSIGNED_CREW`). Then: ACTIVE + IN_PROGRESS
+         *     (409); `media_key` = `uploads/{your sub}/{uuid}.jpg` (malformed → 422, someone else's →
+         *     403 `MEDIA_KEY_NOT_OWNED`); `captured_at` more than 60 s ahead → 422 `VALIDATION_FAILED`;
+         *     older than 10 min → 422 `PHOTO_TOO_OLD`; more than 50 m from the ticket → 422
+         *     `OUTSIDE_GEOFENCE` with `distance_m`; key already used → 422 (`media_key`). The reporter
+         *     gets `TICKET_RESOLVED`, upvoters `TICKET_UPDATED`.
+         */
+        post: operations["complete_api_civic_work_orders__work_order_id__completion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AssignmentIn */
+        AssignmentIn: {
+            /** Crew Id */
+            crew_id: number;
+        };
+        /** CaptureLocationIn */
+        CaptureLocationIn: {
+            /**
+             * Lat
+             * @example 30.0444
+             */
+            lat: number;
+            /**
+             * Lng
+             * @example 31.2357
+             */
+            lng: number;
+            /**
+             * Accuracy M
+             * @example 8
+             */
+            accuracy_m: number;
+        };
         /** CategoryOut */
         CategoryOut: {
             /** Id */
@@ -195,6 +374,38 @@ export interface components {
             department_id: number;
             /** Sla Hours */
             sla_hours: number;
+        };
+        /**
+         * CompletionIn
+         * @description FR-10 proof. The key format and ``captured_at`` window are checked by the use case in
+         *     the order of architecture.md §20.3.
+         */
+        CompletionIn: {
+            /**
+             * Media Key
+             * @example uploads/<sub>/<uuid>.jpg
+             */
+            media_key: string;
+            capture_location: components["schemas"]["CaptureLocationIn"];
+            /**
+             * Captured At
+             * Format: date-time
+             * @description Shutter time, UTC ISO 8601 with Z.
+             */
+            captured_at: string;
+        };
+        /** CrewOut */
+        CrewOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Zone Id */
+            zone_id: number;
+            /** Department Id */
+            department_id: number;
+            /** Is Active */
+            is_active: boolean;
         };
         /**
          * FieldError
@@ -421,6 +632,24 @@ export interface components {
          * @enum {string}
          */
         ReceiptStatus: "QUEUED" | "ACCEPTED" | "MERGED" | "FAILED";
+        /** RejectIn */
+        RejectIn: {
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * Severity
+         * @enum {string}
+         */
+        Severity: "LOW" | "MEDIUM" | "HIGH";
+        /** StatusActionIn */
+        StatusActionIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "START_TRAVEL" | "START_WORK";
+        };
         /** TicketDetailOut */
         TicketDetailOut: {
             /**
@@ -460,6 +689,8 @@ export interface components {
             history: components["schemas"]["HistoryOut"][];
             /** Photos */
             photos: components["schemas"]["PhotoOut"][];
+            /** @description P5-01: ACTIVE work order, else the latest one; null when the ticket has none. Always present in responses. */
+            work_order?: components["schemas"]["TicketWorkOrderOut"] | null;
         };
         /** TicketListItem */
         TicketListItem: {
@@ -534,6 +765,33 @@ export interface components {
             /** Media Keys */
             media_keys: string[];
         };
+        /**
+         * TicketWorkOrderOut
+         * @description The ticket's ``ACTIVE`` work order, else its latest one (§20.3).
+         */
+        TicketWorkOrderOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Crew Id */
+            crew_id: number;
+            status: components["schemas"]["WorkOrderStatus"];
+            /**
+             * Assigned At
+             * Format: date-time
+             */
+            assigned_at: string;
+            /** Completed At */
+            completed_at: string | null;
+        };
+        /** TriageIn */
+        TriageIn: {
+            severity: components["schemas"]["Severity"];
+            /** Note */
+            note?: string | null;
+        };
         /** UploadItem */
         UploadItem: {
             /**
@@ -598,6 +856,75 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** WorkOrderItem */
+        WorkOrderItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Ticket Id
+             * Format: uuid
+             */
+            ticket_id: string;
+            /** Crew Id */
+            crew_id: number;
+            status: components["schemas"]["WorkOrderStatus"];
+            ticket_status: components["schemas"]["TicketStatus"];
+            /**
+             * Assigned At
+             * Format: date-time
+             */
+            assigned_at: string;
+            /** Completed At */
+            completed_at: string | null;
+            /** Category Id */
+            category_id: number;
+            severity: components["schemas"]["Severity"];
+            location: components["schemas"]["LatLng"];
+            /** Landmark Text */
+            landmark_text: string | null;
+            /**
+             * Distance M
+             * @description Metres from the given position, rounded to 0.1; null without lat/lng.
+             */
+            distance_m: number | null;
+        };
+        /** WorkOrderOut */
+        WorkOrderOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Ticket Id
+             * Format: uuid
+             */
+            ticket_id: string;
+            /** Crew Id */
+            crew_id: number;
+            status: components["schemas"]["WorkOrderStatus"];
+            ticket_status: components["schemas"]["TicketStatus"];
+            /**
+             * Assigned At
+             * Format: date-time
+             */
+            assigned_at: string;
+            /** Completed At */
+            completed_at: string | null;
+        };
+        /** WorkOrderPage */
+        WorkOrderPage: {
+            /** Items */
+            items: components["schemas"]["WorkOrderItem"][];
+        };
+        /**
+         * WorkOrderStatus
+         * @enum {string}
+         */
+        WorkOrderStatus: "ACTIVE" | "COMPLETED" | "CANCELLED";
         /** ZoneOut */
         ZoneOut: {
             /** Id */
@@ -663,6 +990,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ZoneOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    crews_api_civic_crews_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewOut"][];
                 };
             };
             /** @description Unauthorized */
@@ -1104,6 +1471,419 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    triage_api_civic_tickets__ticket_id__triage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TriageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketDetailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reject_api_civic_tickets__ticket_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketDetailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    assign_api_civic_tickets__ticket_id__assignments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOrderOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    my_work_orders_api_civic_work_orders_mine_get: {
+        parameters: {
+            query?: {
+                lat?: number | null;
+                lng?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOrderPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_status_api_civic_work_orders__work_order_id__status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                work_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusActionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOrderOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    complete_api_civic_work_orders__work_order_id__completion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                work_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompletionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOrderOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };

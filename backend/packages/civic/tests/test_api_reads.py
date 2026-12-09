@@ -1,4 +1,7 @@
-"""P3-01 R8/R9: ``GET /tickets/mine``, ``GET /tickets/{id}`` (visibility), ``GET /tickets``."""
+"""P3-01 R8/R9: ``GET /tickets/mine``, ``GET /tickets/{id}`` (visibility), ``GET /tickets``.
+
+P5-01 R10b: ``GET /tickets/{id}`` carries ``work_order`` (ACTIVE, else the latest, else null).
+"""
 
 from __future__ import annotations
 
@@ -147,6 +150,7 @@ async def test_detail_for_the_reporter(world: Any) -> None:
         assert "/media/civic-media/uploads/" in photo["url"]
         assert "X-Amz-Signature=" in photo["url"]
     assert "reporter_id" not in body
+    assert body["work_order"] is None  # P5-01 R10b: no work order yet
 
 
 async def test_visibility(world: Any) -> None:
@@ -174,6 +178,10 @@ async def test_visibility(world: Any) -> None:
     assert seen["upvoter"].json()["source"] == "UPVOTE"
     assert seen["dispatcher"].json()["source"] is None
     assert seen["crew worker"].json()["source"] is None
+    for who, resp in seen.items():  # P5-01 R10b: every viewer sees the work order
+        work_order = resp.json()["work_order"]
+        assert set(work_order) == {"id", "crew_id", "status", "assigned_at", "completed_at"}, who
+        assert (work_order["crew_id"], work_order["status"]) == (1, "COMPLETED"), who
 
     for headers in (
         world.auth(),  # a stranger citizen
@@ -187,6 +195,27 @@ async def test_visibility(world: Any) -> None:
     assert_problem(await world.client.get(url), 401, "AUTH_REQUIRED")
     bad = await world.client.get(f"{TICKETS}/not-a-uuid", headers=world.auth("MANAGER"))
     assert_problem(bad, 422, "VALIDATION_FAILED")
+
+
+async def test_detail_work_order_prefers_active_then_latest(world: Any) -> None:
+    """P5-01 R10b: the ACTIVE work order wins over a later one; else the latest by assigned_at."""
+    ticket = await world.ticket(uuid4(), status="ASSIGNED")
+    url = f"{TICKETS}/{ticket}"
+    staff = world.auth("MANAGER")
+    await world.sql(
+        "INSERT INTO civic.work_orders (ticket_id, crew_id, assigned_by, status, assigned_at)"
+        " VALUES (:t, 2, gen_random_uuid(), 'ACTIVE', now() - interval '2 hours'),"
+        "        (:t, 3, gen_random_uuid(), 'CANCELLED', now() - interval '1 hour')",
+        {"t": ticket},
+    )
+    body = (await world.client.get(url, headers=staff)).json()
+    assert (body["work_order"]["crew_id"], body["work_order"]["status"]) == (2, "ACTIVE")
+    assert "assigned_by" not in body["work_order"]
+    await world.sql(
+        "UPDATE civic.work_orders SET status = 'CANCELLED' WHERE ticket_id = :t", {"t": ticket}
+    )
+    body = (await world.client.get(url, headers=staff)).json()
+    assert (body["work_order"]["crew_id"], body["work_order"]["status"]) == (3, "CANCELLED")
 
 
 # ---------------------------------------------------------------- GET /tickets (staff)

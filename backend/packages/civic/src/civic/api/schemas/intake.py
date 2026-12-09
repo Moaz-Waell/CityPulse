@@ -13,8 +13,16 @@ from civic.domain.geo import LatLng as DomainLatLng
 from civic.domain.intake import MAX_MEDIA
 from civic.domain.intake_service import LANDMARK_MAX, Submission
 from civic.domain.receipts import Receipt, ReceiptStatus
-from civic.domain.ticket_reads import HistoryRow, NearbyMatch, Photo, TicketDetail, TicketRow
+from civic.domain.ticket_reads import (
+    HistoryRow,
+    NearbyMatch,
+    Photo,
+    TicketDetail,
+    TicketRow,
+    WorkOrderRef,
+)
 from civic.domain.tickets import MediaType, TicketSource, TicketStatus
+from civic.domain.work_orders import WorkOrderStatus
 
 MEDIA_KEY_PATTERN = r"^uploads/[0-9a-f-]{36}/[0-9a-f-]{36}\.jpg$"
 MediaKey = Annotated[str, StringConstraints(pattern=MEDIA_KEY_PATTERN)]
@@ -160,6 +168,26 @@ class PhotoOut(BaseModel):
         )
 
 
+class TicketWorkOrderOut(BaseModel):
+    """The ticket's ``ACTIVE`` work order, else its latest one (§20.3)."""
+
+    id: UUID
+    crew_id: int
+    status: WorkOrderStatus
+    assigned_at: datetime
+    completed_at: datetime | None
+
+    @classmethod
+    def of(cls, w: WorkOrderRef) -> TicketWorkOrderOut:
+        return cls(
+            id=w.id,
+            crew_id=w.crew_id,
+            status=WorkOrderStatus(w.status),
+            assigned_at=w.assigned_at,
+            completed_at=w.completed_at,
+        )
+
+
 class TicketDetailOut(BaseModel):
     id: UUID
     category_id: int
@@ -178,6 +206,15 @@ class TicketDetailOut(BaseModel):
     )
     history: list[HistoryOut]
     photos: list[PhotoOut]
+    # Default None: always sent, but optional in the schema, so clients built before P5-01
+    # (and their typed mocks) keep compiling (additive change).
+    work_order: TicketWorkOrderOut | None = Field(
+        default=None,
+        description=(
+            "P5-01: ACTIVE work order, else the latest one; null when the ticket has none. "
+            "Always present in responses."
+        ),
+    )
 
     @classmethod
     def of(cls, d: TicketDetail) -> TicketDetailOut:
@@ -198,4 +235,5 @@ class TicketDetailOut(BaseModel):
             source=None if t.source is None else TicketSource(t.source),
             history=[HistoryOut.of(h) for h in d.history],
             photos=[PhotoOut.of(p) for p in d.photos],
+            work_order=None if d.work_order is None else TicketWorkOrderOut.of(d.work_order),
         )
