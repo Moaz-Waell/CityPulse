@@ -70,7 +70,8 @@ final class SosRejected extends SosSendEvent {
 /// 3. **3 s:** no answer within [slowAfter] → [SosSlow]; the request in
 ///    flight is **not** aborted.
 /// 4. **Transient** (network, `429`, `5xx`): [SosSlow] at once, wait
-///    `max(back-off, Retry-After)` capped at [maxWait], resend — no limit.
+///    `max(back-off, Retry-After)` capped at [maxWait] (10 s: an SOS retries
+///    sooner than other clients, which cap at 30 s — P4-06), resend — no limit.
 /// 5. `413` → [SosRequest.shrunk] once, same key (413 is checked before the
 ///    idempotency step, so the key was never stored).
 /// 6. `422 IDEMPOTENCY_KEY_REUSED` → a new key, once.
@@ -89,7 +90,7 @@ class SosSendFlow {
     this.freshFixCap = const Duration(seconds: 2),
     this.maxFixAge = const Duration(seconds: 10),
     this.fixRetryEvery = const Duration(seconds: 2),
-    this.maxWait = const Duration(seconds: 30),
+    this.maxWait = sosMaxWait,
   }) : _now = now ?? DateTime.now,
        _sleep = sleep ?? Future<void>.delayed,
        _startTimer = startTimer ?? Timer.new,
@@ -111,6 +112,9 @@ class SosSendFlow {
   final Future<void> Function(Duration) _sleep;
   final Timer Function(Duration, void Function()) _startTimer;
   final Backoff _backoff;
+
+  /// The SOS retry-wait cap (architecture §19.12); every other client keeps 30 s.
+  static const sosMaxWait = Duration(seconds: 10);
 
   /// `accuracy_m` the server accepts (0..10 000, `LocationIn`).
   static const maxAccuracyM = 10000.0;
