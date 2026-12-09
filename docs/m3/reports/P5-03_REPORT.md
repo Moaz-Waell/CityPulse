@@ -5,10 +5,10 @@
 | Task | P5-03 — Mobile field crew: work orders by distance, work-order detail, Start travel / Start work, in-app completion camera with a live geofence (no gallery, fresh GPS fix, mock-location block) |
 | Member | Moaz Wael |
 | Agent / model | Claude Code — Opus 5.5 |
-| Branch | `feat/P5-03-mobile-crew` (head in the PR) |
-| PR | not opened yet (added in §4 after CI) |
+| Branch | `feat/P5-03-mobile-crew` @ `d6f5796` (CI run below; this CI-results commit follows) |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/55 |
 | Rebased on `origin/dev` at | `81f0cfd` (P4-06 #54; includes P5-01 A #52 and B #53) |
-| Overall status | ⚠️ Complete with open issues: AC5 pending (after P5-04), and PR CI is filled in after the push |
+| Overall status | ⚠️ Complete with one open item: AC5 pending (after P5-04) |
 
 ## 1. Summary
 - `/crew` now lists the crew's ACTIVE work orders from `GET /work-orders/mine`, nearest first. It sends the current fix, or no `lat`/`lng` when there is none. The list refreshes on open, on pull-to-refresh, every 30 s while the route is visible and the app is in the foreground, and when the route comes back on top. Each work order is a `CpWorkOrderCard` (category, status badge, distance in tnum or "—", 2-line landmark, `CP-XXXXXXXX` in mono). The empty, error and 503 "Wait N s" states are covered.
@@ -62,7 +62,7 @@
 | AC4 live: mock provider → shutter disabled; no gallery anywhere | ✅ | §4b row 9: an `adb shell cmd location` test provider **is** reported as mocked on this emulator image (API 37). `P5-03-mock-blocked.png`; nothing was sent (`photos=['INITIAL']`). Gallery: the crew screens import no picker, and `crew_screens_test` asserts no "gallery" text |
 | AC5 cold-start push tap | ⚠️ pending — after P5-04 | §4b row 10. The detail screen already opens from a cold start with only the id (`crew_screens_test`: "cold start with an unknown id"; `crew_controllers_test`: "cold start (from a push): refetches mine") |
 | AC6 screenshots, no real names or phones | ✅ | `docs/m3/reports/assets/P5-03-{list,detail,camera-amber,camera-green,geofence-error,completed,mock-blocked,list-ar,web-en-route,web-in-progress,web-resolved}.png`. Seed data only; the console shows roles ("by Field crew"), not names; the photos are an emulated camera scene and a generated grey image |
-| AC7 PR CI green, report written | ⏳ | Report written; CI table added to §4 after the push |
+| AC7 PR CI green, report written | ✅ | §4c: `mobile`, `agent-docs`, `protected-docs`, `no-ai-attribution` all pass |
 
 ## 4. Verification commands — real results
 ```text
@@ -91,7 +91,15 @@ $ flutter test --tags golden test/features/crew_work_orders     (main checkout, 
 ```
 Reuse of civic_report helpers (adjustment 4): the presentation layer imports `civicCategoriesProvider`, `ReportMessages` (category name/icon, status badge) and `CivicCategory`, all read-only. `check_layers.sh` passes, and nothing in `civic_report/**` was edited. The domain uses its own `ticketRefFor`, so `crew_work_orders/domain` imports nothing from another feature.
 
-**PR CI:** filled in after the push (§4c).
+### 4c. PR CI (#55, https://github.com/Moaz-Waell/CityPulse/pull/55, head `d6f5796`)
+| Check | Result | Time |
+|---|---|---|
+| mobile | ✅ pass | 8m4s |
+| agent-docs | ✅ pass | 7s |
+| protected-docs | ✅ pass | 8s |
+| no-ai-attribution | ✅ pass | 10s |
+
+`backend` and `web` did not run (no backend or web file changed).
 
 ### 4b. Live verification (Moaz's laptop: stack + emulator, 2026-12-09)
 Stack: `docker compose up -d --build` from the main repo folder at `81f0cfd` + this branch's app; `make android-ports`; `flutter run -d emulator-5554 --dart-define-from-file=env/local.json`; emulator `Medium_Phone_API_37.0` started with `-camera-back emulated -camera-front emulated` (the default back camera is the laptop webcam, which showed a person, so that screenshot was deleted and never saved). Tickets were created and assigned through the gateway with seed users (Sara reports, Mona triages + assigns crew 1). The web triage UI (P5-05) is not on `dev` yet. Phones are masked, and tokens and presigned URLs were never printed.
