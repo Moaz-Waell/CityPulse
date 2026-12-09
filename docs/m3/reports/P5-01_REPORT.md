@@ -6,7 +6,7 @@
 | Member | Zeyad Mohamed (`zeyadx911`) |
 | Agent / model | Claude Code — Opus 5.5 |
 | Branch | Part A: `feat/P5-01-civic-workflow-kernel` (merged as `eeb9f9b`, #52) · Part B: `feat/P5-01-civic-workflow-api` |
-| PR | Part A: https://github.com/Moaz-Waell/CityPulse/pull/52 · Part B: not opened yet |
+| PR | Part A: https://github.com/Moaz-Waell/CityPulse/pull/52 · Part B: https://github.com/Moaz-Waell/CityPulse/pull/53 |
 | Rebased on `origin/dev` at | Part A: `7d7fd9c` · Part B: `eeb9f9b` (#52 merge) |
 | Overall status | Part A ✅ Complete · Part B ✅ Complete (worker rendering of the Phase 5 pushes pending P5-02, Part B §4b) |
 
@@ -278,7 +278,7 @@ Timer (`AUTO_CLOSE`): `Actor(None, SYSTEM)` with `SYSTEM` from `civic.domain.tic
 | AC4 static, no revision | ✅ | ruff / format / mypy / lint-imports "9 kept"; no file under `migrations/` changed |
 | AC5 live | ✅ | B4b: the full flow through the gateway; pushes on `notify.outbound` (worker rendering pending P5-02) |
 | AC6 generated files | ✅ | regenerated after the rebase (`dev` had not moved past `eeb9f9b`); a second export + `gen:api` → `git diff --exit-code` empty |
-| AC7 PR CI | pending | PR not opened yet |
+| AC7 PR CI | ✅ | #53: every check green (B4c) |
 
 ## B4. Verification commands — real results
 ```text
@@ -339,6 +339,16 @@ The first report merged into an older ticket within 30 m (a P3 rule), so the scr
 
 **Worker rendering pending P5-02.** The worker sent `REPORT_ACCEPTED` ("push sent (log)"). `WORK_ORDER_ASSIGNED` and `TICKET_RESOLVED` were dead-lettered ("entry dead-lettered", `notify.outbound`) because their texts arrive with P5-02 (`worker/identity/notify/templates.py`). Once P5-02 is merged, a rerun should show "push sent (log)" for both.
 
+### B4c. PR CI (#53, https://github.com/Moaz-Waell/CityPulse/pull/53, head `d33aec2`)
+| Check | Result | Time |
+|---|---|---|
+| backend | ✅ pass | 4m35s |
+| web | ✅ pass | 1m13s |
+| agent-docs | ✅ pass | 4s |
+| protected-docs | ✅ pass | 5s |
+| no-ai-attribution | ✅ pass | 7s |
+| Graphify Formal Verification | skipped (external, not configured) | — |
+
 ## B5. Problems faced & how they were fixed
 | # | Problem | Root cause | Fix |
 |---|---|---|---|
@@ -350,7 +360,7 @@ The first report merged into an older ticket within 30 m (a P3 rule), so the scr
 ## B6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
 |---|---|---|---|
-| 1 | `test_category_fallback.py::test_fifty_timed_out_reads_leak_no_connection` (P3-06, not a P5-01 file) fails in every full local run on this Windows laptop at its last read (`CategoryCatalogUnavailableError` after the proxy thaws: one fresh connection must open and read within 0.3 s) | Local only, as far as I can tell. It passes alone (10/10), with any part of `test_api_workflow.py`, and in 3/3 runs of the same 6-file set on both `dev` and this branch. It fails only after the full volume of API tests before it. About 1,100 TIME_WAIT sockets after the run point to Docker Desktop port forwarding slowing new connections. No leaked sessions were found (`pg_stat_activity` empty, fresh connects ~30 ms) | CI on Linux decides; if CI fails it too, the owner of P3-06 should widen that bound. I did not edit the test |
+| 1 | `test_category_fallback.py::test_fifty_timed_out_reads_leak_no_connection` (P3-06, not a P5-01 file) fails in every full local run on this Windows laptop at its last read (`CategoryCatalogUnavailableError` after the proxy thaws: one fresh connection must open and read within 0.3 s) | Local only, as far as I can tell. It passes alone (10/10), with any part of `test_api_workflow.py`, and in 3/3 runs of the same 6-file set on both `dev` and this branch. It fails only after the full volume of API tests before it. About 1,100 TIME_WAIT sockets after the run point to Docker Desktop port forwarding slowing new connections. No leaked sessions were found (`pg_stat_activity` empty, fresh connects ~30 ms) | CI on Linux passed it (`backend` green on #53). If it bothers local runs, the owner of P3-06 could widen that bound; I did not edit the test |
 | 2 | `TicketDetailOut.work_order` is optional in the OpenAPI schema (always present in responses) | TypeScript: `work_order?: TicketWorkOrderOut \| null`; mobile DTOs should treat a missing key as `null` | None; it is the additive form of §20.3 |
 | 3 | A distance just over 50 m reads "50.0 m (limit 50 m)" | The rule compares unrounded and shows rounded (approved); P5-03 must not assume the shown value is > 50 | P5-03: show the server's `detail` as-is |
 | 4 | `ACTIVE_WORK_ORDER_EXISTS` carries no extension member | §20.3 names none | — |
