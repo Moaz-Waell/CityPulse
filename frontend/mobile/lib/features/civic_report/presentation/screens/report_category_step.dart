@@ -42,11 +42,8 @@ class ReportCategoryStep extends ConsumerWidget {
                   minTileHeight: CpSize.touchTargetMobile + CpSpace.s2,
                   leading: Icon(ReportMessages.categoryIcon(category.code), color: c.primary, size: CpSize.iconLg),
                   title: Text(ReportMessages.category(l10n, category), style: CpText.of(CpType.bodyLg).copyWith(color: c.text)),
-                  trailing: Icon(
-                    Directionality.of(context) == TextDirection.rtl ? PhosphorIconsRegular.caretLeft : PhosphorIconsRegular.caretRight,
-                    size: CpSize.iconMd,
-                    color: c.textMuted,
-                  ),
+                  // Direction-matched icon once: Phosphor mirrors caretRight in RTL itself (CLAUDE.md §11).
+                  trailing: Icon(PhosphorIconsRegular.caretRight, size: CpSize.iconMd, color: c.textMuted),
                   onTap: () => ref.read(reportFlowControllerProvider.notifier).selectCategory(category),
                 ),
               ),

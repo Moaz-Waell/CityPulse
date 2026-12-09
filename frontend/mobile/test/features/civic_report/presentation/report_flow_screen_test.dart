@@ -7,6 +7,7 @@ import 'package:citypulse_mobile/features/civic_report/domain/report_draft.dart'
 import 'package:citypulse_mobile/features/civic_report/presentation/controllers/report_flow_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../../helpers/fake_http.dart';
 import '../../onboarding/onboarding_test_app.dart' show settle;
@@ -378,4 +379,15 @@ void main() {
     }
     expect(flow().draft.kind, ReportKind.report);
   });
+
+  for (final locale in [const Locale('en'), const Locale('ar')]) {
+    testWidgets('category chevrons point forward in ${locale.languageCode} (P4-06 R5: caretRight, Phosphor mirrors it in RTL)', (
+      tester,
+    ) async {
+      await h.pump(tester, locale: locale);
+      // caretLeft in RTL would be mirrored again by matchTextDirection and point backwards.
+      expect(find.byIcon(PhosphorIconsRegular.caretRight), findsNWidgets(h.api.categories.length));
+      expect(find.byIcon(PhosphorIconsRegular.caretLeft), findsNothing);
+    });
+  }
 }
