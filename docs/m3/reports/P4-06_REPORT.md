@@ -6,8 +6,8 @@
 | Member | Moaz Wael (`Moaz-Waell`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | `chore/P4-06-phase4-wrapup` @ `c575c35` (code) + this report |
-| PR | not opened yet |
-| Rebased on `origin/dev` at | `a9d7006` (P5-01 B #53; `origin/dev` had not moved since the branch was created) |
+| PR | #54 https://github.com/Moaz-Waell/CityPulse/pull/54 |
+| Rebased on `origin/dev` at | `a9d7006` (P5-01 B #53). `git fetch && git rebase origin/dev` before the push was a no-op ("up to date"), so the verification in §4 ran on the pushed code |
 | Overall status | ✅ Complete — R1–R8 done test-first; §5 commands green, except one civic timing test that also fails on the unchanged base commit (§6 #1); live AC4–AC7 on Moaz's laptop |
 
 ## 1. Summary
@@ -31,7 +31,12 @@
   - **R4:** the SOS retry waits `min(max(back-off, Retry-After), 10 s)`. Only `SosSendFlow` changes; `ReportSubmitFlow` has its own 30 s default and is unchanged.
   - **R5:** the civic category chevron always uses `caretRight`.
   - **R8:** `configure_logging` pins `botocore` and `boto3` at `WARNING`.
-- **R7** (P4-05 report tidy-up) is a separate last commit after the PR exists, so it can name the PR number (member's instruction).
+- **R7** P4-05 report tidy-up, a separate commit made after the PR existed so it can name PR #54:
+  - Branch row → `feat/P4-05-mobile-sos` @ merge `3b22136` (PR #47) + `fix/P4-05-live-check` → PR #48 `1f6db37`.
+  - §4b intro no longer asks Moaz to run it.
+  - Row 3 → `adb reverse --remove-all && adb reconnect`, then `make android-ports`.
+  - §7 three boxes ticked (each backed by §4b / AC6 / the PR #47 CI table).
+  - §6 #8–#10 → "fixed in P4-06 (PR #54)" with the commit hashes. Nothing else changed.
 
 ## 2. Files created / edited
 | Path | Action | What changed |
@@ -53,6 +58,7 @@
 | `frontend/web/src/features/emergency-live/ui/AlertDrawer.test.tsx` | created | R6: open drawer shows "Audio not available"; `alert.updated` → one refetch → `<audio>` with the presigned URL, no reopen |
 | `frontend/mobile/test/features/sos/domain/sos_send_flow_test.dart` | edited | R4: the 30 s cap test now expects 10 s; + fake-clock test of `min(max(back-off, Retry-After), 10 s)` (25 → 10, 3, 4, 8, 16 → 10, 30 → 10) |
 | `frontend/mobile/test/features/civic_report/presentation/report_flow_screen_test.dart` | edited | R5: `en` and `ar` → 5 × `caretRight`, 0 × `caretLeft` |
+| `docs/m3/reports/P4-05_REPORT.md` | edited | R7: the five listed changes only (9 lines) |
 | `docs/m3/reports/P4-06_REPORT.md` | created | this report |
 
 ### Out-of-scope edits (files not listed in the Task Prompt)
