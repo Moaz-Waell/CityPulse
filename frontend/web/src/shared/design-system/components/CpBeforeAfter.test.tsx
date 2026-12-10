@@ -45,7 +45,7 @@ describe('CpBeforeAfter (DESIGN_SYSTEM §6, web disputes variant)', () => {
   })
 
   it('asks for one refetch on the first image error, then shows the fallback', () => {
-    const onImageError = vi.fn()
+    const onImageError = vi.fn(() => true)
     render(<CpBeforeAfter panes={panes()} {...texts} onImageError={onImageError} />)
     fireEvent.error(screen.getByAltText('After (crew) photo 1'))
     expect(onImageError).toHaveBeenCalledTimes(1)
@@ -54,6 +54,15 @@ describe('CpBeforeAfter (DESIGN_SYSTEM §6, web disputes variant)', () => {
     expect(onImageError).toHaveBeenCalledTimes(1)
     const after = screen.getByTestId('cp-before-after-pane-after')
     expect(within(after).getByText('Photo not available')).toBeInTheDocument()
+  })
+
+  it('shows the fallback at once when the caller does not refetch (returns false)', () => {
+    const onImageError = vi.fn(() => false)
+    render(<CpBeforeAfter panes={panes()} {...texts} onImageError={onImageError} />)
+    fireEvent.error(screen.getByAltText('Before photo 1'))
+    expect(onImageError).toHaveBeenCalledTimes(1)
+    const before = screen.getByTestId('cp-before-after-pane-before')
+    expect(within(before).getByText('Photo not available')).toBeInTheDocument()
   })
 
   it('never shows a presigned URL as text, title or aria label', () => {

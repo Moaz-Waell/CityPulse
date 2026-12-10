@@ -92,7 +92,7 @@ export function AssignDialog({ ticket, open, onOpenChange, categories, zones }: 
         </>
       }
     >
-      <div data-testid="assign-dialog" className="flex max-h-96 flex-col gap-4 overflow-y-auto">
+      <div data-testid="assign-dialog" className="flex flex-col gap-4">
         {crews.isPending ? (
           <div aria-busy="true" className="flex flex-col gap-2">
             <span className="sr-only">{t('triage.assignDialog.loading')}</span>

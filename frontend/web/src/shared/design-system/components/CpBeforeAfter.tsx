@@ -30,10 +30,12 @@ export interface CpBeforeAfterProps {
   alt: (paneLabel: string, n: number) => string
   open: (paneLabel: string, n: number) => string
   /**
-   * Called once, on the first image that fails (presigned URLs expire after 15 min): the caller
-   * refetches for fresh URLs. Any later failure shows `missing` instead of a broken image.
+   * Called once, on the first image that fails (presigned URLs expire after 15 min). Return true
+   * when the caller started a refetch for fresh URLs (the image waits for them), false when it
+   * will not (e.g. a list that already refetched once): the photo shows `missing` at once. Any
+   * later failure shows `missing` instead of a broken image.
    */
-  onImageError?: () => void
+  onImageError?: () => boolean
   className?: string
 }
 
@@ -48,8 +50,7 @@ export function CpBeforeAfter({ panes, missing, alt, open, onImageError, classNa
   const handleError = (photo: CpBeforeAfterPhoto) => {
     if (onImageError && !refetched.current) {
       refetched.current = true
-      onImageError()
-      return
+      if (onImageError()) return
     }
     setFailed((s) => new Set(s).add(photo.url))
   }

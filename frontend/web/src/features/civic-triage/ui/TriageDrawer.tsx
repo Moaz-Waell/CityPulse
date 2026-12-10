@@ -85,8 +85,8 @@ export function TriageDrawer({ ticketId, onClose, categories, zones }: TriageDra
         {query.isPending ? (
           <div className="flex flex-col gap-3" aria-busy="true">
             <span className="sr-only">{t('triage.drawer.loading')}</span>
-            <CpSkeleton className="h-6 w-32" />
-            <CpSkeleton className="h-40 w-full" />
+            <CpSkeleton className="h-6 w-20" />
+            <CpSkeleton className="aspect-video w-full" />
           </div>
         ) : query.isError ? (
           <CpErrorState
@@ -152,7 +152,7 @@ function DrawerBody({ ticket, categories, zones, refetch, noActions }: BodyProps
           </div>
         ))}
       </dl>
-      <section aria-label={t('triage.drawer.location')} className="h-48 overflow-hidden rounded-md border border-border">
+      <section aria-label={t('triage.drawer.location')} className="aspect-video overflow-hidden rounded-md border border-border">
         <CpMapContainer
           initialViewState={{ latitude: ticket.location.lat, longitude: ticket.location.lng, zoom: 15 }}
         >

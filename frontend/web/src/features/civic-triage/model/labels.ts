@@ -1,19 +1,7 @@
 import type { TFunction } from 'i18next'
-import { ageParts, categoryLabelKey } from '@/entities/ticket'
+import { ageParts } from '@/entities/ticket'
 
-interface CategoryLike {
-  id: number
-  code: string
-  name: string
-}
-
-/** Category name by `code` (R4): `civic.categories.<CODE>`, else the API `name`, else `#id`. */
-export function categoryLabel(t: TFunction, categories: readonly CategoryLike[] | undefined, id: number): string {
-  const category = categories?.find((c) => c.id === id)
-  if (!category) return `#${id}`
-  const key = categoryLabelKey(category.code)
-  return key ? t(key) : category.name
-}
+export { categoryLabel } from '@/entities/ticket'
 
 export function zoneLabel(t: TFunction, zones: readonly { id: number; name: string }[] | undefined, id: number | null): string {
   if (id === null) return t('triage.table.noZone')

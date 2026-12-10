@@ -148,3 +148,18 @@ export function ageParts(iso: string, now: Date = new Date()): { unit: 'm' | 'h'
   if (minutes < 24 * 60) return { unit: 'h', n: Math.floor(minutes / 60) }
   return { unit: 'd', n: Math.floor(minutes / (24 * 60)) }
 }
+
+/**
+ * Category name by `code` (P5-05 R4): the i18n label for a seeded code, else the API `name`,
+ * else `#id` while the catalog is not loaded. `translate` is i18next's `t`.
+ */
+export function categoryLabel(
+  translate: (key: string) => string,
+  categories: readonly { id: number; code: string; name: string }[] | undefined,
+  id: number,
+): string {
+  const category = categories?.find((c) => c.id === id)
+  if (!category) return `#${id}`
+  const key = categoryLabelKey(category.code)
+  return key ? translate(key) : category.name
+}
