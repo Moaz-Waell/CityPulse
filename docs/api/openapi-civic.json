@@ -1449,6 +1449,419 @@
           }
         }
       }
+    },
+    "/api/civic/tickets/{ticket_id}/confirmation": {
+      "post": {
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "Confirm the repair and rate speed and quality (RESOLVED → CLOSED_VERIFIED)",
+        "description": "CITIZEN, the reporter. Ticket not visible to you → 404 `TICKET_NOT_FOUND`; visible but you\nare not the reporter → 403 `NOT_TICKET_REPORTER`; ratings 1 to 5 and `comment` ≤ 500 (422);\nnot RESOLVED, or the repair is already rated → 409 `TICKET_INVALID_TRANSITION` with\n`current_status`. The upvoters get `TICKET_UPDATED`. Answers with your ticket detail.",
+        "operationId": "confirm_api_civic_tickets__ticket_id__confirmation_post",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmationIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDetailOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/civic/tickets/{ticket_id}/disputes": {
+      "post": {
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "Dispute the repair with a fresh photo (RESOLVED → DISPUTED_ESCALATED)",
+        "description": "CITIZEN, the reporter (404 / 403 as for the confirmation). `reason` 1 to 500 after\ntrimming (422); `media_key` malformed → 422, someone else's → 403 `MEDIA_KEY_NOT_OWNED`;\nthe repair already disputed → 409 `DISPUTE_EXISTS` (checked before the status); not RESOLVED\n→ 409 `TICKET_INVALID_TRANSITION`; key already used → 422 (`media_key`). No push: managers\nsee the console's dispute badge.",
+        "operationId": "dispute_api_civic_tickets__ticket_id__disputes_post",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisputeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/civic/disputes": {
+      "get": {
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "Disputes with before, after and dispute photos, newest first",
+        "description": "MANAGER. `before` = the ticket's INITIAL photos, `after` = the resolving work order's\nCOMPLETION photo, `dispute` = the dispute photo; each a presigned GET (15 min). A bad\n`cursor` → 422 `VALIDATION_FAILED`.",
+        "operationId": "list_disputes_api_civic_disputes_get",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DisputeStatus",
+              "default": "OPEN"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "next_cursor of the previous page",
+              "title": "Cursor"
+            },
+            "description": "next_cursor of the previous page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputePage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/civic/disputes/{dispute_id}/decision": {
+      "post": {
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "Decide a dispute: accept (→ REOPENED) or reject (→ CLOSED_BY_MANAGER)",
+        "description": "MANAGER. Unknown dispute → 404 `NOT_FOUND`; `reason` 1 to 500 after trimming (422);\nalready decided → 409 `DISPUTE_ALREADY_DECIDED`; ticket not DISPUTED_ESCALATED → 409\n`TICKET_INVALID_TRANSITION`. The reporter gets `DISPUTE_DECIDED`, upvoters\n`TICKET_UPDATED`.",
+        "operationId": "decide_api_civic_disputes__dispute_id__decision_post",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dispute_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dispute Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1569,6 +1982,48 @@
         "title": "CompletionIn",
         "description": "FR-10 proof. The key format and ``captured_at`` window are checked by the use case in\nthe order of architecture.md §20.3."
       },
+      "ConfirmationIn": {
+        "properties": {
+          "speed_rating": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Speed Rating",
+            "examples": [
+              5
+            ]
+          },
+          "quality_rating": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Quality Rating",
+            "examples": [
+              4
+            ]
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maxLength": 500,
+            "title": "Comment",
+            "description": "Trimmed; empty becomes null."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "speed_rating",
+          "quality_rating"
+        ],
+        "title": "ConfirmationIn"
+      },
       "CrewOut": {
         "properties": {
           "id": {
@@ -1601,6 +2056,343 @@
           "is_active"
         ],
         "title": "CrewOut"
+      },
+      "Decision": {
+        "type": "string",
+        "enum": [
+          "ACCEPT",
+          "REJECT"
+        ],
+        "title": "Decision",
+        "description": "The manager's choice in ``POST /disputes/{id}/decision``."
+      },
+      "DecisionIn": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Trimmed."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision",
+          "reason"
+        ],
+        "title": "DecisionIn"
+      },
+      "DisputeIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Trimmed."
+          },
+          "media_key": {
+            "type": "string",
+            "title": "Media Key",
+            "description": "`uploads/{your sub}/{uuid}.jpg` from `POST /media/upload-urls` (`media_type: DISPUTE`).",
+            "examples": [
+              "uploads/<sub>/<uuid>.jpg"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason",
+          "media_key"
+        ],
+        "title": "DisputeIn"
+      },
+      "DisputeItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "ticket_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Ticket Id"
+          },
+          "work_order_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Work Order Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DisputeStatus"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decision_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Reason"
+          },
+          "crew_id": {
+            "type": "integer",
+            "title": "Crew Id"
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/DisputeTicketOut"
+          },
+          "photos": {
+            "$ref": "#/components/schemas/DisputePhotosOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "ticket_id",
+          "work_order_id",
+          "status",
+          "reason",
+          "created_at",
+          "decided_at",
+          "decision_reason",
+          "crew_id",
+          "ticket",
+          "photos"
+        ],
+        "title": "DisputeItem"
+      },
+      "DisputeOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "ticket_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Ticket Id"
+          },
+          "work_order_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Work Order Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DisputeStatus"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decision_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "ticket_id",
+          "work_order_id",
+          "status",
+          "reason",
+          "created_at",
+          "decided_at",
+          "decision_reason"
+        ],
+        "title": "DisputeOut"
+      },
+      "DisputePage": {
+        "properties": {
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Opaque cursor of the next page; null on the last page."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DisputeItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "next_cursor",
+          "items"
+        ],
+        "title": "DisputePage"
+      },
+      "DisputePhotosOut": {
+        "properties": {
+          "before": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoOut"
+            },
+            "type": "array",
+            "title": "Before",
+            "description": "The ticket's INITIAL photos."
+          },
+          "after": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoOut"
+            },
+            "type": "array",
+            "title": "After",
+            "description": "The resolving work order's COMPLETION photo."
+          },
+          "dispute": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotoOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The citizen's dispute photo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "before",
+          "after",
+          "dispute"
+        ],
+        "title": "DisputePhotosOut"
+      },
+      "DisputeStatus": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "ACCEPTED",
+          "REJECTED"
+        ],
+        "title": "DisputeStatus"
+      },
+      "DisputeTicketOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "category_id": {
+            "type": "integer",
+            "title": "Category Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatus"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "location": {
+            "$ref": "#/components/schemas/LatLng"
+          },
+          "landmark_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark Text"
+          },
+          "zone_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Id"
+          },
+          "upvote_count": {
+            "type": "integer",
+            "title": "Upvote Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "category_id",
+          "status",
+          "severity",
+          "location",
+          "landmark_text",
+          "zone_id",
+          "upvote_count"
+        ],
+        "title": "DisputeTicketOut"
       },
       "FieldError": {
         "properties": {

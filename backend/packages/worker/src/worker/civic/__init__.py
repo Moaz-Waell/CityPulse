@@ -1,5 +1,5 @@
-"""Worker module owned by the civic service: the ``civic.intake`` consumer (P3-02). Timers
-arrive in P5-02.
+"""Worker module owned by the civic service: the ``civic.intake`` consumer (P3-02) and the
+timers ``civic.auto_close`` and ``civic.refresh_views`` (P5-02), all on the ``civic_svc`` pool.
 
 May import only ``civic.domain``, ``civic.adapters``, ``citypulse_common`` and
 ``worker.runtime`` (import-linter contract 5).
@@ -17,6 +17,7 @@ from civic.adapters.media_inspector import S3MediaInspector
 from civic.adapters.notify_publisher import RedisCivicNotifier
 from civic.adapters.receipt_store import RedisReceiptStore
 from worker.civic.intake import DEFAULT_CONCURRENCY, IntakeDeps, build_intake_consumer
+from worker.civic.timers import TimerSettings, build_timers
 from worker.runtime import Registry
 
 CONCURRENCY_ENV = "CIVIC_INTAKE_CONCURRENCY"
@@ -38,10 +39,11 @@ def intake_concurrency(env: Mapping[str, str]) -> int:
 
 def register(registry: Registry, settings: BaseServiceSettings) -> None:
     """Add this module's consumers and timers to ``registry``."""
+    notifier = RedisCivicNotifier(registry.redis)
     deps = IntakeDeps(
         receipts=RedisReceiptStore(registry.redis),
         media=S3MediaInspector(storage_client(settings), settings.media_bucket),
-        notifier=RedisCivicNotifier(registry.redis),
+        notifier=notifier,
     )
     registry.add_consumer(
         build_intake_consumer(
@@ -50,6 +52,8 @@ def register(registry: Registry, settings: BaseServiceSettings) -> None:
             repository=SqlIntakeRepository(registry.engine),
         )
     )
+    for timer in build_timers(registry.engine, notifier, TimerSettings.from_env(os.environ)):
+        registry.add_timer(timer)
 
 
 __all__ = ["CONCURRENCY_ENV", "intake_concurrency", "register"]

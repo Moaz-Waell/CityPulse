@@ -27,6 +27,7 @@ from civic.domain.access import (
 )
 from civic.domain.assignment_service import AssignmentService
 from civic.domain.categories import CategoryService, ZoneReader
+from civic.domain.feedback_service import FeedbackService
 from civic.domain.intake_service import IntakeService, ReceiptQueryService
 from civic.domain.media_rules import MediaUploadService
 from civic.domain.ticket_reads import TicketReadService
@@ -41,6 +42,7 @@ MEDIA_SERVICE_ATTR = "civic_media"
 ASSIGNMENT_SERVICE_ATTR = "civic_assignments"  # P5-01
 WORK_ORDER_SERVICE_ATTR = "civic_work_orders"  # P5-01
 CREW_READER_ATTR = "civic_crews"  # P5-01
+FEEDBACK_SERVICE_ATTR = "civic_feedback"  # P5-02
 
 TITLES = {
     access.AUTH_ROLE_FORBIDDEN: "Not allowed for your role",
@@ -126,6 +128,11 @@ def get_work_order_service(request: Request) -> WorkOrderService:
 
 def get_crew_reader(request: Request) -> CrewReader:
     service: CrewReader = _get(request, CREW_READER_ATTR)
+    return service
+
+
+def get_feedback_service(request: Request) -> FeedbackService:
+    service: FeedbackService = _get(request, FEEDBACK_SERVICE_ATTR)
     return service
 
 
