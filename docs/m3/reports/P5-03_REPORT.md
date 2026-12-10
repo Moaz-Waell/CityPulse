@@ -95,13 +95,19 @@ $ flutter test --tags golden test/features/crew_work_orders     (main checkout, 
 ```
 Reuse of civic_report helpers (adjustment 4): the presentation layer imports `civicCategoriesProvider`, `ReportMessages` (category name/icon, status badge) and `CivicCategory`, all read-only. `check_layers.sh` passes, and nothing in `civic_report/**` was edited. The domain uses its own `ticketRefFor`, so `crew_work_orders/domain` imports nothing from another feature.
 
-### 4c. PR CI (#55, https://github.com/Moaz-Waell/CityPulse/pull/55, head `d6f5796`)
+### 4c. PR CI (#55, https://github.com/Moaz-Waell/CityPulse/pull/55)
+After the 2026-12-10 rebase on `4093323` (head `1e60fde`):
+
 | Check | Result | Time |
 |---|---|---|
-| mobile | ✅ pass | 8m4s |
-| agent-docs | ✅ pass | 7s |
-| protected-docs | ✅ pass | 8s |
-| no-ai-attribution | ✅ pass | 10s |
+| mobile | ✅ pass (re-run) | 7m27s |
+| agent-docs | ✅ pass | 8s |
+| protected-docs | ✅ pass | 7s |
+| no-ai-attribution | ✅ pass | 8s |
+
+The first `mobile` run (job 149301514685) passed Format, Generate code, Analyze, Layer check and Test, then failed in "Build debug APK": the runner's NDK 28.2.13676358 download was corrupt (`Error reading Zip content from a SeekableByteChannel`, `sdkmanager` exit 1). That is a runner download fault, not a code problem. A re-run of the failed job (149305880886) passed with no change.
+
+First round (2026-12-09, base `81f0cfd`, head `d6f5796`): mobile ✅ 8m4s, agent-docs ✅, protected-docs ✅, no-ai-attribution ✅.
 
 `backend` and `web` did not run (no backend or web file changed).
 
