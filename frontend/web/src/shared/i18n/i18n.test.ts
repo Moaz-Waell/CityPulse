@@ -47,3 +47,21 @@ describe('civic console keys (P3-04)', () => {
     expect(en.civic.table.empty).toBe('No tickets match these filters')
   })
 })
+
+describe('triage and disputes keys (P5-05)', () => {
+  it('names the 5 seeded category codes in English and Arabic', () => {
+    const codes = ['ROADS_PAVEMENT', 'STREET_LIGHTING', 'WATER_SEWAGE', 'WASTE_MANAGEMENT', 'PARKS_PUBLIC']
+    expect(Object.keys(en.civic.categories).sort()).toEqual([...codes].sort())
+    expect(Object.keys(ar.civic.categories).sort()).toEqual([...codes].sort())
+  })
+
+  it('uses the task texts for the R3 and R6 errors and the decision choices', () => {
+    expect(en.triage.problems.ACTIVE_WORK_ORDER_EXISTS).toBe('A crew is already working on this ticket')
+    expect(en.triage.problems.CREW_INACTIVE).toBe('This crew is inactive')
+    expect(en.triage.problems.TICKET_INVALID_TRANSITION).toBe('This ticket changed — refreshed')
+    expect(en.disputes.problems.DISPUTE_ALREADY_DECIDED).toBe('Another manager already decided this dispute')
+    expect(en.disputes.decision.accept).toBe('Accept — reopen the job')
+    expect(en.disputes.decision.reject).toBe('Reject — close the ticket')
+    expect(i18n.t('disputes.badge.label', { count: 3 })).toBe('3 open disputes')
+  })
+})

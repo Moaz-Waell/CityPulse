@@ -16,6 +16,10 @@ tracebacks and uvicorn access lines are covered too. ``configure_logging`` also 
 lines carry the **path only**: the query string is dropped (P3-01 R11), so the ``lat``/``lng`` of
 ``/address/lookup`` and ``/tickets/nearby`` never reach a log.
 
+``botocore`` and ``boto3`` are pinned at ``WARNING`` whatever ``LOG_LEVEL`` is (P4-06 R8): at
+``DEBUG`` they would print every presign canonical request (``X-Amz-*``), headers and credentials
+scope.
+
 Exception: the dev ``ConsoleSmsSender`` prints the OTP on purpose when ``APP_ENV=local``
 (CLAUDE.md §9); it must write through its own explicit channel, not through this formatter.
 """
@@ -145,6 +149,8 @@ class JsonFormatter(logging.Formatter):
 
 _HANDLER_MARK = "_citypulse_handler"
 _UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
+#: Third-party loggers kept at WARNING at any service log level (presign canonical requests).
+QUIET_LOGGERS = ("botocore", "boto3")
 ACCESS_LOGGER = "uvicorn.access"
 #: Position of the request target in uvicorn's access record args
 #: ``(client_addr, method, full_path, http_version, status_code)``.
@@ -201,11 +207,14 @@ def configure_logging(
         uv_logger = logging.getLogger(name)
         uv_logger.handlers.clear()
         uv_logger.propagate = True
+    for name in QUIET_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
     install_path_only_access_log()
 
 
 __all__ = [
     "ACCESS_LOGGER",
+    "QUIET_LOGGERS",
     "REDACTED",
     "SENSITIVE_KEYS",
     "JsonFormatter",

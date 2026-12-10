@@ -51,6 +51,25 @@ void main() {
       expect(find.text('Second'), findsNothing);
     });
 
+    testWidgets('an optional action (e.g. "Open") runs once and closes the toast', (tester) async {
+      final ctx = await host(tester);
+      var opened = 0;
+      CpToast.show(ctx, 'CP-7B1CDEAF is fixed', actionLabel: 'Open', onAction: () => opened++);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(SnackBarAction, 'Open'), findsOneWidget);
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(opened, 1);
+      expect(find.text('CP-7B1CDEAF is fixed'), findsNothing);
+    });
+
+    testWidgets('without an action label there is no action (unchanged default)', (tester) async {
+      final ctx = await host(tester);
+      CpToast.show(ctx, 'Plain', onAction: () {});
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBarAction), findsNothing);
+    });
+
     testWidgets('emergency toasts never auto-dismiss and offer Dismiss', (tester) async {
       final ctx = await host(tester);
       CpToast.show(ctx, 'Help is on the way.', tone: CpToastTone.emergency);

@@ -314,3 +314,53 @@ def test_attach_audio_is_allowed_on_a_final_alert(api: Any) -> None:
     assert response.status_code == 204
     assert api.archive()[-1]["type"] == "AUDIO_ATTACHED"
     assert 0 < api.redis.ttl(f"emergency:alert:{alert_id}") <= 86_400  # TTL kept
+
+
+def _console_frames(pubsub: Any, wait_s: float = 2.0) -> list[dict[str, Any]]:
+    """Console frames published on ``emergency:dispatch`` until ``wait_s`` passes quietly."""
+    frames: list[dict[str, Any]] = []
+    deadline = time.monotonic() + wait_s
+    while time.monotonic() < deadline:
+        message = pubsub.get_message(ignore_subscribe_messages=True, timeout=0.2)
+        if message is None:
+            continue
+        data = json.loads(message["data"])
+        assert data["citizen"] is None  # consoles only: the app is not told
+        assert data["close_citizen"] is None
+        if data["console"] is not None:
+            frames.append(data["console"])
+    return frames
+
+
+def test_attach_audio_tells_the_consoles(api: Any) -> None:
+    """P4-06 R6: an open console drawer refetches on ``alert.updated``, so the attach publishes the
+    existing frame (same builder, ``seq`` of the AUDIO_ATTACHED write).
+    The same key again → no frame."""
+    alert_id = api.new_alert("sara")
+    api.act("dina", alert_id, "acknowledge", {"branch": "AMBULANCE", "sub_type": "UNCONSCIOUS"})
+    key = f"sos/{alert_id}/audio.m4a"
+    path = f"/api/emergency/{alert_id}/audio"
+    pubsub = api.redis.pubsub()
+    pubsub.subscribe("emergency:dispatch")
+    try:
+        pubsub.get_message(timeout=1)  # the subscribe confirmation
+        assert api.client.post(path, json={"key": key}, headers=api.auth("sara")).status_code == 204
+        frames = _console_frames(pubsub)
+        assert frames == [
+            {
+                "type": "alert.updated",
+                "id": alert_id,
+                "status": "ACKNOWLEDGED",
+                "branch": "AMBULANCE",
+                "sub_type": "UNCONSCIOUS",
+                "priority": api.hash(alert_id)["priority"],
+                "handled_by": api.users["dina"].sub,
+                "seq": 3,
+            }
+        ]
+        assert api.hash(alert_id)["seq"] == "3"
+        assert [e["type"] for e in api.archive()][-1] == "AUDIO_ATTACHED"
+        assert api.client.post(path, json={"key": key}, headers=api.auth("sara")).status_code == 204
+        assert _console_frames(pubsub, wait_s=1.0) == []
+    finally:
+        pubsub.close()

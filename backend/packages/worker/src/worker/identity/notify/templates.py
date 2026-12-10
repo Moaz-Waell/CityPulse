@@ -26,6 +26,13 @@ from worker.runtime import PermanentError
 REPORT_ACCEPTED: Final = "REPORT_ACCEPTED"
 REPORT_MERGED: Final = "REPORT_MERGED"
 REPORT_FAILED: Final = "REPORT_FAILED"
+# Phase 5 civic workflow pushes (P5-02, architecture.md §20.6), repeated for the same reason.
+WORK_ORDER_ASSIGNED: Final = "WORK_ORDER_ASSIGNED"
+WORK_ORDER_CANCELLED: Final = "WORK_ORDER_CANCELLED"
+TICKET_RESOLVED: Final = "TICKET_RESOLVED"
+TICKET_REJECTED: Final = "TICKET_REJECTED"
+TICKET_UPDATED: Final = "TICKET_UPDATED"
+DISPUTE_DECIDED: Final = "DISPUTE_DECIDED"
 
 DEFAULT_LANG: Final = "en"
 LANGS: Final = frozenset({"en", "ar"})
@@ -119,6 +126,49 @@ REPORT_FAILURE_REASONS: Mapping[str, _Texts] = MappingProxyType(
     }
 )
 
+_DETAILS = _texts("Open the app for details.", "افتح التطبيق لمزيد من التفاصيل.")
+
+#: ``TICKET_UPDATED`` body by the ticket's new ``status`` (§20.6 recipients: upvoters; every
+#: subscriber on CLOSED_AUTO).
+TICKET_UPDATE_TEXTS: Mapping[str, _Texts] = MappingProxyType(
+    {
+        "RESOLVED": _texts(
+            "The problem you supported has been fixed.",
+            "تم إصلاح المشكلة التي دعمتها.",
+        ),
+        "CLOSED_VERIFIED": _texts(
+            "The reporter confirmed the repair.",
+            "أكّد صاحب البلاغ إتمام الإصلاح.",
+        ),
+        "CLOSED_AUTO": _texts(
+            "The ticket was closed automatically after 72 hours.",
+            "تم إغلاق البلاغ تلقائيًا بعد 72 ساعة.",
+        ),
+        "REOPENED": _texts(
+            "The ticket was reopened. A crew will return.",
+            "أُعيد فتح البلاغ وسيعود فريق العمل.",
+        ),
+        "CLOSED_BY_MANAGER": _texts(
+            "A manager reviewed the ticket and closed it.",
+            "راجع أحد المديرين البلاغ وأغلقه.",
+        ),
+    }
+)
+
+#: ``DISPUTE_DECIDED`` body by ``decision``.
+DISPUTE_DECISION_TEXTS: Mapping[str, _Texts] = MappingProxyType(
+    {
+        "ACCEPTED": _texts(
+            "Your dispute was accepted. The crew will return.",
+            "تم قبول اعتراضك. سيعود فريق العمل.",
+        ),
+        "REJECTED": _texts(
+            "Your dispute was reviewed and the ticket is closed.",
+            "تمت مراجعة اعتراضك وتم إغلاق البلاغ.",
+        ),
+    }
+)
+
 PUSH_TEMPLATES: Mapping[str, PushTemplate] = MappingProxyType(
     {
         KYC_VERIFIED: PushTemplate(
@@ -146,6 +196,44 @@ PUSH_TEMPLATES: Mapping[str, PushTemplate] = MappingProxyType(
             title=_texts("Report not sent", "لم يتم إرسال البلاغ"),
             body=_TRY_AGAIN,
             body_by=("failure_code", REPORT_FAILURE_REASONS),
+        ),
+        WORK_ORDER_ASSIGNED: PushTemplate(
+            title=_texts("New job {ticket_ref}", "مهمة جديدة {ticket_ref}"),
+            body=_texts("Open it to see the location.", "افتحها لمعرفة الموقع."),
+        ),
+        WORK_ORDER_CANCELLED: PushTemplate(
+            title=_texts(
+                "Job {ticket_ref} was moved to another crew",
+                "تم نقل المهمة {ticket_ref} إلى فريق آخر",
+            ),
+            body=_texts("It is no longer on your list.", "لم تعد ضمن قائمة مهامك."),
+        ),
+        TICKET_RESOLVED: PushTemplate(
+            title=_texts(
+                "{ticket_ref} is fixed — please check",
+                "تم إصلاح {ticket_ref} — يرجى التحقق",
+            ),
+            body=_texts(
+                "Confirm and rate, or dispute within 72 hours.",
+                "أكّد الإصلاح وقيّمه، أو قدّم اعتراضًا خلال 72 ساعة.",
+            ),
+        ),
+        TICKET_REJECTED: PushTemplate(
+            title=_texts("{ticket_ref} was not accepted", "لم يتم قبول البلاغ {ticket_ref}"),
+            body=_texts("Open the app to see the reason.", "افتح التطبيق لمعرفة السبب."),
+        ),
+        TICKET_UPDATED: PushTemplate(
+            title=_texts("{ticket_ref} updated", "تحديث على البلاغ {ticket_ref}"),
+            body=_DETAILS,
+            body_by=("status", TICKET_UPDATE_TEXTS),
+        ),
+        DISPUTE_DECIDED: PushTemplate(
+            title=_texts(
+                "Decision on your dispute about {ticket_ref}",
+                "قرار بشأن اعتراضك على {ticket_ref}",
+            ),
+            body=_DETAILS,
+            body_by=("decision", DISPUTE_DECISION_TEXTS),
         ),
     }
 )
@@ -198,6 +286,8 @@ def is_otp_template(name: str) -> bool:
 
 
 __all__ = [
+    "DISPUTE_DECIDED",
+    "DISPUTE_DECISION_TEXTS",
     "KYC_REJECTION_REASONS",
     "PUSH_TEMPLATES",
     "REPORT_ACCEPTED",
@@ -205,6 +295,12 @@ __all__ = [
     "REPORT_FAILURE_REASONS",
     "REPORT_MERGED",
     "SMS_TEMPLATES",
+    "TICKET_REJECTED",
+    "TICKET_RESOLVED",
+    "TICKET_UPDATED",
+    "TICKET_UPDATE_TEXTS",
+    "WORK_ORDER_ASSIGNED",
+    "WORK_ORDER_CANCELLED",
     "PushTemplate",
     "RenderedPush",
     "TemplateError",

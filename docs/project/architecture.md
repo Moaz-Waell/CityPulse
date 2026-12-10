@@ -659,12 +659,13 @@ Phase 4 merged to `dev` as P4-01 A (#40) → P4-01 B (#41) → P3-06 (#42) → P
 | RINGING deadline | 30 s counted from `call_requested_at` (no extra field) | P4-03 §9 |
 | "Connected from both sides" | Kept in the emergency process memory (one container in M3); replicas would need a hash field | P4-03 §6 |
 | Early call frames | Frames for a call can reach the console before the `202` of `POST /{id}/call`; the console buffers frames for that alert while the POST is in flight and replays them once the `202` names the call; a call that already ended sends no offer/ICE/hangup and releases the mic | P4-04 fix `96a590d` |
-| Kernel call messages (**P4-06**) | `call_state.request` emits `call.updated` QUEUED to every console; every terminal transition sends `call.hangup {reason}` to each side that did not end the call; a relayed `call.reject` counts as the citizen's hangup. Until P4-06 merges, `CallService` adds these messages itself | P4-03 §9 |
+| Kernel call messages (as built in **P4-06**, PR #54) | `call_state` emits every call message itself, once per transition: `request` → `call.updated` QUEUED to every console, then `call.incoming` to the app; `hangup(…, by=Side)` → `call.hangup {call_id, reason}` to the side that did not hang up; `rejected` → the citizen's `call.reject` to the call's dispatcher (counts as the citizen's hangup, no `call.hangup`); `expire` and `end_for_final` → `call.hangup` to both sides. `call_state.timeline_only(change)` applies the fake-voice rule on **every** path (call requests, timeline ticks and lifecycle close/false-alarm/cancel). `CallService` relays only `offer`/`answer`/`ice`. `LifecycleService` logs `call status` (`emergency_id`, `call_id`, `status`, `reason`) once, after the `MULTI` that ended a call | P4-03 §9, P4-06 §1/§9 |
+| Voice note attach (**P4-06**) | `POST /{id}/audio` publishes the usual `alert.updated` frame (consoles only, same builder, `seq` from the `AUDIO_ATTACHED` write); no new event or frame type. An open drawer refetches `GET /{id}` and shows the clip | P4-06 R6 |
 | `VOICE_PROVIDER=fake` | The app gets no `call.incoming`; consoles see only the `call.updated` timeline | P4-03 |
 | Incoming call on the app | Opens the SOS status screen from any tab | P4-05 fix `be97438` |
 | Foreground service (app) | Starts when the SOS attempt **begins** ("Sending your SOS…"), stops if the attempt is refused; never set `stopWithTask` in `ForegroundTaskOptions` — the manifest's `android:stopWithTask="true"` is the only switch (swipe away stops tracking, switching apps does not) | P4-05 D2, fix `a3d0ded` |
-| SOS retry cap (**P4-06**) | The mobile SOS send flow waits `min(max(back-off, Retry-After), 10 s)`; every other client keeps the §18 30 s cap | P4-05 §6 #8 |
-| Gateway WebSocket limit (**P4-06**) | Zone `ws_ip` `60r/m`, `burst=20 nodelay`, per client IP (was `10r/m` burst 5): local demos run the console, the app and the simulator behind one IP. Over the limit → `429` (clients back off) | P4-04 §6 |
+| SOS retry cap (P4-06, PR #54) | The mobile SOS send flow waits `min(max(back-off, Retry-After), 10 s)`; every other client keeps the §18 30 s cap | P4-05 §6 #8 |
+| Gateway WebSocket limit (P4-06, PR #54) | Zone `ws_ip` `60r/m`, `burst=20 nodelay`, per client IP (was `10r/m` burst 5): local demos run the console, the app and the simulator behind one IP. Over the limit → `429` (clients back off) | P4-04 §6 |
 | 8 GB laptops | David **and Youstina**: offline checks only when a task needs the emulator; Moaz or Shahd runs the live check (D-M3-22) | 2026-12-08 |
 | Measured (Moaz laptop, 2026-12-08) | Console `position` p95 19.4 ms (P4-02); archive lag median 14.2 ms (P4-03); alert visible on the console 1–9 ms after the `201` (P4-04); on-device `201` 325 ms after the panic hold, emulator over `adb reverse` (P4-05) | reports §4 |
 
@@ -772,3 +773,105 @@ No push to the user who made the change. TRIAGED / ASSIGNED / EN_ROUTE / IN_PROG
 
 ### 20.8 Settings
 Civic service: none new (50 m and 10 min are domain constants `GEOFENCE_M = 50`, `PHOTO_MAX_AGE_S = 600`). Worker: `CIVIC_AUTO_CLOSE_INTERVAL_S` 300 · `CIVIC_AUTO_CLOSE_AFTER_S` 259200 · `CIVIC_MV_REFRESH_INTERVAL_S` 300 (in `.env.example` and the worker env in `compose.yaml`).
+
+### 20.9 Phase 5 as-built (Gate G6 waived by the team — D-M3-32)
+
+Phase 5 merged to `dev` as P5-01 A (#52) → P5-01 B (#53) → P4-06 (#54) → P5-02 (#56) → P5-05 (#57) → P5-03 (#55) → P5-04 (#58) → P5-03 AC5 report (#59). No Alembic revision. No new table, column, enum, endpoint, state or error code. Each PR passed its unit, integration and lint checks and a live check (P5-01 B4b, P5-02 §4b, P5-03 AC2–AC5 by Moaz, P5-04 §4b by Shahd, P5-05 §4b by Shahd), so the team skipped the separate clean-clone G6 run (2026-12-10). The clean-clone demo rehearsal is in P7-01.
+
+| Topic | As built / decided | Source |
+|---|---|---|
+| Template sets | The 6 Phase 5 names live in `WORKFLOW_TEMPLATES`; `ALL_TEMPLATES = TEMPLATES \| WORKFLOW_TEMPLATES`. The worker registry test asserts `set(PUSH_TEMPLATES) >= ALL_TEMPLATES` | P5-01 §6 #3, P5-02 R7 |
+| Assignment `dedupe_key` | `"{template}:{work_order_id}:{user_id}"` for the first assignment **and** for reassign (confirmed) | P5-01 §6 #2 |
+| `pushes_for_move(…, decision=…)` | Raises `ValueError` unless the decision matches the target (`ACCEPTED`↔REOPENED, `REJECTED`↔CLOSED_BY_MANAGER); only `POST /disputes/{id}/decision` passes it, with the mapped value | P5-01 §6 #1, P5-02 §1 |
+| Lock order | Ticket `FOR UPDATE` first, then the work order `FOR UPDATE`. Crew actions read the work order unlocked for the crew check (`403 NOT_ASSIGNED_CREW`, also for an unknown id), then lock the ticket and re-read the work order | P5-01 B1 |
+| Geofence value | 50 m compared unrounded in PostGIS; `distance_m` and the text are rounded to 1 decimal, so "50.0 m (limit 50 m)" can appear. Clients show the server's number | P5-01 B6 #3 |
+| `TicketDetailOut.work_order` | Optional in OpenAPI (always present in responses); clients treat a missing key as `null` | P5-01 B6 #2 |
+| Feedback check order | DTOs check types and required fields only; ranges (ratings 1–5, comment ≤ 500, reason 1–500) and the media key are checked by the use case **after** `404`/`403`. A body with a wrong type still answers `422` first | P5-02 §1, §6 #2 |
+| Dispute history row | `reason = NULL`; the citizen's text lives only in `disputes.reason` (upvoters reading the history never see it). The decision row carries the manager's reason. Kept as built | P5-02 §6 #4 |
+| Auto-close run | A database error ends the run (logged by class name); the rest are taken next interval. Push texts say "72 hours" also with the demo value `CIVIC_AUTO_CLOSE_AFTER_S=120` | P5-02 §6 #3, #5 |
+| Lost-response rule (clients) | Confirm, dispute and crew actions carry no `Idempotency-Key`. A **resend** answered `409 TICKET_INVALID_TRANSITION` whose `current_status` equals the action's target counts as success (crew: EN_ROUTE / IN_PROGRESS / RESOLVED; citizen: CLOSED_VERIFIED / DISPUTED_ESCALATED). For disputes a resend answered `409 DISPUTE_EXISTS` also counts. On a first send both stay errors | P5-03 §1, P5-04 §9 |
+| Crew list refresh | `/crew` refreshes on open, pull-to-refresh, every 30 s while the route is on top and the app is in the foreground, and when the route comes back on top. A missing id after a cold start waits for the first `mine`, refetches once, then shows "This job is no longer assigned to your crew" | P5-03 §1, §10 |
+| Completion fix | Newest fix older than 10 s → race the next stream fix against a one-shot fix for up to 5 s; none → "Waiting for GPS…", nothing sent | P5-03 §1 |
+| Push taps | A tap while the session is restoring (or signed out) is held and opened after restore / sign-in if the role allows it. Crew pushes route with `Routes.crewWorkOrder(id)` / `Routes.crew` | P5-04 §1, §9 |
+| `CpRatingStars` | Speed end labels "Very slow" / "Very fast"; quality end labels "Very poor" / "Excellent" | P5-04 §9 |
+| `CpBeforeAfter` | Shows capture **time** only, no "distance from pin": `PhotoOut` has no capture position (both clients). Web disputes use 3 panes (Before, After, Citizen's photo in an orange frame); a card list refetches **once** on an image error, after that a failing photo shows "Photo not available" | P5-04 §9, P5-05 §9 |
+| Suggested crews (web) | Active crews ordered: same department **and** zone → same department, other zones → others (same zone first); inactive crews last, in their own "Inactive" section, disabled | P5-05 §9 (replaces the §20.7 wording) |
+| Dispute toasts | When one poll finds several new disputes, only the newest gets a toast; every new id is still counted, none toasts twice | P5-05 §6 #2 |
+| Console error UX | `TICKET_INVALID_TRANSITION` / `TICKET_NOT_FOUND` (triage) and `DISPUTE_ALREADY_DECIDED` / `TICKET_INVALID_TRANSITION` / `NOT_FOUND` (decision) close the dialog, reload and toast. `ACTIVE_WORK_ORDER_EXISTS` (reload) and `CREW_INACTIVE` (crews reloaded) stay inline in the assign dialog | P5-05 §9 |
+| Measured | Integration suite 74 passed (P5-02); backend 2 018 passed (P5-02); mobile 1 039 tests (P5-04); web 607 tests (P5-05). Live: assignment → completion → confirm through the gateway with the emulator 10 m / 80 m from the pin (P5-03 AC2–AC3) | reports §4 |
+
+### 20.10 Phase 5 follow-ups (M4 technical debt unless a later task takes them)
+| # | Item | Source | Taken by |
+|---|---|---|---|
+| 1 | Two civic timing tests flake on loaded Windows laptops: `test_redis_down_second_intake_is_fast_and_leaves_no_future` (< 0.1 s) and `test_fifty_timed_out_reads_leak_no_connection` | P5-01 B6 #1, P4-06 §6 #1 | **P6-05** |
+| 2 | `kyc_status_screen` push filter → `event.isKyc` (unknown future templates must not reach the KYC toast) | P5-04 §6 #1 | P7-05 |
+| 3 | `CpMap` `onStyleLoaded` pass-through, then the crew's own position on the work-order map | P5-03 §6 #1, §9 | M4 debt |
+| 4 | Capture position on `PhotoOut` (distance from pin on before/after) — a contract change | P5-04 §9, P5-05 §6 #1 | M4 debt |
+| 5 | `Idempotency-Key` on confirm / dispute / crew actions instead of the client lost-response rule | §20.9 | M4 debt |
+| 6 | Lost-response memory survives closing the confirm sheet | P5-04 §6 #2 | M4 debt |
+| 7 | Unused web keys `pages.triage.empty*`, `pages.disputes.empty*` | P5-05 §6 #4 | **P6-02** (i18n clean-up) |
+| 8 | Notification-permission check on the demo device | P5-04 §6 #4 | P7-01 runbook |
+| 9 | Language switch in the app (only in the debug Design kit today) | P5-04 §6 #5 | M4 debt (console switch: **P6-02**) |
+
+---
+
+## 21. Phase 6 admin, analytics & hardening contract (kickoff, 2026-12-10 — D-M3-33)
+
+Fills the gaps SAD Table 4.4 leaves for FR-14 and QA 5.5 ("GET/POST/PATCH `/departments`, `/categories`, `/zones`, `/crews`, `/crews/{id}/members`; no deletes, rows set `is_active = false`; `409 CODE_ALREADY_EXISTS`, `422 INVALID_GEOMETRY`" and the three `/analytics/*` rows). **No new table, column, enum, state or error code. One route is added: `DELETE /crews/{id}/members/{user_id}`** (a membership is a join row with no history of its own; see the design-change log). All routes below are in civic, tag `Admin & Analytics`, MANAGER only unless written otherwise.
+
+### 21.1 Config writes (P6-01)
+**Common rules**
+- Bodies are `extra="forbid"`; strings are trimmed; `name` 1–80 characters; `display_name` 1–120. A `PATCH` with no field → `422 VALIDATION_FAILED`.
+- `code` (departments, categories): `^[A-Z][A-Z0-9_]{1,39}$`, set on create, **never changed** (clients key i18n on it). A duplicate code, or a unique violation in a race → `409 CODE_ALREADY_EXISTS` (detail names the code).
+- Unknown id in the path → `404 NOT_FOUND`. A referenced `department_id` / `zone_id` that does not exist → `422 VALIDATION_FAILED` with `errors[].field` (inactive rows may be referenced).
+- No `DELETE` on departments, categories, zones or crews: `PATCH {is_active: false}` deactivates. Existing tickets, work orders and history never change because of a config write.
+- Every successful write adds one `civic.audit_log` row in the same transaction: `action` `CONFIG_CREATED` / `CONFIG_UPDATED` / `CREW_MEMBER_ADDED` / `CREW_MEMBER_UPDATED` / `CREW_MEMBER_REMOVED`; `target_type` `department` / `category` / `zone` / `crew` / `crew_member`; `target_id` the id (`"{crew_id}:{user_id}"` for members); `details` = `{fields: [changed field names], is_active?}`. Never a name, a `display_name` or a geometry in `details`.
+- Category cache: D5-2 unchanged (60 s TTL, no explicit clear). A new or changed category reaches `GET /categories` within ≤ 60 s — this is the QA 5.5 measurement (P7-03).
+
+| Endpoint | Rules | Success |
+|---|---|---|
+| `GET /departments` | All, ordered by `id` | `200 [DepartmentOut]` |
+| `POST /departments` `{code, name}` | as above | `201 DepartmentOut` |
+| `PATCH /departments/{id}` `{name?, is_active?}` | Deactivating a department hides its categories from `GET /categories` and intake rejects them (already true) | `200 DepartmentOut` |
+| `GET /categories` | **Any role, unchanged:** active categories of active departments only (P6-01 fixes the catalog query to `c.is_active AND d.is_active`, matching intake), cached 60 s | `200 [CategoryOut]` |
+| `GET /categories?include_inactive=true` | MANAGER only (others → `403 AUTH_ROLE_FORBIDDEN`); every category, ordered by `sort_order`, `id`; read from PostgreSQL, not the cache | `200 [CategoryOut]` |
+| `POST /categories` `{code, name, department_id, sla_hours, sort_order?}` | `sla_hours` 1–720; `sort_order` 0–32 767, default `max(sort_order) + 1` | `201 CategoryOut` |
+| `PATCH /categories/{id}` `{name?, department_id?, sla_hours?, sort_order?, is_active?}` | — | `200 CategoryOut` |
+| `GET /zones` | unchanged | `200 [ZoneOut]` |
+| `POST /zones` `{name, boundary}` | Boundary rules below | `201 ZoneOut` |
+| `PATCH /zones/{id}` `{name?, boundary?, is_active?}` | A new boundary does **not** re-zone existing tickets | `200 ZoneOut` |
+| `GET /crews` | unchanged | `200 [CrewOut]` |
+| `POST /crews` `{name, zone_id, department_id}` | — | `201 CrewOut` |
+| `PATCH /crews/{id}` `{name?, zone_id?, department_id?, is_active?}` | Inactive → no new assignment (`422 CREW_INACTIVE`, §20.3); its `ACTIVE` work orders continue | `200 CrewOut` |
+| `GET /crews/{id}/members` | Unknown crew → `404 NOT_FOUND`; ordered by `is_lead` desc, `joined_at` | `200 [CrewMemberOut]` |
+| `POST /crews/{id}/members` `{user_id, display_name, is_lead?}` | New member → `201`. Already a member → `200` with `display_name` / `is_lead` updated when given (audit `CREW_MEMBER_UPDATED` only if something changed). Civic cannot check the user's role (rule 6): the console offers only WORKER staff from `GET /api/identity/staff?role=WORKER` and copies `full_name` into `display_name`. A user may be in several crews | `201` / `200 CrewMemberOut` |
+| `DELETE /crews/{id}/members/{user_id}` | Not a member → `404 NOT_FOUND`. The worker loses that crew's work orders at the next `GET /work-orders/mine` and gets `403 NOT_ASSIGNED_CREW` on them | `204` |
+
+Shapes: `DepartmentOut = {id, code, name, is_active, created_at}`. `CategoryOut` (additive) `= {id, code, name, department_id, sla_hours, sort_order, is_active}`. `ZoneOut` and `CrewOut` unchanged. `CrewMemberOut = {crew_id, user_id, display_name, is_lead, joined_at}`.
+
+**Zone boundary (`422 INVALID_GEOMETRY`, `errors[].field` = `boundary`):** GeoJSON `Polygon` with **one** ring (no holes in M3); ring closed (first = last position); 4–500 positions; each `[lng, lat]` with `lng` −180..180, `lat` −90..90; PostGIS `ST_IsValid` true and area > 0. Overlapping zones are allowed: intake picks the lowest active `id` that covers the point (as built, §18).
+
+### 21.2 Analytics (P6-01, FR-14)
+**Common rules:** `from` / `to` are ISO 8601 with an offset or `Z`. Defaults: `to` = now, `from` = `to` − 30 days. `from ≥ to` → `422` (field `from`); window > 90 days → `422` (field `from`), both `VALIDATION_FAILED`. Each query runs with `SET LOCAL statement_timeout = '5s'`; a timeout or a lost database → `503 SERVICE_UNAVAILABLE` (`retryable: true`). The views are refreshed every 5 min (§20.5), so numbers can be up to 5 min old; clients say so.
+
+| Endpoint | Rules | Success |
+|---|---|---|
+| `GET /analytics/heatmap?category_id&from&to&bbox` | `bbox` = `min_lng,min_lat,max_lng,max_lat` (4 numbers, valid ranges, min < max; else `422`, field `bbox`). **No `from`/`to`** → read `mv_defect_heatmap` ("open now", `source: "view"`). **`from` or `to` given** → live query on `civic.tickets` with the view's open statuses and grid, `created_at` in `[from, to)` ("open now, reported in the window", `source: "live"`, D-M3-24). Without `category_id` the cells are summed across categories (`category_id: null`); an unknown `category_id` → empty collection. At most 5 000 features, largest `open_count` first; `truncated: true` when cut | `200` GeoJSON `FeatureCollection` |
+| `GET /analytics/response-times?group_by=crew\|category&from&to` | `group_by` required (`crew` or `category`, else `422`). Rows from `mv_response_times` with `resolved_at` in `[from, to)`; `p50` / `p90` = `percentile_cont` of `minutes_to_resolve`, 1 decimal; groups with no rows omitted; ordered by `group` | `200 {rows: [{group, p50_minutes, p90_minutes, count}], overall}` |
+| `GET /analytics/crew-ratings?from&to` | `ratings` joined to `work_orders` for `crew_id`, `ratings.created_at` in `[from, to)`; averages 2 decimals; crews with no ratings omitted; ordered by `crew_id` | `200 {rows: [{crew_id, avg_speed, avg_quality, count}], overall}` |
+
+- Heatmap feature: `{"type": "Feature", "geometry": {"type": "Point", "coordinates": [lng, lat]}, "properties": {"category_id": 1, "open_count": 3}}`. The point is the grid point of a 0.002° cell (about 190 m × 220 m in Cairo). Foreign members on the collection: `cell_size_deg: 0.002`, `source`, `truncated` (RFC 7946 allows them).
+- `group` is the crew id or the category id (integer); clients take names from `GET /crews` and `GET /categories?include_inactive=true`. `overall` = the same numbers over all rows (`{p50_minutes, p90_minutes, count}` / `{avg_speed, avg_quality, count}`), or `null` when `count` is 0 — the KPI tiles use it.
+- Response time = from the assignment of a work order to the ticket's first RESOLVED after it (the view's definition, §4.2).
+
+### 21.3 Console (P6-02, P6-03, P6-06)
+- Routes (all MANAGER): `/analytics` (P6-02); `/admin` → redirect to `/admin/departments`; `/admin/departments`, `/admin/categories`, `/admin/zones` (P6-03, which also builds the admin layout and its sub-navigation); `/admin/crews`, `/admin/staff` (P6-06). Public: `/set-password` (P6-06; staff set or reset a password with the OTP `RESET` flow, D-M3-25). Admin sub-pages are registered in `pages/admin/adminRoutes.tsx` (child routes of the guarded `/admin`) and `pages/admin/adminNav.ts` (sub-navigation), both created by P6-03; each task adds only its own lines there and in `app/router.tsx`.
+- Analytics page: KPI row (`CpKpiTile`: open defects = sum of heatmap `open_count`; median response time = `overall.p50_minutes`; average rating = `overall.avg_quality` with speed under it; open disputes = count of `GET /disputes?status=OPEN&limit=100`, `99+`), heatmap on MapLibre with the DS §7 amber ramp (never red) and a category filter, response-time bars by crew or category (p50 bar + p90 marker, minutes), crew-ratings table, period filter (7 / 30 / 90 days) in the URL. Charts are plain SVG/CSS bars (DS §7 rules: no pie, no 3-D, units shown) — **no new chart dependency**.
+- Admin pages: tables (`CpDataTable`) with create / edit dialogs (`CpDialog`) and an Active switch (deactivate asks for confirmation and says what it hides); `code` shown read-only after create. Zones: a map polygon editor built on MapLibre sources/layers (click to add a vertex, drag a vertex, undo, close, clear) plus "paste GeoJSON" — **no draw-plugin dependency**. `INVALID_GEOMETRY` and `CODE_ALREADY_EXISTS` show under the field.
+- Crews & members: crew table + dialogs; member panel lists `GET /crews/{id}/members`, adds from WORKER staff (`GET /api/identity/staff?role=WORKER`, searchable), lead toggle (POST again), remove (DELETE, confirm). Staff page: `GET/POST/PATCH /api/identity/staff` (role change, activate / deactivate). Phone numbers are shown to the manager but never put in a URL, a query key or a log.
+- Console language switch (P6-02, from §18 follow-ups): English / العربية in the header, saved in `localStorage` (`try`/`catch`), sets `lang` and `dir` on `<html>`; every console page must read correctly in RTL.
+
+### 21.4 Hardening and evidence (P6-04, P6-05)
+- **Contract tests (P6-04):** a checked-in table of every SAD Table 4.3–4.5 row plus the M3 additions (ADR-011 call routes, §21 member `DELETE`, `include_inactive`) — method, path, tag, roles, success status, error codes — compared with `docs/api/openapi-*.json`: every row exists with its tag and documents its codes; every route in OpenAPI is in the table.
+- **Security tests (QA 5.3, P6-04):** a role matrix over every route from OpenAPI (no token → `401 AUTH_REQUIRED`, wrong role → `403 AUTH_ROLE_FORBIDDEN`, except the public routes); live checks against the stack: anonymous and tampered/expired presigned access to both buckets → `403`; no phone number, OTP, bearer token, presigned signature or SDP in any container log after the e2e flows; `pg_dump` of `identity_db` holds no plaintext National ID; every Nginx error (`404` unknown `/api/*`, `413` oversized SOS, `429`, `502` with civic stopped) is problem+json. Database: one revision per package revokes `UPDATE`, `DELETE` on the insert-only tables (`audit_log` ×3, `ticket_status_history`, `emergency_status_history`) and every write on `alembic_version` from the runtime logins. Storage: `kyc-private` gets MinIO SSE-S3 (bucket default encryption, KMS key from `make keys`).
+- **End-to-end and resilience (P6-05):** black-box tests through the gateway against the running stack (`make e2e`): civic repair loop to a rating visible in `GET /analytics/crew-ratings`; dispute → manager decision; SOS → console `alert.new` < 1 s → close → archive row; new department + category visible to a citizen within 65 s and usable in a report. Fault tests (`make resilience`): worker `SIGKILL` during 50 reports → 0 lost; PostgreSQL paused 20 s during SOS → `201` within 500 ms and archive catches up; Redis restarted → civic answers `503` within 1 s and recovers; a poison `civic.intake` entry → `.dlq` after 5 deliveries, `make dlq-list` / `make dlq-replay`. Results go to `docs/m3/qa/` and feed M4.

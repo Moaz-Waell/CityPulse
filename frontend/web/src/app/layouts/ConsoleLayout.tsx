@@ -16,6 +16,7 @@ import {
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { DisputesNavBadge } from '@/features/disputes-review'
 import { logout } from '@/shared/auth/authApi'
 import { canOpen, type ConsolePath } from '@/shared/auth/roles'
 import { useSession } from '@/shared/auth/session'
@@ -79,6 +80,8 @@ export function ConsoleLayout() {
                 <>
                   <IconCmp size={16} weight={isActive ? 'fill' : 'regular'} aria-hidden />
                   {t(labelKey)}
+                  {/* R7 (D-M3-31): open-dispute count, polled for a MANAGER only; remounted per user. */}
+                  {to === '/disputes' && user?.role === 'MANAGER' ? <DisputesNavBadge key={user.id} enabled /> : null}
                 </>
               )}
             </NavLink>

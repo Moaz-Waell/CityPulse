@@ -17,7 +17,7 @@ from typing import Any, ClassVar, Protocol
 from uuid import uuid4
 
 from citypulse_common.idempotency import body_hash
-from emergency.domain import events
+from emergency.domain import dispatch, events
 from emergency.domain.alerts import (
     Alert,
     AlertStatus,
@@ -223,7 +223,11 @@ class SosService:
 
     async def attach_audio(self, reporter_id: str, alert_id: str, key: str) -> None:
         """``AUDIO_ATTACHED`` through ``mutate``; allowed on a final alert. Same key twice →
-        no second event."""
+        no second event.
+
+        The same ``mutate`` publishes ``alert.updated`` (the usual frame, ``seq`` of this write) to
+        every console, so an open drawer refetches ``GET /{id}`` and shows the player (P4-06 R6).
+        Consoles only: the app is not told and its sockets are not closed again."""
 
         def attach(alert: Alert) -> Change:
             if alert.reporter_id != reporter_id:
@@ -235,7 +239,13 @@ class SosService:
                 )
             if alert.audio_key == expected:
                 return NO_CHANGE
-            return Change(fields={"audio_key": expected}, events=(events.audio_attached(expected),))
+            change = Change(
+                fields={"audio_key": expected}, events=(events.audio_attached(expected),)
+            )
+            frame = dispatch.alert_updated_frame(change.applied_to(alert))
+            return change.then(
+                Change(messages=(dispatch.DispatchMessage(alert.id, console=frame),))
+            )
 
         await self._store.mutate(alert_id, attach)
 

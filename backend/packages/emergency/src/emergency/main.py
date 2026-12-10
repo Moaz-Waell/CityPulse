@@ -120,11 +120,18 @@ def install_websockets(app: FastAPI, realtime: RealtimeRedis) -> None:
 
 
 def install_services(
-    app: FastAPI, store: RedisAlertStore, history: HistoryReader, signer: AudioSigner
+    app: FastAPI,
+    store: RedisAlertStore,
+    history: HistoryReader,
+    signer: AudioSigner,
+    *,
+    voice_fake: bool = False,
 ) -> None:
-    """P4-01 Part B use cases (``app.state.sos_service``, ``app.state.lifecycle_service``)."""
+    """P4-01 Part B use cases (``app.state.sos_service``, ``app.state.lifecycle_service``).
+    ``voice_fake``: final actions send only ``call.updated`` for an ended call (P4-06)."""
     setattr(app.state, SOS_SERVICE_ATTR, SosService(store, signer))
-    setattr(app.state, LIFECYCLE_SERVICE_ATTR, LifecycleService(store, history, signer))
+    lifecycle_service = LifecycleService(store, history, signer, voice_fake=voice_fake)
+    setattr(app.state, LIFECYCLE_SERVICE_ATTR, lifecycle_service)
 
 
 def install_calls(app: FastAPI, settings: Settings, ice_servers: list[dict[str, Any]]) -> None:
@@ -169,7 +176,13 @@ def create_app(
         realtime = install_realtime(app, settings, client)
         install_websockets(app, realtime)  # P4-02
         reader = history or SqlHistoryReader(settings.database_url)
-        install_services(app, app.state.alert_store, reader, signer or PresignAudioSigner(settings))
+        install_services(
+            app,
+            app.state.alert_store,
+            reader,
+            signer or PresignAudioSigner(settings),
+            voice_fake=settings.voice_provider.value == VoiceMode.FAKE.value,  # P4-06
+        )
         install_calls(app, settings, ice_servers)  # P4-03
         async with AsyncExitStack() as stack:
             if keys is not None:

@@ -19,15 +19,19 @@ from civic.domain.access import (
     CITIZEN,
     Caller,
     CivicError,
+    ConflictError,
     ForbiddenError,
     InvalidInputError,
     NotFoundError,
     UnavailableError,
 )
+from civic.domain.assignment_service import AssignmentService
 from civic.domain.categories import CategoryService, ZoneReader
+from civic.domain.feedback_service import FeedbackService
 from civic.domain.intake_service import IntakeService, ReceiptQueryService
 from civic.domain.media_rules import MediaUploadService
 from civic.domain.ticket_reads import TicketReadService
+from civic.domain.work_orders import CrewReader, WorkOrderService
 
 CATEGORY_SERVICE_ATTR = "civic_categories"
 ZONE_READER_ATTR = "civic_zones"
@@ -35,6 +39,10 @@ INTAKE_SERVICE_ATTR = "civic_intake"
 RECEIPT_SERVICE_ATTR = "civic_receipts"
 TICKET_READS_ATTR = "civic_ticket_reads"
 MEDIA_SERVICE_ATTR = "civic_media"
+ASSIGNMENT_SERVICE_ATTR = "civic_assignments"  # P5-01
+WORK_ORDER_SERVICE_ATTR = "civic_work_orders"  # P5-01
+CREW_READER_ATTR = "civic_crews"  # P5-01
+FEEDBACK_SERVICE_ATTR = "civic_feedback"  # P5-02
 
 TITLES = {
     access.AUTH_ROLE_FORBIDDEN: "Not allowed for your role",
@@ -48,6 +56,14 @@ TITLES = {
     access.SERVICE_UNAVAILABLE: "Service temporarily unavailable",
     access.RECEIPT_NOT_FOUND: "Receipt not found",
     access.TICKET_NOT_FOUND: "Ticket not found",
+    access.NOT_FOUND: "Not found",
+    access.TICKET_INVALID_TRANSITION: "Not possible in the ticket's current status",
+    access.ACTIVE_WORK_ORDER_EXISTS: "The ticket already has an active work order",
+    access.CREW_INACTIVE: "Crew not available",
+    access.OUTSIDE_GEOFENCE: "Photo taken outside the work site",
+    access.PHOTO_TOO_OLD: "Photo is too old",
+    access.DISPUTE_EXISTS: "A dispute already exists",
+    access.DISPUTE_ALREADY_DECIDED: "Dispute already decided",
 }
 
 
@@ -100,6 +116,26 @@ def get_media_service(request: Request) -> MediaUploadService:
     return service
 
 
+def get_assignment_service(request: Request) -> AssignmentService:
+    service: AssignmentService = _get(request, ASSIGNMENT_SERVICE_ATTR)
+    return service
+
+
+def get_work_order_service(request: Request) -> WorkOrderService:
+    service: WorkOrderService = _get(request, WORK_ORDER_SERVICE_ATTR)
+    return service
+
+
+def get_crew_reader(request: Request) -> CrewReader:
+    service: CrewReader = _get(request, CREW_READER_ATTR)
+    return service
+
+
+def get_feedback_service(request: Request) -> FeedbackService:
+    service: FeedbackService = _get(request, FEEDBACK_SERVICE_ATTR)
+    return service
+
+
 # ---------------------------------------------------------------- caller
 def caller_of(principal: Principal) -> Caller:
     return Caller(sub=principal.sub, role=principal.role, kyc_status=principal.kyc_status)
@@ -120,6 +156,8 @@ def _status(exc: CivicError) -> int:
         return 403
     if isinstance(exc, NotFoundError):
         return 404
+    if isinstance(exc, ConflictError):
+        return 409
     if isinstance(exc, InvalidInputError):
         return 422
     if isinstance(exc, UnavailableError):
@@ -146,4 +184,5 @@ async def civic_error_handler(request: Request, exc: Exception) -> JSONResponse:
         retryable=isinstance(exc, UnavailableError),
         headers=headers,
         errors=errors,
+        **exc.extensions,
     )

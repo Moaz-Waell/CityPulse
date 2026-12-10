@@ -111,6 +111,13 @@
     "label": "Map of Cairo"
   },
   "civic": {
+    "categories": {
+      "ROADS_PAVEMENT": "Roads & pavement",
+      "STREET_LIGHTING": "Street lighting",
+      "WATER_SEWAGE": "Water & sewage",
+      "WASTE_MANAGEMENT": "Waste management",
+      "PARKS_PUBLIC": "Parks & public property"
+    },
     "filters": {
       "label": "Ticket filters",
       "status": "Status",
@@ -337,5 +344,177 @@
     "sendFailed": "The call could not be set up over the live feed and was ended.",
     "iceFailed": "The audio connection failed and the call was ended.",
     "setupFailed": "The call could not be set up in this browser."
+  },
+  "triage": {
+    "tabs": {
+      "label": "Ticket queues",
+      "new": "New",
+      "triaged": "Triaged",
+      "reopened": "Reopened",
+      "assigned": "Assigned"
+    },
+    "filters": {
+      "label": "Queue filters",
+      "category": "Category",
+      "allCategories": "All categories",
+      "zone": "Zone",
+      "allZones": "All zones"
+    },
+    "table": {
+      "caption": "Triage queue",
+      "ref": "Ref",
+      "category": "Category",
+      "severity": "Severity",
+      "status": "Status",
+      "zone": "Zone",
+      "upvotes": "Upvotes",
+      "age": "Age",
+      "open": "Open ticket {{ref}}",
+      "empty": "Nothing in this queue",
+      "emptyHelp": "Tickets move here as citizens report them and managers act on them.",
+      "count": "{{count}} loaded",
+      "noZone": "Outside all zones",
+      "loadMore": "Load more",
+      "loading": "Loading tickets…"
+    },
+    "age": {
+      "m": "{{n}} min",
+      "h": "{{n}} h",
+      "d": "{{n}} d"
+    },
+    "drawer": {
+      "loading": "Loading ticket…",
+      "details": "Details",
+      "category": "Category",
+      "severity": "Severity",
+      "upvotes": "Upvotes",
+      "zone": "Zone",
+      "landmark": "Landmark",
+      "noLandmark": "None given",
+      "created": "Reported",
+      "location": "Ticket location",
+      "currentCrew": "Current crew",
+      "noCrew": "No crew yet",
+      "photos": "Photos",
+      "noPhotos": "No photos on this ticket.",
+      "photoAlt": "Photo {{n}} of ticket {{ref}}",
+      "openPhoto": "Open photo {{n}}",
+      "photoMissing": "Photo not available",
+      "photoTitle": "Photo {{n}} of {{count}}",
+      "history": "History",
+      "by": "by {{role}}",
+      "reported": "Reported",
+      "noActions": "No triage action for this status."
+    },
+    "actions": {
+      "triage": "Triage",
+      "reject": "Reject",
+      "assign": "Assign crew",
+      "reassign": "Reassign"
+    },
+    "triageDialog": {
+      "title": "Triage {{ref}}",
+      "severity": "Severity",
+      "note": "Note (optional)",
+      "counter": "{{count}} / 500",
+      "submit": "Save triage",
+      "done": "{{ref}} triaged as {{severity}}"
+    },
+    "rejectDialog": {
+      "title": "Reject {{ref}}",
+      "description": "The citizen is told the report was rejected. This cannot be undone.",
+      "reason": "Reason",
+      "reasonHelp": "Required, up to 500 characters. The citizen sees it.",
+      "counter": "{{count}} / 500",
+      "submit": "Reject ticket",
+      "done": "{{ref}} rejected"
+    },
+    "assignDialog": {
+      "title": "Assign {{ref}}",
+      "titleReassign": "Reassign {{ref}}",
+      "crews": "Crews",
+      "suggested": "Suggested",
+      "department": "Same department",
+      "other": "Other crews",
+      "current": "Current",
+      "inactive": "Inactive",
+      "submit": "Assign",
+      "submitReassign": "Reassign",
+      "loading": "Loading crews…",
+      "noCrews": "No crews yet.",
+      "done": "Assigned to {{crew}}"
+    },
+    "problems": {
+      "ACTIVE_WORK_ORDER_EXISTS": "A crew is already working on this ticket",
+      "CREW_INACTIVE": "This crew is inactive",
+      "TICKET_INVALID_TRANSITION": "This ticket changed — refreshed",
+      "TICKET_NOT_FOUND": "This ticket no longer exists — refreshed",
+      "unavailable": "The service is busy. Wait {{seconds}} s, then try again.",
+      "wait": "Wait {{seconds}} s",
+      "network": "No connection to the server. Check the network and try again.",
+      "generic": "Something went wrong. Try again."
+    }
+  },
+  "disputes": {
+    "filters": {
+      "label": "Dispute status",
+      "OPEN": "Open",
+      "ACCEPTED": "Accepted",
+      "REJECTED": "Rejected"
+    },
+    "list": {
+      "label": "Disputes",
+      "empty": "No disputes here",
+      "emptyHelp": "Disputed repairs waiting for a decision appear here.",
+      "loadMore": "Load more",
+      "loading": "Loading disputes…"
+    },
+    "card": {
+      "crew": "Crew",
+      "unknownCrew": "Crew {{id}}",
+      "reason": "Citizen's reason",
+      "disputed": "Disputed {{age}} ago",
+      "decide": "Decide",
+      "decision": "Manager decision",
+      "title": "Dispute on {{ref}}"
+    },
+    "panes": {
+      "before": "Before",
+      "after": "After (crew)",
+      "dispute": "Citizen's photo",
+      "missing": "Photo not available",
+      "alt": "{{pane}} — photo {{n}}",
+      "open": "Open {{pane}} — photo {{n}}"
+    },
+    "decision": {
+      "title": "Decide the dispute on {{ref}}",
+      "choice": "Decision",
+      "accept": "Accept — reopen the job",
+      "acceptHelp": "The ticket goes back to Triage → Reopened so you can assign a crew",
+      "reject": "Reject — close the ticket",
+      "rejectHelp": "The citizen is told the ticket is closed",
+      "reason": "Reason",
+      "reasonHelp": "Required, up to 500 characters. The citizen sees it.",
+      "counter": "{{count}} / 500",
+      "submit": "Save decision",
+      "accepted": "Dispute accepted — {{ref}} reopened",
+      "rejected": "Dispute rejected — {{ref}} closed",
+      "goToTriage": "Go to Triage"
+    },
+    "problems": {
+      "DISPUTE_ALREADY_DECIDED": "Another manager already decided this dispute",
+      "TICKET_INVALID_TRANSITION": "This ticket changed — refreshed",
+      "NOT_FOUND": "This dispute no longer exists — refreshed",
+      "unavailable": "The service is busy. Wait {{seconds}} s, then try again.",
+      "wait": "Wait {{seconds}} s",
+      "network": "No connection to the server. Check the network and try again.",
+      "generic": "Something went wrong. Try again."
+    },
+    "badge": {
+      "label": "{{count}} open disputes",
+      "labelOne": "1 open dispute",
+      "newDispute": "New dispute on {{ref}}",
+      "review": "Review"
+    }
   }
 }

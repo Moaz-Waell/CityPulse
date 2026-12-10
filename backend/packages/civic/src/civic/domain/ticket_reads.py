@@ -85,10 +85,25 @@ class Photo:
 
 
 @dataclass(frozen=True, slots=True)
+class WorkOrderRef:
+    """The ticket's ``ACTIVE`` work order, else its latest one (§20.3 "ticket detail addition").
+
+    Never ``assigned_by``.
+    """
+
+    id: UUID
+    crew_id: int
+    status: str
+    assigned_at: datetime
+    completed_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
 class TicketDetail:
     ticket: TicketRow
     history: list[HistoryRow]
     photos: list[Photo]
+    work_order: WorkOrderRef | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,6 +227,10 @@ class TicketReader(Protocol):
         """Storage key of the ticket's earliest ``INITIAL`` photo."""
         ...
 
+    async def current_work_order(self, ticket_id: UUID) -> WorkOrderRef | None:
+        """The ``ACTIVE`` work order, else the latest by ``assigned_at``, else ``None``."""
+        ...
+
 
 # ---------------------------------------------------------------- use cases
 def _check_limit(limit: int) -> int:
@@ -294,4 +313,5 @@ class TicketReadService:
                     created_at=row.created_at,
                 )
             )
-        return TicketDetail(ticket=ticket, history=history, photos=photos)
+        work_order = await self._reader.current_work_order(ticket_id)
+        return TicketDetail(ticket=ticket, history=history, photos=photos, work_order=work_order)

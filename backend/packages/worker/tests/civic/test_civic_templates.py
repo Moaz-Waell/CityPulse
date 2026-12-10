@@ -18,7 +18,7 @@ def test_names_match_civic_domain() -> None:
     assert templates.REPORT_ACCEPTED == notifications.REPORT_ACCEPTED
     assert templates.REPORT_MERGED == notifications.REPORT_MERGED
     assert templates.REPORT_FAILED == notifications.REPORT_FAILED
-    assert set(PUSH_TEMPLATES) >= notifications.TEMPLATES
+    assert set(PUSH_TEMPLATES) >= notifications.ALL_TEMPLATES
 
 
 @pytest.mark.parametrize("lang", ["en", "ar"])

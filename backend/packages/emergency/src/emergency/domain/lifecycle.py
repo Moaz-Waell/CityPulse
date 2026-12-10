@@ -3,6 +3,11 @@
 Every state change goes through :meth:`AlertStore.mutate` with the pure state machine. Reads:
 live alerts from Redis; the archive (history, calls, alerts whose hash expired) from PostgreSQL
 through :class:`HistoryReader` (SELECT only, D4-6).
+
+A final action that ends an active call (``call_state.end_for_final``) writes the same
+``call status`` log line as :class:`~emergency.domain.call_service.CallService`, once, after the
+``MULTI`` committed (P4-06 R2). With ``VOICE_PROVIDER=fake`` the change goes through
+:func:`call_state.timeline_only`: consoles see only ``call.updated``, the app no call frame.
 """
 
 from __future__ import annotations
@@ -10,12 +15,21 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from emergency.domain.alerts import Alert, AlertStatus, AlertView, Branch, TrailPoint
+from emergency.domain import call_state
+from emergency.domain.alerts import (
+    Alert,
+    AlertStatus,
+    AlertView,
+    Branch,
+    CallStatus,
+    TrailPoint,
+)
 from emergency.domain.emergency_state_machine import Action, ActionInput, InvalidInput, apply
 from emergency.domain.events import ActorRole
 from emergency.domain.intake import AudioSigner
@@ -23,10 +37,13 @@ from emergency.domain.ports import (
     AlertNotFound,
     AlertStore,
     CallRecord,
+    Change,
     HistoryEntry,
     HistoryQuery,
     HistoryReader,
 )
+
+log = logging.getLogger(__name__)
 
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 100
@@ -105,6 +122,23 @@ def _call_of(alert: Alert) -> CallSummary | None:
     return CallSummary(alert.call_id, alert.call_status.value)
 
 
+def _log_ended_call(before: Alert, change: Change) -> None:
+    """``call status`` (as ``CallService``) when the committed change ended the alert's call.
+    Ids, status and reason only: never SDP, phone or token."""
+    status = change.fields.get("call_status")
+    if status is None or before.call_id is None:
+        return
+    log.info(
+        "call status",
+        extra={
+            "emergency_id": before.id,
+            "call_id": before.call_id,
+            "status": CallStatus(status).value,
+            "reason": call_state.event_reason(change),
+        },
+    )
+
+
 # ------------------------------------------------------------------ service
 class LifecycleService:
     def __init__(
@@ -114,8 +148,10 @@ class LifecycleService:
         signer: AudioSigner,
         *,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        voice_fake: bool = False,
     ) -> None:
         self._store = store
+        self._voice_fake = voice_fake
         self._history = history
         self._signer = signer
         self._clock = clock
@@ -127,9 +163,18 @@ class LifecycleService:
         """Apply ``action``; domain errors propagate (409/403/422/404, 503 ``StoreBusy``)."""
         role = ActorRole.CITIZEN if action is Action.CANCEL else ActorRole.DISPATCHER
         now = self._clock()  # computed once: ``mutate`` may run the function again
-        written = await self._store.mutate(
-            alert_id, lambda alert: apply(alert, action, actor_id, role, body, now)
-        )
+        last: list[tuple[Alert, Change]] = []  # the attempt that committed (fn may re-run)
+
+        def fn(alert: Alert) -> Change:
+            change = apply(alert, action, actor_id, role, body, now)
+            if self._voice_fake:
+                change = call_state.timeline_only(change)
+            last[:] = [(alert, change)]
+            return change
+
+        written = await self._store.mutate(alert_id, fn)
+        if last:
+            _log_ended_call(*last[0])
         return written.to_view()
 
     # --- reads

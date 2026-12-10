@@ -36,6 +36,10 @@ abstract final class Routes {
   /// One ticket; `citypulse://tickets/{ticket_id}` (REPORT_ACCEPTED / REPORT_MERGED push).
   static String ticket(String ticketId) => '/tickets/$ticketId';
 
+  /// `/tickets/:ticketId/dispute` (P5-04): reason → in-app camera → send.
+  static const ticketDisputePattern = '/tickets/:ticketId/dispute';
+  static String ticketDispute(String ticketId) => '/tickets/$ticketId/dispute';
+
   /// Where a VERIFIED citizen may go (besides `/sos`).
   static const List<String> verifiedCitizenRoots = [home, report, tickets];
 
@@ -47,6 +51,15 @@ abstract final class Routes {
   static const sosAlertPattern = '/sos/alert/:alertId';
   static String sosAlert(String alertId) => '/sos/alert/$alertId';
   static const crew = '/crew';
+
+  /// `/crew/work-orders/:workOrderId` (P5-03): one work order;
+  /// `citypulse://work-orders/{work_order_id}` (WORK_ORDER_ASSIGNED push, P5-04).
+  static const crewWorkOrderPattern = '/crew/work-orders/:workOrderId';
+  static String crewWorkOrder(String workOrderId) => '/crew/work-orders/$workOrderId';
+
+  /// `/crew/work-orders/:workOrderId/complete` (P5-03): the completion camera.
+  static const crewCompletionPattern = '/crew/work-orders/:workOrderId/complete';
+  static String crewCompletion(String workOrderId) => '/crew/work-orders/$workOrderId/complete';
   static const staffUseWeb = '/staff-use-web';
 
   /// Debug builds only.

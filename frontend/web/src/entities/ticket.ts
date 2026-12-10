@@ -98,3 +98,68 @@ export function statesForGroups(groups: readonly TicketStatusGroup[]): TicketSta
 export function ticketRef(id: string): string {
   return `CP-${id.replaceAll('-', '').slice(0, 8).toUpperCase()}`
 }
+
+/** Console (manager) actions on a ticket (SAD Table 1.3, architecture §20.2–20.3). */
+export type TicketAction = 'TRIAGE' | 'REJECT' | 'ASSIGN' | 'REASSIGN'
+
+const TICKET_ACTIONS: Readonly<Record<TicketState, readonly TicketAction[]>> = {
+  SUBMITTED: ['TRIAGE', 'REJECT', 'ASSIGN'],
+  TRIAGED: ['REJECT', 'ASSIGN'],
+  ASSIGNED: ['REASSIGN'],
+  EN_ROUTE: [],
+  IN_PROGRESS: [],
+  RESOLVED: [],
+  CLOSED_VERIFIED: [],
+  DISPUTED_ESCALATED: [],
+  REOPENED: ['ASSIGN'],
+  CLOSED_BY_MANAGER: [],
+  CLOSED_AUTO: [],
+  REJECTED: [],
+}
+
+/** The buttons the triage drawer shows for a status (disputes are decided on /disputes). */
+export function allowedTicketActions(state: TicketState): readonly TicketAction[] {
+  return TICKET_ACTIONS[state]
+}
+
+/** List/detail `severity` is typed `string`; anything unknown counts as MEDIUM (the DB default). */
+export function toSeverity(value: string | null | undefined): TicketSeverity {
+  return (TICKET_SEVERITIES as readonly string[]).includes(value ?? '') ? (value as TicketSeverity) : 'MEDIUM'
+}
+
+/** The 5 seeded category codes with an i18n label (`civic.categories.<CODE>`). */
+export const KNOWN_CATEGORY_CODES = [
+  'ROADS_PAVEMENT',
+  'STREET_LIGHTING',
+  'WATER_SEWAGE',
+  'WASTE_MANAGEMENT',
+  'PARKS_PUBLIC',
+] as const
+
+/** i18n key for a category label, or null for an unknown code (show the API `name` then). */
+export function categoryLabelKey(code: string): string | null {
+  return (KNOWN_CATEGORY_CODES as readonly string[]).includes(code) ? `civic.categories.${code}` : null
+}
+
+/** Compact age for tables and cards ("3 h"): minutes below 1 h, hours below 1 day, else days. */
+export function ageParts(iso: string, now: Date = new Date()): { unit: 'm' | 'h' | 'd'; n: number } {
+  const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(iso)) / 60_000))
+  if (minutes < 60) return { unit: 'm', n: minutes }
+  if (minutes < 24 * 60) return { unit: 'h', n: Math.floor(minutes / 60) }
+  return { unit: 'd', n: Math.floor(minutes / (24 * 60)) }
+}
+
+/**
+ * Category name by `code` (P5-05 R4): the i18n label for a seeded code, else the API `name`,
+ * else `#id` while the catalog is not loaded. `translate` is i18next's `t`.
+ */
+export function categoryLabel(
+  translate: (key: string) => string,
+  categories: readonly { id: number; code: string; name: string }[] | undefined,
+  id: number,
+): string {
+  const category = categories?.find((c) => c.id === id)
+  if (!category) return `#${id}`
+  const key = categoryLabelKey(category.code)
+  return key ? translate(key) : category.name
+}
