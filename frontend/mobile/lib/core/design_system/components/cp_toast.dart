@@ -16,7 +16,15 @@ abstract final class CpToast {
   /// Long enough to never time out while the screen is open.
   static const _sticky = Duration(days: 1);
 
-  static void show(BuildContext context, String message, {CpToastTone tone = CpToastTone.info}) {
+  /// [actionLabel] + [onAction] add one action (e.g. "Open") to a
+  /// non-emergency toast; the toast closes when it is tapped.
+  static void show(
+    BuildContext context,
+    String message, {
+    CpToastTone tone = CpToastTone.info,
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
     final c = CpSemanticColors.of(context);
@@ -50,6 +58,8 @@ abstract final class CpToast {
           ),
           action: emergency
               ? SnackBarAction(label: l10n.toastDismiss, textColor: c.onEmergency, onPressed: messenger.hideCurrentSnackBar)
+              : actionLabel != null && onAction != null
+              ? SnackBarAction(label: actionLabel, textColor: c.textInverse, onPressed: onAction)
               : null,
         ),
       );
