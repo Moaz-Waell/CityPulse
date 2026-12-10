@@ -6,7 +6,7 @@
 | Member | Youstina Mamdouh (`YoustinaM`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | `feat/P5-02-civic-feedback` @ `02ef35f` (code), report commits on top |
-| PR | not opened yet (see §4 after the push) |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/56 |
 | Rebased on `origin/dev` at | `81f0cfd` (P4-06, #54; contains P5-01 A #52 and B #53) |
 | Overall status | ✅ Complete (CI results in §4) |
 
@@ -59,7 +59,7 @@
 | AC4 static, no revision | ✅ | ruff, format, mypy, `lint-imports` "9 kept"; no file under `migrations/` |
 | AC5 live | ✅ | §4b (Youstina's laptop, Docker only) |
 | AC6 generated files current | ✅ | regenerated after the final rebase (`origin/dev` = `81f0cfd`) and committed (`02ef35f`) |
-| AC7 PR CI | see §4 | |
+| AC7 PR CI | ✅ | #56: backend, web, agent-docs, protected-docs, no-ai-attribution all pass (§4) |
 
 ## 4. Verification commands — real results
 ```text
@@ -97,7 +97,15 @@ $ docker compose logs worker | grep -E "civic\.(auto_close|refresh_views)" | tai
 (first auto_close run at start: 13:46:20.213Z count 0, duration_ms 27.6)
 ```
 
-**PR CI:** _filled in after the push (below)._
+**PR CI (#56, https://github.com/Moaz-Waell/CityPulse/pull/56, head `f7be295`):**
+| Check | Result | Time |
+|---|---|---|
+| backend | ✅ pass | 4m6s |
+| web | ✅ pass | 57s |
+| agent-docs | ✅ pass | 7s |
+| protected-docs | ✅ pass | 5s |
+| no-ai-attribution | ✅ pass | 11s |
+| Graphify Formal Verification | skipped (external, not configured) | — |
 
 ### 4b. Live verification (AC5) — run by Youstina's agent on her laptop, Docker only (no emulator)
 Stack: `CIVIC_AUTO_CLOSE_AFTER_S=120 CIVIC_AUTO_CLOSE_INTERVAL_S=300 CIVIC_MV_REFRESH_INTERVAL_S=300 docker compose up -d --build` at `3188560`. All requests through the gateway `http://localhost:8080`. RESOLVED tickets come from the real P5-01 flow (not psql). Logins use the member's seed password, read from a local file that was deleted when the run ended. Tokens, presigned URLs and the password were never printed. Phone numbers are masked. The photos are a generated 1×1 JPEG.
