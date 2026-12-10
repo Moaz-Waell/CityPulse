@@ -8,7 +8,7 @@
 | Branch | `feat/P5-03-mobile-crew`, rebased 2026-12-10 (CI run in §4c) |
 | PR | https://github.com/Moaz-Waell/CityPulse/pull/55 |
 | Rebased on `origin/dev` at | `4093323` (P5-05 #57; includes P5-02 #56, P4-06 #54, P5-01 A #52 and B #53). First rebase on 2026-12-09 was at `81f0cfd` |
-| Overall status | ⚠️ Complete with one open item: AC5 pending (after P5-04) |
+| Overall status | ✅ Complete (AC5 checked live on 2026-12-10, after P5-04 #58 was merged) |
 
 ## 1. Summary
 - `/crew` now lists the crew's ACTIVE work orders from `GET /work-orders/mine`, nearest first. It sends the current fix, or no `lat`/`lng` when there is none. The list refreshes on open, on pull-to-refresh, every 30 s while the route is visible and the app is in the foreground, and when the route comes back on top. Each work order is a `CpWorkOrderCard` (category, status badge, distance in tnum or "—", 2-line landmark, `CP-XXXXXXXX` in mono). The empty, error and 503 "Wait N s" states are covered.
@@ -44,7 +44,7 @@
 | `lib/app/router/app_router.dart` | edited | **Crew lines only:** two child routes under `/crew` + 2 imports |
 | `lib/core/l10n/app_en.arb`, `app_ar.arb` | edited | 46 keys `crew*` / `workOrder*` / `completion*` appended at the end |
 | `test/features/crew_work_orders/**` | created | Fakes, harness, 105 tests + 2 local-only goldens (`goldens/crew_completion_mocked.png`, `goldens/crew_list_ar.png`) |
-| `docs/m3/reports/P5-03_REPORT.md`, `docs/m3/reports/assets/P5-03-*.png` | created | This report + 11 screenshots |
+| `docs/m3/reports/P5-03_REPORT.md`, `docs/m3/reports/assets/P5-03-*.png` | created | This report + 12 screenshots (`P5-03-push-cold-start.png` added for AC5 on 2026-12-10) |
 
 `lib/core/design_system/components/cp_photo_capture_tile.dart` is **not edited**. Its completion variant (`cameraOnly` → "In-app camera only", `gpsAccuracyM` → "GPS ± N m") already meets DS §6. It is used on the completion result screen, and `crew_widgets_test.dart` covers it (adjustment 5).
 
@@ -60,7 +60,7 @@
 | AC2 live: list with distance, Start travel → Start work, console updates | ✅ | §4b rows 1–4; `P5-03-list.png` (296 m), `P5-03-detail.png`, `P5-03-web-en-route.png`, `P5-03-web-in-progress.png` |
 | AC3 live: ~80 m → amber → `OUTSIDE_GEOFENCE` with the server's `distance_m`; ~10 m → `200`, RESOLVED, photo in `GET /tickets/{id}` and the web drawer | ✅ | §4b rows 5–8; `P5-03-camera-amber.png`, `P5-03-geofence-error.png` ("You are 79.8 m …"), `P5-03-camera-green.png`, `P5-03-completed.png`, `P5-03-web-resolved.png` |
 | AC4 live: mock provider → shutter disabled; no gallery anywhere | ✅ | §4b row 9: an `adb shell cmd location` test provider **is** reported as mocked on this emulator image (API 37). `P5-03-mock-blocked.png`; nothing was sent (`photos=['INITIAL']`). Gallery: the crew screens import no picker, and `crew_screens_test` asserts no "gallery" text |
-| AC5 cold-start push tap | ⚠️ pending — after P5-04 | §4b row 10. The detail screen already opens from a cold start with only the id (`crew_screens_test`: "cold start with an unknown id"; `crew_controllers_test`: "cold start (from a push): refetches mine") |
+| AC5 cold-start push tap | ✅ | §4b row 10 (2026-12-10, `dev` at `7ce8d52` with P5-04 #58). A tap on the `WORK_ORDER_ASSIGNED` notification with the app process killed opens `/crew/work-orders/{work_order_id}` for the right job; `P5-03-push-cold-start.png`. Unit coverage: `crew_screens_test` "cold start with an unknown id", `crew_controllers_test` "cold start (from a push): refetches mine" |
 | AC6 screenshots, no real names or phones | ✅ | `docs/m3/reports/assets/P5-03-{list,detail,camera-amber,camera-green,geofence-error,completed,mock-blocked,list-ar,web-en-route,web-in-progress,web-resolved}.png`. Seed data only; the console shows roles ("by Field crew"), not names; the photos are an emulated camera scene and a generated grey image |
 | AC7 PR CI green, report written | ✅ | §4c: `mobile`, `agent-docs`, `protected-docs`, `no-ai-attribution` all pass |
 
@@ -127,8 +127,14 @@ Stack: `docker compose up -d --build` from the main repo folder at `81f0cfd` + t
 | 7 | `adb emu geo fix 31.24781 30.06146` (~10 m) → Retake | ✅ green hint "10 m from the reported spot · ± 5 m" | `P5-03-camera-green.png` |
 | 8 | Shutter at ~10 m | ✅ `200`; "Job completed — the citizen will be asked to confirm"; back to the list → empty. `GET /tickets/{id}` → `RESOLVED`, `work_order.status = COMPLETED`, `photos = [INITIAL, COMPLETION]`. Console drawer: "Fixed – confirm?", both photos, history Assigned → Crew en route → In progress → Fixed | `P5-03-completed.png`, `P5-03-web-resolved.png` |
 | 9 | AC4: second job (`CP-CD4999B4`, IN_PROGRESS via API); `adb shell appops set com.android.shell android:mock_location allow`, `cmd location providers add-test-provider gps`, `set-test-provider-enabled gps true`, `set-test-provider-location gps --location 30.05415,31.25563 --accuracy 5` → Complete | ✅ red "Turn off mock location to continue"; shutter disabled; a tap sends nothing (`photos = ['INITIAL']`). Provider removed and the appop set back to `deny` afterwards | `P5-03-mock-blocked.png` |
-| 10 | AC5: `WORK_ORDER_ASSIGNED` notification tap from a cold start | **pending — after P5-04** (P5-04 adds the push route; FCM or Firebase Console test message with the worker's `data` map, app killed first) | — |
+| 10 | AC5 (2026-12-10, `dev` at `7ce8d52`, after P5-04 #58): Sara reports a fresh spot (30.0470, 31.2480) → `ACCEPTED`; Mona triage HIGH → `200 TRIAGED`; assign crew 1 → `201 ACTIVE / ASSIGNED`, ticket `CP-E76C44D0`. The worker logs `push sent (log)`, `template: WORK_ORDER_ASSIGNED` for Omar's user id (`PUSH_PROVIDER=log`). `POST_NOTIFICATIONS` granted; Omar signed in (device token registered); HOME, then `adb shell am kill com.citypulse` → `pidof` empty. A Firebase Console message to Omar's device token with the `data` map below; tap on the notification | ✅ `ActivityTaskManager: START … cmp=com.citypulse/.MainActivity (has extras)` from the notification, `Start proc … for next-top-activity` (new process = cold start); session restored (WORKER) → `GET /work-orders/mine` → `GET /tickets/{id}`; the screen is the crew work-order detail for `CP-E76C44D0` (map, Assigned, history, **Start travel**). The notification was cleared on tap | `P5-03-push-cold-start.png` |
 | 11 | Arabic: `adb shell cmd locale set-app-locales com.citypulse --locales ar` | ✅ the list is RTL, Arabic labels, "0 م", the sign-out icon mirrored | `P5-03-list-ar.png` |
+
+**AC5 notes (row 10).**
+- **Data map.** With `PUSH_PROVIDER=log`, the worker log line names only `template` and `user_id`, so the Firebase Console message used the `data` map the worker builds for FCM. It comes from `worker/identity/notify/handler.py` (`_handle_push`: params + `template` + `deep_link`) and `civic/domain/notifications.py` (`work_order_pushes`, `work_order_link`), filled in with the real work order id:
+  `template=WORK_ORDER_ASSIGNED`, `deep_link=citypulse://work-orders/9b6e7f03-efbc-4b84-b244-ee27123434bd`, `ticket_ref=CP-E76C44D0`, `work_order_id=9b6e7f03-efbc-4b84-b244-ee27123434bd`. Title and body are the server texts: "New job CP-E76C44D0" / "Open it to see the location."
+- **Token.** The device token was read from `identity_db.device_tokens` and given only to the member. It is not in this report, the screenshots or any log.
+- **First try.** The message arrived while the app was killed, and Android started the process only for the FCM broadcast (`FlutterFirebaseMessagingReceiver`). The first tap did not register (the notification stayed in the tray and no activity started). The process was killed again (`am kill`, `pidof` empty) with the notification still in the tray. The second tap opened the detail screen from a cold start, as recorded in row 10.
 
 App log during the run: path templates and status codes only (`HTTP POST /api/civic/work-orders/{id}/completion → 422`). There are no coordinates, keys, URLs or phones (grep for `+20`, `30.06`, `uploads/`: 0 hits).
 
@@ -160,7 +166,7 @@ App log during the run: path templates and status codes only (`HTTP POST /api/ci
 | 5 | Second live ticket `CP-CD4999B4` stays IN_PROGRESS in the local DB | Local data only | `make reset` if wanted |
 
 ## 7. Manual human steps needed
-- [ ] AC5 after P5-04 is merged: tap a `WORK_ORDER_ASSIGNED` notification with the app killed and confirm `/crew/work-orders/{work_order_id}` opens (row 10 of §4b).
+- [x] AC5 after P5-04 is merged: tap a `WORK_ORDER_ASSIGNED` notification with the app killed and confirm `/crew/work-orders/{work_order_id}` opens (row 10 of §4b) — done 2026-12-10.
 - [ ] Live checks on an emulator: start it with `-camera-back emulated` so no real person is in the frame.
 
 ## 8. Contract & architecture checks
