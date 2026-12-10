@@ -79,7 +79,10 @@ def test_civic_registers_intake_consumer(tmp_path: Path, monkeypatch: pytest.Mon
     (intake,) = reg.consumers
     assert intake.concurrency == 6
     assert intake.on_dead is not None
-    assert reg.timers == []
+    assert [(t.name, t.interval_s, t.run_on_start) for t in reg.timers] == [
+        ("civic.auto_close", 300.0, True),
+        ("civic.refresh_views", 300.0, True),
+    ]
 
 
 def test_civic_refuses_a_bad_concurrency(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

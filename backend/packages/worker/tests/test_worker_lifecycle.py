@@ -83,7 +83,13 @@ def test_worker_starts_and_stops_on_signal(tmp_path: Path) -> None:
         # civic.intake (P3-02) + identity: kyc.verify (P2-02) + notify.outbound (P2-03)
         # + emergency.archive (P4-03)
         assert record["consumers"] == 4
-        assert record["timers"] == ["dlq-trim", "emergency.purge_phone"]
+        # + the civic timers (P5-02)
+        assert record["timers"] == [
+            "dlq-trim",
+            "civic.auto_close",
+            "civic.refresh_views",
+            "emergency.purge_phone",
+        ]
 
         time.sleep(0.5)
         assert proc.poll() is None, "worker must keep running until signalled"
