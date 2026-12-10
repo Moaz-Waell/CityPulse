@@ -6,9 +6,9 @@
 | Member | David Atif (`david-atef26`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | `feat/P5-05-web-triage-disputes` @ `214979d` (last code commit; the report commits follow it) |
-| PR | not opened yet (filled in after `gh pr create`) |
+| PR | #57 https://github.com/Moaz-Waell/CityPulse/pull/57 (base `dev`, not merged) |
 | Rebased on `origin/dev` at | `e248c43` (P5-02 merge, #56). `origin/dev` did not move during the task |
-| Overall status | ⚠️ Complete offline (AC1, AC2, AC6 pending CI); AC3–AC5 **pending — live check by Shahd** (D-M3-22, 8 GB rule) |
+| Overall status | ⚠️ Complete offline: AC1, AC2, AC6 ✅ (PR CI green); AC3–AC5 **pending — live check by Shahd** (D-M3-22, 8 GB rule) |
 
 ## 1. Summary
 - **`/triage` (MANAGER, light):**
@@ -75,7 +75,7 @@ All paths are under `frontend/web/`.
 | AC3 live triage → assign → reassign → 409 | ⏳ | **pending — live check by Shahd** (§4b) |
 | AC4 live badge + 3 photos + Accept/Reject | ⏳ | **pending — live check by Shahd** (§4b) |
 | AC5 screenshots | ⏳ | **pending — live check by Shahd** (`docs/m3/reports/assets/P5-05-*`) |
-| AC6 PR CI green, report written | ⏳ | Report written; CI results added in §4 after the PR run |
+| AC6 PR CI green, report written | ✅ | PR #57: `web` ✅ · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅ (§4) |
 
 ## 4. Verification commands — real results
 ```text
@@ -103,7 +103,7 @@ $ npm run build
 ```
 Docker / `make smoke` were **not** run (8 GB laptop, D-M3-22).
 
-**PR CI:** filled in after the PR run.
+**PR CI (PR #57, after the last code push `fbfb469`):** `web` ✅ (1m7s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. Run links: web https://github.com/Moaz-Waell/CityPulse/actions/runs/48575976398 · repo checks https://github.com/Moaz-Waell/CityPulse/actions/runs/48575976646
 
 ### 4b. Live verification by proxy (D-M3-22)
 Run as Mona (`+201000000001` / `SEED_USER_PASSWORD`) at `http://localhost:8080`, light theme, after `docker compose up -d --build && make smoke`. For AC4, `CIVIC_AUTO_CLOSE_AFTER_S` must stay at its default (or ≥ 600), so the RESOLVED ticket isn't auto-closed before it is disputed.
