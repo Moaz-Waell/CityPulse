@@ -5,9 +5,9 @@
 | Task | P5-03 — Mobile field crew: work orders by distance, work-order detail, Start travel / Start work, in-app completion camera with a live geofence (no gallery, fresh GPS fix, mock-location block) |
 | Member | Moaz Wael |
 | Agent / model | Claude Code — Opus 5.5 |
-| Branch | `feat/P5-03-mobile-crew` @ `d6f5796` (CI run below; this CI-results commit follows) |
+| Branch | `feat/P5-03-mobile-crew`, rebased 2026-12-10 (CI run in §4c) |
 | PR | https://github.com/Moaz-Waell/CityPulse/pull/55 |
-| Rebased on `origin/dev` at | `81f0cfd` (P4-06 #54; includes P5-01 A #52 and B #53) |
+| Rebased on `origin/dev` at | `4093323` (P5-05 #57; includes P5-02 #56, P4-06 #54, P5-01 A #52 and B #53). First rebase on 2026-12-09 was at `81f0cfd` |
 | Overall status | ⚠️ Complete with one open item: AC5 pending (after P5-04) |
 
 ## 1. Summary
@@ -66,25 +66,29 @@
 
 ## 4. Verification commands — real results
 ```text
-# Clean worktree of the branch head after `git rebase origin/dev` ("Current branch feat/P5-03-mobile-crew is up to date"),
-# same order as .github/workflows/mobile.yml (format before codegen).
+# 2026-12-10, after `git rebase origin/dev` onto 4093323 (P5-05 #57) — "Successfully rebased", no conflicts.
+# The new dev commits (P5-02 #56 backend/worker, P5-05 #57 web) change no file under frontend/mobile.
+# Clean worktree of the rebased head, same order as .github/workflows/mobile.yml (format before codegen).
 $ cd frontend/mobile && flutter pub get
 Got dependencies!
 
 $ dart format --set-exit-if-changed .
-Formatted 265 files (0 changed) in 5.97 seconds.        (exit 0)
+Formatted 265 files (0 changed) in 4.46 seconds.        (exit 0)
 
 $ dart run build_runner build --delete-conflicting-outputs && flutter gen-l10n
-Built with build_runner/aot in 102s; wrote 104 outputs.
+Built with build_runner/aot in 72s; wrote 104 outputs.
 
 $ flutter analyze
-No issues found!
-
-$ bash tool/check_layers.sh
-check_layers: OK (33 domain files checked)
+No issues found! (ran in 4.8s)
 
 $ flutter test --exclude-tags golden
-01:20 +934: All tests passed!
+00:54 +934: All tests passed!                            (exit 0)
+
+$ bash tool/check_layers.sh
+check_layers: OK (33 domain files checked)               (exit 0)
+
+# Note: in a checkout that already holds generated *.g.dart / l10n files, `dart format .` reports them as
+# "changed" (generated code is not formatted). They are gitignored; CI formats before codegen, as above.
 
 $ flutter test --tags golden test/features/crew_work_orders     (main checkout, local only)
 +2: All tests passed!
@@ -102,6 +106,8 @@ Reuse of civic_report helpers (adjustment 4): the presentation layer imports `ci
 `backend` and `web` did not run (no backend or web file changed).
 
 ### 4b. Live verification (Moaz's laptop: stack + emulator, 2026-12-09)
+AC2–AC4 were done on 2026-12-09 at base `81f0cfd` and were not repeated after the 2026-12-10 rebase. The rebase brought in only P5-02 (backend + worker: confirm/rate, disputes, auto-close) and P5-05 (web console). Neither changes the crew endpoints (`/work-orders/mine`, `/status`, `/completion`) or any mobile file, and the offline suite above is green on the new base. AC5 stays **pending — after P5-04 merge**.
+
 Stack: `docker compose up -d --build` from the main repo folder at `81f0cfd` + this branch's app; `make android-ports`; `flutter run -d emulator-5554 --dart-define-from-file=env/local.json`; emulator `Medium_Phone_API_37.0` started with `-camera-back emulated -camera-front emulated` (the default back camera is the laptop webcam, which showed a person, so that screenshot was deleted and never saved). Tickets were created and assigned through the gateway with seed users (Sara reports, Mona triages + assigns crew 1). The web triage UI (P5-05) is not on `dev` yet. Phones are masked, and tokens and presigned URLs were never printed.
 
 | # | Step | Result | Evidence |
