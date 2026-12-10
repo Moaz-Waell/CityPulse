@@ -5,10 +5,10 @@
 | Task | P5-04 — Mobile citizen feedback: before/after on the ticket, Confirm & rate (speed + quality), Dispute with a fresh in-app photo, Phase 5 push routes, cold-start push tap |
 | Member | Shahd Osama (`shahd-soud`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | `feat/P5-04-mobile-feedback` @ see PR head |
-| PR | not opened yet (filled in by the CI-results commit) |
-| Rebased on `origin/dev` at | `44a1166` (P5-03 #55 merge; dev unchanged at report time — re-checked before push) |
-| Overall status | ✅ Complete (offline + live checks done; CI results added after push) |
+| Branch | `feat/P5-04-mobile-feedback` @ `6b0706e` (CI run) |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/58 (base `dev`, not merged) |
+| Rebased on `origin/dev` at | `44a1166` (P5-03 #55 merge; `git rebase origin/dev` → up to date before push) |
+| Overall status | ✅ Complete (offline, live and PR CI green) |
 
 ## 1. Summary
 - **Ticket detail (R1):** once a `COMPLETION` photo exists the detail shows `CpBeforeAfter` (earliest `INITIAL` vs newest `COMPLETION`, swipe, capture time, "Photo not available", tap = full size). The reporter of a RESOLVED ticket gets the banner "The city says this is fixed. Is it?" + **Confirm & rate** / **Dispute**; an upvoter sees "You're following this report" and no actions.
@@ -62,7 +62,7 @@ No existing router/app test needed a setup change (full suite green with the hol
 | AC4 | ✅ | §4b rows 6–8: Nour (upvoter) sees no actions; worker `TICKET_UPDATED` log line; Firebase Console test message → notification → tap opens T1 |
 | AC5 | ✅ | §4b row 9: app killed, `TICKET_RESOLVED` notification tapped → session restored → T1, not `/home` |
 | AC6 | ✅ | `docs/m3/reports/assets/P5-04-*` (before/after, rating sheet, dispute camera, disputed status, Arabic detail, pushes, web map) — no real names, phone numbers, tokens or passwords |
-| AC7 | ⏳ | filled in by the CI-results commit (§4) |
+| AC7 | ✅ | PR #58 CI: `mobile` ✅ · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅ (§4); report written |
 
 **R7 tests (where):**
 - Domain rules — `test/features/my_tickets/domain/ticket_feedback_test.dart` (canAct for all 12 statuses, rating 1–5 + comment, reason 1–500, before/after pick, caption time).
@@ -86,9 +86,9 @@ bash tool/check_layers.sh                        → check_layers: OK (35 domain
 
 Per area: my_tickets +84 · push_messages +12 · push_launch +9 · cp_feedback_components +10 · cp_feedback +6
 ```
-(After the rebase the sequence is run again; the post-rebase result is in §4 "After rebase" once added.)
+After `git rebase origin/dev` (up to date) the sequence was run again with each exit code checked: pub get 0 · format 0 (0 changed) · build_runner 0 · analyze 0 (No issues found!) · test 0 (+1039: All tests passed!) · check_layers 0.
 
-**PR CI:** pending — added by `docs(mobile): add P5-04 CI results [P5-04]`.
+**PR CI (#58, head `6b0706e`):** `mobile` ✅ (10m52s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅ · Graphify skipped (external app, billing cap; not a required check).
 
 ### 4b. Live verification (Shahd's laptop: stack + emulator, 2026-12-10)
 Setup: `CIVIC_AUTO_CLOSE_AFTER_S=120 docker compose up -d --build` (worker env checked: `120`), `make android-ports`, AVD `citypulse_pixel` started with **`-camera-back emulated`** (synthetic scene, no person in frame), `flutter run -d emulator-5554 --dart-define-from-file=env/local.json`. Test data: T1 = CP-ECE9F6B6, T2 = CP-0362E192, reported by Sara with synthetic BEFORE images (generated JPEGs, no people), Nour upvoted T1 before it resolved, Mona assigned crew 1, Omar started travel/work and completed each with a synthetic AFTER image (API calls, presigned PUT without `Authorization`). Pushes: worker `PUSH_PROVIDER=log` (FCM blocker #10 still open) → Moaz sent Firebase Console test messages with the worker's `data` map to the emulator token.
