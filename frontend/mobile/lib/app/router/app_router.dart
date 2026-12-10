@@ -13,6 +13,7 @@ import 'package:citypulse_mobile/features/civic_report/presentation/screens/repo
 import 'package:citypulse_mobile/features/crew_work_orders/presentation/screens/completion_camera_screen.dart';
 import 'package:citypulse_mobile/features/crew_work_orders/presentation/screens/crew_home_screen.dart';
 import 'package:citypulse_mobile/features/crew_work_orders/presentation/screens/work_order_detail_screen.dart';
+import 'package:citypulse_mobile/features/my_tickets/presentation/screens/dispute_screen.dart';
 import 'package:citypulse_mobile/features/my_tickets/presentation/screens/my_tickets_screen.dart';
 import 'package:citypulse_mobile/features/my_tickets/presentation/screens/ticket_detail_screen.dart';
 import 'package:citypulse_mobile/features/onboarding/account/presentation/screens/signup_screens.dart';
@@ -89,6 +90,13 @@ GoRouter appRouter(Ref ref) {
           GoRoute(
             path: ':ticketId',
             builder: (context, state) => TicketDetailScreen(ticketId: state.pathParameters['ticketId']!),
+            // Dispute flow (P5-04): the detail stays underneath.
+            routes: [
+              GoRoute(
+                path: _child(Routes.ticketDisputePattern),
+                builder: (context, state) => DisputeScreen(ticketId: state.pathParameters['ticketId']!),
+              ),
+            ],
           ),
         ],
       ),

@@ -31,7 +31,7 @@ class MyTicketsState {
 }
 
 /// `GET /tickets/mine` with keyset pages (`next_cursor`), pull to refresh,
-/// and a refresh on every `REPORT_*` push.
+/// and a refresh on every `REPORT_*` and `TICKET_*` push.
 @riverpod
 class MyTicketsController extends _$MyTicketsController {
   int _generation = 0;
@@ -40,7 +40,7 @@ class MyTicketsController extends _$MyTicketsController {
   MyTicketsState build() {
     ref.listen(pushEventsProvider, (_, next) {
       final event = next.value;
-      if (event != null && event.isReport) unawaited(refresh());
+      if (event != null && (event.isReport || event.isTicket)) unawaited(refresh());
     });
     unawaited(Future.microtask(refresh));
     return const MyTicketsState(loading: true);

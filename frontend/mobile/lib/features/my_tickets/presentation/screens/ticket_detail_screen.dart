@@ -10,12 +10,15 @@ import 'package:citypulse_mobile/core/design_system/tokens.g.dart';
 import 'package:citypulse_mobile/core/l10n/gen/app_localizations.dart';
 import 'package:citypulse_mobile/core/network/problem.dart';
 import 'package:citypulse_mobile/core/network/problem_mapper.dart';
+import 'package:citypulse_mobile/core/notifications/push_messages.dart';
 import 'package:citypulse_mobile/features/civic_report/domain/civic_models.dart';
 import 'package:citypulse_mobile/features/civic_report/presentation/controllers/categories_controller.dart';
 import 'package:citypulse_mobile/features/civic_report/presentation/report_messages.dart';
 import 'package:citypulse_mobile/features/my_tickets/domain/my_tickets.dart';
+import 'package:citypulse_mobile/features/my_tickets/domain/ticket_feedback.dart';
 import 'package:citypulse_mobile/features/my_tickets/presentation/controllers/my_tickets_controller.dart';
 import 'package:citypulse_mobile/features/my_tickets/presentation/ticket_labels.dart';
+import 'package:citypulse_mobile/features/my_tickets/presentation/widgets/ticket_feedback_panel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
@@ -31,6 +34,9 @@ final ticketMapBuilderProvider = Provider<Widget Function(BuildContext context, 
 /// `/tickets/:ticketId` (P3-03 R8): photos (swipe), status, map + pin,
 /// landmark, upvotes, history. A storage `403` on a photo refetches the
 /// detail once (fresh presigned URLs); `404 TICKET_NOT_FOUND` → not-found.
+/// P5-04: before/after once a `COMPLETION` photo exists, the reporter's
+/// Confirm & rate / Dispute (or the upvoter's "following" note), and a
+/// reload on a foreground `TICKET_*` push for this ticket.
 class TicketDetailScreen extends ConsumerStatefulWidget {
   const new({required this.ticketId, super.key});
 
@@ -56,6 +62,10 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final detail = ref.watch(ticketDetailProvider(widget.ticketId));
+    ref.listen(pushEventsProvider, (_, next) {
+      final event = next.value;
+      if (event != null && event.isTicket && event.ticketId == widget.ticketId) ref.invalidate(ticketDetailProvider(widget.ticketId));
+    });
 
     final body = switch (detail) {
       AsyncValue(:final value?) => _Detail(detail: value, onPhotoFailed: _photoFailed),
@@ -109,12 +119,15 @@ class _Detail extends ConsumerWidget {
     final categories = ref.watch(civicCategoriesProvider).value;
     final status = ReportMessages.ticketStatus(t.status);
     final photos = detail.photos;
+    final pair = beforeAfter(photos);
     final map = ref.watch(ticketMapBuilderProvider);
 
     return ListView(
       padding: const EdgeInsetsDirectional.all(CpSpace.s4),
       children: [
-        if (photos.isNotEmpty)
+        if (pair != null)
+          TicketBeforeAfter(pair: pair, onImageError: onPhotoFailed)
+        else if (photos.isNotEmpty)
           ClipRRect(
             borderRadius: BorderRadius.circular(CpRadius.md),
             child: AspectRatio(
@@ -139,7 +152,7 @@ class _Detail extends ConsumerWidget {
               ),
             ),
           ),
-        if (photos.length > 1)
+        if (pair == null && photos.length > 1)
           Padding(
             padding: const EdgeInsetsDirectional.only(top: CpSpace.s1),
             child: Text(l10n.ticketsPhotoSwipe(photos.length), style: CpText.of(CpType.caption).copyWith(color: c.textMuted)),
@@ -154,6 +167,7 @@ class _Detail extends ConsumerWidget {
             Text(l10n.ticketsUpvotes(t.upvoteCount), style: CpText.of(CpType.body).copyWith(color: c.textMuted)),
           ],
         ),
+        if (canAct(detail) || isFollower(detail)) ...[const SizedBox(height: CpSpace.s3), TicketFeedbackPanel(detail: detail)],
         if (t.landmarkText != null) ...[
           const SizedBox(height: CpSpace.s3),
           Row(
