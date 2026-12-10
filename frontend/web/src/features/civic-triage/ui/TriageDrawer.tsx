@@ -129,12 +129,13 @@ function DrawerBody({ ticket, categories, zones, refetch, noActions }: BodyProps
   const crews = useCrews(current !== null)
   const crewName = current ? (crews.data?.find((c) => c.id === current.crew_id)?.name ?? `#${current.crew_id}`) : null
 
-  const facts: [string, ReactNode][] = [
+  // Third item: free text typed by a person, shown in its own direction (RTL-safe).
+  const facts: [string, ReactNode, 'auto'?][] = [
     [t('triage.drawer.category'), categoryLabel(t, categories, ticket.category_id)],
     [t('triage.drawer.severity'), t(`civic.severity.${ticket.severity}`, { defaultValue: ticket.severity })],
     [t('triage.drawer.upvotes'), <span className="tnum">{ticket.upvote_count}</span>],
     [t('triage.drawer.zone'), zoneLabel(t, zones, ticket.zone_id)],
-    [t('triage.drawer.landmark'), ticket.landmark_text ?? t('triage.drawer.noLandmark')],
+    [t('triage.drawer.landmark'), ticket.landmark_text ?? t('triage.drawer.noLandmark'), 'auto'],
     [t('triage.drawer.created'), formatDateTime(ticket.created_at, i18n.language)],
     [t('triage.drawer.currentCrew'), crewName ?? t('triage.drawer.noCrew')],
   ]
@@ -145,10 +146,12 @@ function DrawerBody({ ticket, categories, zones, refetch, noActions }: BodyProps
         <CpStatusBadge kind="ticket" status={ticket.status} />
       </div>
       <dl className="grid grid-cols-3 gap-x-3 gap-y-2 text-body">
-        {facts.map(([label, value]) => (
+        {facts.map(([label, value, dir]) => (
           <div key={label} className="contents">
             <dt className="text-caption text-text-muted">{label}</dt>
-            <dd className="col-span-2 text-text">{value}</dd>
+            <dd dir={dir} className="col-span-2 text-text">
+              {value}
+            </dd>
           </div>
         ))}
       </dl>
@@ -269,7 +272,11 @@ function History({ history }: { history: readonly TicketHistoryEntry[] }) {
               {' · '}
               {t('triage.drawer.by', { role: t(`civic.roles.${h.actor_role}`, { defaultValue: h.actor_role }) })}
             </p>
-            {h.reason ? <p className="text-body text-text">{h.reason}</p> : null}
+            {h.reason ? (
+              <p dir="auto" className="text-body text-text">
+                {h.reason}
+              </p>
+            ) : null}
           </li>
         ))}
       </ol>

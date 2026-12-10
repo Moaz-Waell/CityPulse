@@ -89,6 +89,14 @@ describe('disputes list (R5)', () => {
     expect(card.textContent).not.toContain('X-Amz')
   })
 
+  it('free text (citizen reason, decision reason) takes its own direction (dir="auto") in an RTL page', async () => {
+    routeFetch({ list: () => json(page([dispute({ status: 'REJECTED', decision_reason: 'Repair verified on site.' })])) })
+    renderList('/disputes?status=REJECTED')
+    const card = await screen.findByTestId(`dispute-card-${DISPUTE_ID}`)
+    expect(within(card).getByText('<b>The hole is back</b> after one day')).toHaveAttribute('dir', 'auto')
+    expect(within(card).getByText('Repair verified on site.')).toHaveAttribute('dir', 'auto')
+  })
+
   it('a missing dispute photo shows "Photo not available"', async () => {
     routeFetch({ list: () => json(page([dispute({ photos: { ...dispute().photos, dispute: null } })])) })
     renderList()

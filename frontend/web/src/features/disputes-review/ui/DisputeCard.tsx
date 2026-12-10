@@ -60,7 +60,9 @@ export function DisputeCard({ dispute, categories, crews, onImageError }: Disput
       <figure className="flex flex-col gap-1">
         <figcaption className="text-caption text-text-muted">{t('disputes.card.reason')}</figcaption>
         {/* Citizen text: rendered as a text node only (never as HTML). */}
-        <blockquote className="border-s-2 border-border-strong ps-3 text-body text-text">{dispute.reason}</blockquote>
+        <blockquote dir="auto" className="border-s-2 border-border-strong ps-3 text-body text-text">
+          {dispute.reason}
+        </blockquote>
       </figure>
 
       <CpBeforeAfter
@@ -89,7 +91,7 @@ export function DisputeCard({ dispute, categories, crews, onImageError }: Disput
       ) : dispute.decision_reason ? (
         <p className="text-body text-text">
           <span className="text-caption text-text-muted">{t('disputes.card.decision')}: </span>
-          {dispute.decision_reason}
+          <bdi dir="auto">{dispute.decision_reason}</bdi>
         </p>
       ) : null}
 

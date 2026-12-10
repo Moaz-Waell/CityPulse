@@ -132,6 +132,7 @@ export function DecisionDialog({ dispute, open, onOpenChange }: DecisionDialogPr
         <label className="flex flex-col gap-1">
           <span className="text-label text-text">{t('disputes.decision.reason')}</span>
           <textarea
+            dir="auto"
             data-testid="decision-reason"
             value={reason}
             required

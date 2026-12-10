@@ -90,6 +90,7 @@ export function TriageDialog({ ticket, open, onOpenChange }: ActionDialogProps) 
         <label className="flex flex-col gap-1">
           <span className="text-label text-text">{t('triage.triageDialog.note')}</span>
           <textarea
+            dir="auto"
             data-testid="triage-note"
             value={note}
             maxLength={NOTE_MAX}

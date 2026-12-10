@@ -66,6 +66,7 @@ export function RejectDialog({ ticket, open, onOpenChange }: ActionDialogProps) 
         <label className="flex flex-col gap-1">
           <span className="text-label text-text">{t('triage.rejectDialog.reason')}</span>
           <textarea
+            dir="auto"
             data-testid="reject-reason"
             value={reason}
             required

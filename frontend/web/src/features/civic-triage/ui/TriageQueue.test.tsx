@@ -173,6 +173,18 @@ describe('drawer (R1)', () => {
     expect(screen.getByText('Reported', { selector: 'span' })).toBeInTheDocument()
   })
 
+  it('free text (landmark, history note) takes its own direction (dir="auto") in an RTL page', async () => {
+    const base = detail('TRIAGED')
+    const history = [
+      ...base.history,
+      { from_status: 'SUBMITTED', to_status: 'TRIAGED', actor_role: 'MANAGER', reason: 'Deep pothole.', changed_at: '2026-12-10T09:05:00Z' },
+    ]
+    routeFetch({ [`GET /api/civic/tickets/${TICKET_ID}`]: () => json({ ...base, history }) })
+    await openDrawer()
+    expect(screen.getByText('Near the metro exit')).toHaveAttribute('dir', 'auto')
+    expect(screen.getByText('Deep pothole.')).toHaveAttribute('dir', 'auto')
+  })
+
   it.each([
     ['SUBMITTED', ['triage', 'reject', 'assign']],
     ['TRIAGED', ['reject', 'assign']],
