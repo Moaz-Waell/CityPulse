@@ -8,7 +8,7 @@
 | Branch | `feat/P5-05-web-triage-disputes` @ `214979d` (last code commit; the report commits follow it) |
 | PR | #57 https://github.com/Moaz-Waell/CityPulse/pull/57 (base `dev`, not merged) |
 | Rebased on `origin/dev` at | `e248c43` (P5-02 merge, #56). `origin/dev` did not move during the task |
-| Overall status | ⚠️ Complete offline: AC1, AC2, AC6 ✅ (PR CI green); AC3–AC5 **pending — live check by Shahd** (D-M3-22, 8 GB rule) |
+| Overall status | ✅ AC1, AC2, AC6 offline + PR CI; AC3–AC5 ✅ live check by Shahd (2026-12-10, §4b), with one small RTL fix (§5 #7) |
 
 ## 1. Summary
 - **`/triage` (MANAGER, light):**
@@ -55,7 +55,8 @@ All paths are under `frontend/web/`.
 | `src/shared/design-system/components/CpBeforeAfter.tsx` (+ test), `index.ts` | created / edited | DS §6 web variant: 2 or 3 panes, time, thumbnails, orange frame from the `DISPUTED_ESCALATED` token, "Photo not available", one refetch, full-size dialog |
 | `src/shared/i18n/{en,ar}.json` | edited (insertions only) | `civic.categories.<5 codes>`, `triage.*`, `disputes.*` |
 | `src/shared/api/generated/*` | regenerated only | `npm run gen:api`: no diff |
-| `docs/m3/reports/P5-05_REPORT.md` | created | This report |
+| `src/features/civic-triage/ui/{TriageDrawer,TriageDialog,RejectDialog}.tsx`, `src/features/disputes-review/ui/{DisputeCard,DecisionDialog}.tsx` (+ 1 test each in `TriageQueue.test.tsx`, `DisputesList.test.tsx`) | edited (live check, Shahd) | Fix #7 (§5): `dir="auto"` on free text |
+| `docs/m3/reports/P5-05_REPORT.md`, `docs/m3/reports/assets/P5-05-*.png` | created / edited | This report; §4b live results and 8 screenshots (Shahd) |
 
 ### Out-of-scope edits (files not listed in the Task Prompt)
 | Path | Why it was necessary |
@@ -72,9 +73,9 @@ All paths are under `frontend/web/`.
 |---|---|---|
 | AC1 offline green, no boundaries violation, generated types current, no hand-written response types | ✅ | §4: lint 0 problems (includes `eslint-plugin-boundaries`), typecheck clean, 45 files / 605 tests, build OK, `git diff --stat src/shared/api/generated` empty. Every response/request type is an alias of `components['schemas'][…]` |
 | AC2 R9 tests listed | ✅ | §5 below |
-| AC3 live triage → assign → reassign → 409 | ⏳ | **pending — live check by Shahd** (§4b) |
-| AC4 live badge + 3 photos + Accept/Reject | ⏳ | **pending — live check by Shahd** (§4b) |
-| AC5 screenshots | ⏳ | **pending — live check by Shahd** (`docs/m3/reports/assets/P5-05-*`) |
+| AC3 live triage → assign → reassign → 409 | ✅ | Live check by Shahd, §4b AC3.1–AC3.4 |
+| AC4 live badge + 3 photos + Accept/Reject | ✅ | Live check by Shahd, §4b AC4.1–AC4.4 |
+| AC5 screenshots | ✅ | 8 files in `docs/m3/reports/assets/P5-05-*` (one in Arabic), §4b |
 | AC6 PR CI green, report written | ✅ | PR #57: `web` ✅ · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅ (§4) |
 
 ## 4. Verification commands — real results
@@ -105,20 +106,29 @@ Docker / `make smoke` were **not** run (8 GB laptop, D-M3-22).
 
 **PR CI (PR #57, after the last code push `fbfb469`):** `web` ✅ (1m7s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. Run links: web https://github.com/Moaz-Waell/CityPulse/actions/runs/48575976398 · repo checks https://github.com/Moaz-Waell/CityPulse/actions/runs/48575976646
 
+**After fix #7 (Shahd, 2026-12-10)**, in `frontend/web`: `npm run lint` → 0 problems · `npm run typecheck` → clean · `npm test -- --run` → **45 files, 607 tests passed** · `npm run build` → `✓ built` (same MapLibre chunk warning).
+
 ### 4b. Live verification by proxy (D-M3-22)
 Run as Mona (`+201000000001` / `SEED_USER_PASSWORD`) at `http://localhost:8080`, light theme, after `docker compose up -d --build && make smoke`. For AC4, `CIVIC_AUTO_CLOSE_AFTER_S` must stay at its default (or ≥ 600), so the RESOLVED ticket isn't auto-closed before it is disputed.
 
 | Step | Run by | Result | Evidence |
 |---|---|---|---|
-| AC3.1 A ticket Sara reported is in **New** → Triage → HIGH + note → toast, ticket moves to **Triaged** | Shahd | pending — live check by Shahd | `assets/P5-05-triage-queue.png` |
-| AC3.2 Triaged → Assign crew: "Downtown Roads Crew" (crew 1) is first and marked **Suggested** → Assign → toast "Assigned to Downtown Roads Crew", ticket in **Assigned** | Shahd | pending — live check by Shahd | `assets/P5-05-assign-suggested.png` |
-| AC3.3 Assigned tab → Reassign: crew 1 is "Current" (disabled) → pick crew 5 → toast; Reassign again → back to crew 1 | Shahd | pending — live check by Shahd | — |
-| AC3.4 `409` text. Open the ASSIGNED ticket's drawer and the **Reassign** dialog *first*, pick crew 5, then let Omar press **Start travel** in the crew app (P5-03, or the P5-01 curl), *then* press Reassign → expect "A crew is already working on this ticket" and the drawer refreshes to EN_ROUTE. (If the drawer is opened after Omar starts, the ticket is EN_ROUTE and shows no Reassign button, as designed.) | Shahd | pending — live check by Shahd | — |
-| AC4.1 After a completion (P5-03 app or P5-01 curl) and a dispute by Sara (P5-04 app or P5-02 curl): within 30 s the Disputes badge shows **1** and the toast "New dispute on CP-…" appears; "Review" opens `/disputes` (and if `/disputes` is already open, the card appears without a reload) | Shahd | pending — live check by Shahd | `assets/P5-05-badge.png` |
-| AC4.2 The card shows all 3 photos (Before, After (crew), Citizen's photo with the orange frame); clicking one opens it full size, Esc closes | Shahd | pending — live check by Shahd | `assets/P5-05-dispute-card.png` |
-| AC4.3 Decide → Accept + reason → toast with "Go to Triage" → `/triage?tab=reopened` lists the ticket | Shahd | pending — live check by Shahd | `assets/P5-05-decision-dialog.png` |
-| AC4.4 A second dispute → Reject + reason → ticket CLOSED_BY_MANAGER (REJECTED chip shows the decision); the badge returns to **0** (within 30 s, or at once after the decision) | Shahd | pending — live check by Shahd | — |
-| AC5 Screenshots in `docs/m3/reports/assets/P5-05-*` (triage queue, assign dialog with Suggested, disputes card with 3 panes, decision dialog, badge; **one in Arabic**). No real names or phone numbers | Shahd | pending — live check by Shahd | `assets/P5-05-*` |
+| AC3.1 A ticket Sara reported is in **New** → Triage → HIGH + note → toast, ticket moves to **Triaged** | Shahd | ✅ pass. Sara's report CP-5AB67C03 (Roads, Downtown) at the top of **New**, age "0 min". Triage → High + note "Deep pothole on a busy lane" → toast; drawer shows Triaged / High, and the note is in the history; the row left **New** | `assets/P5-05-triage-queue.png` |
+| AC3.2 Triaged → Assign crew: "Downtown Roads Crew" (crew 1) is first and marked **Suggested** → Assign → toast "Assigned to Downtown Roads Crew", ticket in **Assigned** | Shahd | ✅ pass. Group "Suggested" holds only Downtown Roads Crew; the other 4 crews are under "Other crews". Toast "Assigned to Downtown Roads Crew"; drawer status Assigned, Current crew = Downtown Roads Crew; the button now reads **Reassign** | `assets/P5-05-assign-suggested.png` |
+| AC3.3 Assigned tab → Reassign: crew 1 is "Current" (disabled) → pick crew 5 → toast; Reassign again → back to crew 1 | Shahd | ✅ pass (Reassign from the same open drawer, status Assigned; the Assigned tab itself was not opened). Crew 1 "Suggested · Current", disabled → Downtown Parks Crew → toast "Assigned to Downtown Parks Crew". Reassign again: crew 5 now "Current" (disabled), crew 1 selectable → toast "Assigned to Downtown Roads Crew" | — |
+| AC3.4 `409` text. Open the ASSIGNED ticket's drawer and the **Reassign** dialog *first*, pick crew 5, then let Omar press **Start travel** in the crew app (P5-03, or the P5-01 curl), *then* press Reassign → expect "A crew is already working on this ticket" and the drawer refreshes to EN_ROUTE | Shahd | ✅ pass, in this order: Reassign dialog open + crew 5 picked → Omar `POST /work-orders/{id}/status {START_TRAVEL}` (P5-01 API, `200`, `EN_ROUTE`) → Assign. Response `409`; the dialog shows "A crew is already working on this ticket" (`role="alert"`) and the drawer behind it refreshed to "Crew en route" with "No triage action for this status." | `assets/P5-05-reassign-409.png` |
+| AC4.1 After a completion (P5-03 app or P5-01 curl) and a dispute by Sara (P5-04 app or P5-02 curl): within 30 s the Disputes badge shows **1** and the toast "New dispute on CP-…" appears; "Review" opens `/disputes` (and if `/disputes` is already open, the card appears without a reload) | Shahd | ✅ pass. Completion and disputes through the API (Omar START_WORK + completion 5 m from the pin; Sara dispute with a new photo). Dispute 1 (15:38:04 UTC) → badge "1", `aria-label` "1 open dispute", toast "New dispute on CP-5AB67C03" by 15:38:17 (13 s). Dispute 2 (15:39:51) → badge 1 + toast "New dispute on CP-0C264E87" at 15:40:13 (22 s); "Review" opened `/disputes` and the card was there. Badge was 0 before each | `assets/P5-05-badge.png` |
+| AC4.2 The card shows all 3 photos (Before, After (crew), Citizen's photo with the orange frame); clicking one opens it full size, Esc closes | Shahd | ✅ pass. Ref, category, Disputed badge, "Crew: Downtown Roads Crew", the quoted reason, and 3 panes with times; the citizen's pane has the orange frame. "After (crew)" opened full size in a dialog; Esc closed it | `assets/P5-05-dispute-card.png` |
+| AC4.3 Decide → Accept + reason → toast with "Go to Triage" → `/triage?tab=reopened` lists the ticket | Shahd | ✅ pass. The dialog shows both choices with their consequences; Save stays disabled until a reason is typed. Accept → toast "Dispute accepted — CP-5AB67C03 reopened" with "Go to Triage"; the card left Open and the badge cleared at once. `/triage?tab=reopened` → Reopened tab selected, CP-5AB67C03 listed (High). API: ticket `REOPENED` | `assets/P5-05-decision-dialog.png` |
+| AC4.4 A second dispute → Reject + reason → ticket CLOSED_BY_MANAGER (REJECTED chip shows the decision); the badge returns to **0** (within 30 s, or at once after the decision) | Shahd | ✅ pass. Second ticket CP-0C264E87 (Sara, ~600 m away; triaged + assigned to crew 1 through the API, then started and completed by Omar) disputed → Reject + reason → toast "Dispute rejected — CP-0C264E87 closed" (no link); badge gone at once. REJECTED chip shows the card with "Manager's decision: …". API: ticket `CLOSED_BY_MANAGER`, history ends `RESOLVED → DISPUTED_ESCALATED → CLOSED_BY_MANAGER` | `assets/P5-05-disputes-rejected.png` |
+| AC5 Screenshots in `docs/m3/reports/assets/P5-05-*` (triage queue, assign dialog with Suggested, disputes card with 3 panes, decision dialog, badge; **one in Arabic**). No real names or phone numbers | Shahd | ✅ pass. 8 screenshots, 1440×900, light theme: `triage-queue`, `assign-suggested`, `reassign-409`, `badge`, `dispute-card`, `decision-dialog`, `disputes-rejected`, `disputes-ar` (Arabic, RTL, after fix #7). Only seeded placeholder names (Mona Manager, crew names), no phone numbers, tokens or URLs; photos are synthetic colour cards labelled BEFORE/AFTER/DISPUTE | `assets/P5-05-*` |
+
+**How the live check was run (Shahd, 2026-12-10):** branch at `f1aff37` + fix #7, `docker compose up -d --build` then `make smoke` → `smoke: done` (the first `make smoke` ran while the services were still starting and got `503`s; rerun once all were healthy: every check passed). The console was driven in Chromium (Playwright) as Mona at `http://localhost:8080`, 1440×900, light theme. Sara's reports, Omar's status changes and completions, and Sara's disputes went through the API with a scratch script (same endpoints as the apps: presigned `PUT` of a synthetic JPEG, `POST /tickets` with `Idempotency-Key`, `/work-orders/{id}/status`, `/completion`, `/disputes`). Arabic: no language switch exists yet, so `i18n.changeLanguage('ar')` + `dir="rtl"` was set from the browser, like `setLanguage('ar')`. After fix #7 the gateway was rebuilt (`docker compose up -d --build gateway`) and the Arabic screen re-checked.
+
+**Observations (not bugs, no change):**
+- The toasts close after 4 s (DS §6: "4 s, max one at a time"; Radix pauses the timer on hover/focus). Enough for a person; a Playwright test (P7-04) must click "Review" / "Go to Triage" quickly.
+- The open ticket drawer does not poll: only the queue does (photo URLs would be re-signed). A drawer left open while the crew moved the ticket showed "Crew en route" after it was already Disputed; closing and reopening it, or any action, refreshes it (an action on a moved ticket gets the `409` path seen in AC3.4). R1's "refetch every 30 s" is read as the queue only.
+- The drawer is a modal: the nav (e.g. Disputes) cannot be clicked until it is closed (Esc). As designed (DS overlay rules).
 
 ## 5. Problems faced & how they were fixed
 **R9 tests by name** (Vitest, mocked `fetch`):
@@ -147,6 +157,7 @@ Test counts in the touched files: entities 46, civic-triage 40, disputes-review 
 | 4 | `TypeError: target.hasPointerCapture is not a function` in a test | jsdom lacks pointer capture; Radix toast swipe handles pointer events | Toast action buttons are clicked with `element.click()` in tests (as in `CpToast.test.tsx`) |
 | 5 | "Wait N s" countdown stalled under fake timers | The effect re-armed `setTimeout` only after each render | `setInterval` while waiting |
 | 6 | i18n rewrite reformatted existing lines | `JSON.stringify` of the whole file | Inserted the new blocks as text; the diff is insertions only |
+| 7 | **Live check (Shahd):** in Arabic, an English reason showed its full stop at the wrong end (".Still broken, …"), same for the manager's decision text | Free text typed by a person took the page's RTL direction | `dir="auto"` on the citizen's reason, the decision reason (`<bdi>`), the landmark and history notes in the drawer, and the triage / reject / decision text areas (each text keeps its own direction; numbers and dates are unchanged). Tests `TriageQueue.test.tsx` › "free text (landmark, history note) takes its own direction…" and `DisputesList.test.tsx` › "free text (citizen reason, decision reason) takes its own direction…", both failed before the fix. Re-checked live in Arabic |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
@@ -155,10 +166,10 @@ Test counts in the touched files: entities 46, civic-triage 40, disputes-review 
 | 2 | When several new disputes arrive in one poll, only the newest gets a toast | DS: one toast at a time. Every new id is still counted, and none toasts twice | None needed |
 | 3 | The badge counts at most 100 (`limit=100`), shown as `99+` | As specified (§20.6) | — |
 | 4 | `pages.triage.empty*` / `pages.disputes.empty*` keys are no longer used | Dead strings only | Remove in the P6 i18n clean-up |
-| 5 | Live AC3–AC5 not run | Needed before merge | Shahd, §4b |
+| 5 | Live AC3–AC5 | Done by Shahd on 2026-12-10, all pass (§4b) | — |
 
 ## 7. Manual human steps needed
-- [ ] Shahd: run §4b on the PR branch and commit the screenshots to `docs/m3/reports/assets/P5-05-*` (one in Arabic: switch language in the browser dev tools, `i18next` `setLanguage('ar')`, or the P6 language switch when it exists).
+- [x] Shahd: run §4b on the PR branch and commit the screenshots to `docs/m3/reports/assets/P5-05-*` (one in Arabic: switch language in the browser dev tools, `i18next` `setLanguage('ar')`, or the P6 language switch when it exists).
 
 ## 8. Contract & architecture checks
 - [x] Endpoints / fields / error codes match SAD Section 4 and architecture §20.3–20.4 (no new field, code or state; only the generated types)
