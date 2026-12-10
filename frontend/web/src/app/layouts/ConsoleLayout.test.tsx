@@ -4,6 +4,12 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type Role, useSession } from '@/shared/auth/session'
 import { CpToaster, useToastStore } from '@/shared/design-system'
+import { DisputesList } from '@/features/disputes-review'
+// Test-only fixtures (P5-02 report §10 shape); production code reaches the feature via index.ts.
+/* eslint-disable boundaries/dependencies */
+import type { DisputeItem } from '@/features/disputes-review/api/disputesApi'
+import { dispute, DISPUTE_ID } from '@/features/disputes-review/test/fixtures'
+/* eslint-enable boundaries/dependencies */
 import { ConsoleLayout } from './ConsoleLayout'
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
@@ -15,7 +21,7 @@ const open = (n: number) => ({
   id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
   ticket_id: `7c3f4c6c-${String(n).padStart(4, '0')}-4cf4-8acc-c1e4173dc9ea`,
 })
-let items: ReturnType<typeof open>[] = []
+let items: { id: string; ticket_id: string }[] = []
 
 function signIn(role: Role, id = `id-${role}`) {
   useSession.getState().setSession({
@@ -127,5 +133,41 @@ describe('disputes badge in the console nav (R7, D-M3-31)', () => {
     await new Promise((r) => setTimeout(r, 50))
     expect(disputeCalls()).toHaveLength(0)
     expect(screen.queryByTestId('nav-disputes-badge')).toBeNull()
+  })
+})
+
+describe('a new dispute while Mona is on /disputes (R5 + R7)', () => {
+  it('the badge poll brings the new card into the open list (the list itself does not poll)', async () => {
+    let listItems: DisputeItem[] = []
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/civic/disputes?status=OPEN&limit=20') return json({ items: listItems, next_cursor: null })
+      if (url.startsWith('/api/civic/disputes')) return json({ items, next_cursor: null })
+      return json([])
+    })
+    signIn('MANAGER')
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const router = createMemoryRouter(
+      [{ element: <ConsoleLayout />, children: [{ path: '/disputes', element: <DisputesList /> }] }],
+      { initialEntries: ['/disputes'] },
+    )
+    render(
+      <QueryClientProvider client={client}>
+        <CpToaster>
+          <RouterProvider router={router} />
+        </CpToaster>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('No disputes here')).toBeInTheDocument()
+    await waitFor(() => expect(disputeCalls()).toContain('/api/civic/disputes?status=OPEN&limit=100'))
+
+    // Sara disputes: the next badge poll sees a new id.
+    listItems = [dispute()]
+    items = [{ id: DISPUTE_ID, ticket_id: dispute().ticket_id }]
+    await act(async () => void (await client.refetchQueries({ queryKey: ['civic', 'disputes', { scope: 'badge' }] })))
+
+    expect(await screen.findByTestId(`dispute-card-${DISPUTE_ID}`)).toBeInTheDocument()
+    expect(screen.getByTestId('nav-disputes-badge')).toHaveTextContent('1')
+    expect(useToastStore.getState().current?.title).toBe('New dispute on CP-7C3F4C6C')
   })
 })

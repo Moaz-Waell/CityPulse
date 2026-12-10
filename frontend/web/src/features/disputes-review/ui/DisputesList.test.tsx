@@ -171,7 +171,8 @@ describe('decision dialog (R6)', () => {
   }
 
   it('Accept sends ACCEPT + trimmed reason, toasts with "Go to Triage", refetches list and badge', async () => {
-    routeFetch()
+    // After the decision the OPEN list no longer holds the dispute: the card (and its dialog) unmount.
+    routeFetch({ list: () => json(page(decisionCalls().length > 0 ? [] : [dispute()])) })
     const { router, client } = renderList()
     const invalidate = vi.spyOn(client, 'invalidateQueries')
     await decide('accept')
@@ -180,6 +181,7 @@ describe('decision dialog (R6)', () => {
     await waitFor(() => expect(toast()?.title).toBe('Dispute accepted — CP-7C3F4C6C reopened'))
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['civic', 'disputes'] })
     await waitFor(() => expect(listCalls().length).toBeGreaterThan(1))
+    await waitFor(() => expect(screen.queryByTestId(`dispute-card-${DISPUTE_ID}`)).toBeNull())
     // jsdom lacks pointer capture (Radix toast swipe): a plain click, as in CpToast.test.tsx.
     act(() => screen.getByRole('button', { name: 'Go to Triage' }).click())
     expect(router.state.location.pathname).toBe('/triage')
