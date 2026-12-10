@@ -1,8 +1,7 @@
-import 'package:citypulse_mobile/core/design_system/components/cp_before_after.dart';
-import 'package:citypulse_mobile/core/design_system/components/cp_rating_stars.dart';
-
 import 'dart:ui' show Tristate;
 
+import 'package:citypulse_mobile/core/design_system/components/cp_before_after.dart';
+import 'package:citypulse_mobile/core/design_system/components/cp_rating_stars.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
