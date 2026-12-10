@@ -9,6 +9,7 @@ import 'package:citypulse_mobile/features/auth/presentation/screens/login_screen
 import 'package:citypulse_mobile/features/auth/presentation/screens/splash_screen.dart';
 import 'package:citypulse_mobile/features/auth/presentation/screens/staff_use_web_screen.dart';
 import 'package:citypulse_mobile/features/civic_report/presentation/screens/citizen_home_screen.dart';
+import 'package:citypulse_mobile/features/crew_work_orders/data/work_orders_api.dart';
 import 'package:citypulse_mobile/features/crew_work_orders/presentation/screens/crew_home_screen.dart';
 import 'package:citypulse_mobile/features/onboarding/hub/presentation/onboarding_hub_screen.dart';
 import 'package:citypulse_mobile/features/sos/presentation/screens/sos_screen.dart';
@@ -16,6 +17,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../features/crew_work_orders/crew_fakes.dart';
 import '../../helpers/fake_http.dart';
 import '../../helpers/fake_session.dart';
 
@@ -33,7 +35,15 @@ void main() {
 
   Future<void> pumpRouterApp(WidgetTester tester) async {
     final dio = Dio(apiBaseOptions(baseUrl: testBaseUrl))..httpClientAdapter = FakeAdapter(identity.handle);
-    container = ProviderContainer(overrides: [sessionStoreProvider.overrideWithValue(store), authDioProvider.overrideWithValue(dio)]);
+    container = ProviderContainer(
+      overrides: [
+        sessionStoreProvider.overrideWithValue(store),
+        authDioProvider.overrideWithValue(dio),
+        // /crew loads work orders (P5-03): fakes, no real I/O.
+        workOrdersRepositoryProvider.overrideWithValue(FakeWorkOrdersRepository()),
+        crewPositionsProvider.overrideWithValue(FakePositions()),
+      ],
+    );
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const CityPulseApp()));
     await tester.pumpAndSettle();

@@ -47,6 +47,15 @@ abstract final class Routes {
   static const sosAlertPattern = '/sos/alert/:alertId';
   static String sosAlert(String alertId) => '/sos/alert/$alertId';
   static const crew = '/crew';
+
+  /// `/crew/work-orders/:workOrderId` (P5-03): one work order;
+  /// `citypulse://work-orders/{work_order_id}` (WORK_ORDER_ASSIGNED push, P5-04).
+  static const crewWorkOrderPattern = '/crew/work-orders/:workOrderId';
+  static String crewWorkOrder(String workOrderId) => '/crew/work-orders/$workOrderId';
+
+  /// `/crew/work-orders/:workOrderId/complete` (P5-03): the completion camera.
+  static const crewCompletionPattern = '/crew/work-orders/:workOrderId/complete';
+  static String crewCompletion(String workOrderId) => '/crew/work-orders/$workOrderId/complete';
   static const staffUseWeb = '/staff-use-web';
 
   /// Debug builds only.
