@@ -335,6 +335,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/civic/tickets/{ticket_id}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the repair and rate speed and quality (RESOLVED → CLOSED_VERIFIED)
+         * @description CITIZEN, the reporter. Ticket not visible to you → 404 `TICKET_NOT_FOUND`; visible but you
+         *     are not the reporter → 403 `NOT_TICKET_REPORTER`; ratings 1 to 5 and `comment` ≤ 500 (422);
+         *     not RESOLVED, or the repair is already rated → 409 `TICKET_INVALID_TRANSITION` with
+         *     `current_status`. The upvoters get `TICKET_UPDATED`. Answers with your ticket detail.
+         */
+        post: operations["confirm_api_civic_tickets__ticket_id__confirmation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/civic/tickets/{ticket_id}/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispute the repair with a fresh photo (RESOLVED → DISPUTED_ESCALATED)
+         * @description CITIZEN, the reporter (404 / 403 as for the confirmation). `reason` 1 to 500 after
+         *     trimming (422); `media_key` malformed → 422, someone else's → 403 `MEDIA_KEY_NOT_OWNED`;
+         *     the repair already disputed → 409 `DISPUTE_EXISTS` (checked before the status); not RESOLVED
+         *     → 409 `TICKET_INVALID_TRANSITION`; key already used → 422 (`media_key`). No push: managers
+         *     see the console's dispute badge.
+         */
+        post: operations["dispute_api_civic_tickets__ticket_id__disputes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/civic/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Disputes with before, after and dispute photos, newest first
+         * @description MANAGER. `before` = the ticket's INITIAL photos, `after` = the resolving work order's
+         *     COMPLETION photo, `dispute` = the dispute photo; each a presigned GET (15 min). A bad
+         *     `cursor` → 422 `VALIDATION_FAILED`.
+         */
+        get: operations["list_disputes_api_civic_disputes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/civic/disputes/{dispute_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide a dispute: accept (→ REOPENED) or reject (→ CLOSED_BY_MANAGER)
+         * @description MANAGER. Unknown dispute → 404 `NOT_FOUND`; `reason` 1 to 500 after trimming (422);
+         *     already decided → 409 `DISPUTE_ALREADY_DECIDED`; ticket not DISPUTED_ESCALATED → 409
+         *     `TICKET_INVALID_TRANSITION`. The reporter gets `DISPUTE_DECIDED`, upvoters
+         *     `TICKET_UPDATED`.
+         */
+        post: operations["decide_api_civic_disputes__dispute_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -394,6 +486,24 @@ export interface components {
              */
             captured_at: string;
         };
+        /** ConfirmationIn */
+        ConfirmationIn: {
+            /**
+             * Speed Rating
+             * @example 5
+             */
+            speed_rating: number;
+            /**
+             * Quality Rating
+             * @example 4
+             */
+            quality_rating: number;
+            /**
+             * Comment
+             * @description Trimmed; empty becomes null.
+             */
+            comment?: string | null;
+        };
         /** CrewOut */
         CrewOut: {
             /** Id */
@@ -406,6 +516,148 @@ export interface components {
             department_id: number;
             /** Is Active */
             is_active: boolean;
+        };
+        /**
+         * Decision
+         * @description The manager's choice in ``POST /disputes/{id}/decision``.
+         * @enum {string}
+         */
+        Decision: "ACCEPT" | "REJECT";
+        /** DecisionIn */
+        DecisionIn: {
+            decision: components["schemas"]["Decision"];
+            /**
+             * Reason
+             * @description Trimmed.
+             */
+            reason: string;
+        };
+        /** DisputeIn */
+        DisputeIn: {
+            /**
+             * Reason
+             * @description Trimmed.
+             */
+            reason: string;
+            /**
+             * Media Key
+             * @description `uploads/{your sub}/{uuid}.jpg` from `POST /media/upload-urls` (`media_type: DISPUTE`).
+             * @example uploads/<sub>/<uuid>.jpg
+             */
+            media_key: string;
+        };
+        /** DisputeItem */
+        DisputeItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Ticket Id
+             * Format: uuid
+             */
+            ticket_id: string;
+            /**
+             * Work Order Id
+             * Format: uuid
+             */
+            work_order_id: string;
+            status: components["schemas"]["DisputeStatus"];
+            /** Reason */
+            reason: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decision Reason */
+            decision_reason: string | null;
+            /** Crew Id */
+            crew_id: number;
+            ticket: components["schemas"]["DisputeTicketOut"];
+            photos: components["schemas"]["DisputePhotosOut"];
+        };
+        /** DisputeOut */
+        DisputeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Ticket Id
+             * Format: uuid
+             */
+            ticket_id: string;
+            /**
+             * Work Order Id
+             * Format: uuid
+             */
+            work_order_id: string;
+            status: components["schemas"]["DisputeStatus"];
+            /** Reason */
+            reason: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decision Reason */
+            decision_reason: string | null;
+        };
+        /** DisputePage */
+        DisputePage: {
+            /**
+             * Next Cursor
+             * @description Opaque cursor of the next page; null on the last page.
+             */
+            next_cursor: string | null;
+            /** Items */
+            items: components["schemas"]["DisputeItem"][];
+        };
+        /** DisputePhotosOut */
+        DisputePhotosOut: {
+            /**
+             * Before
+             * @description The ticket's INITIAL photos.
+             */
+            before: components["schemas"]["PhotoOut"][];
+            /**
+             * After
+             * @description The resolving work order's COMPLETION photo.
+             */
+            after: components["schemas"]["PhotoOut"][];
+            /** @description The citizen's dispute photo. */
+            dispute: components["schemas"]["PhotoOut"] | null;
+        };
+        /**
+         * DisputeStatus
+         * @enum {string}
+         */
+        DisputeStatus: "OPEN" | "ACCEPTED" | "REJECTED";
+        /** DisputeTicketOut */
+        DisputeTicketOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Category Id */
+            category_id: number;
+            status: components["schemas"]["TicketStatus"];
+            severity: components["schemas"]["Severity"];
+            location: components["schemas"]["LatLng"];
+            /** Landmark Text */
+            landmark_text: string | null;
+            /** Zone Id */
+            zone_id: number | null;
+            /** Upvote Count */
+            upvote_count: number;
         };
         /**
          * FieldError
@@ -1858,6 +2110,289 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    confirm_api_civic_tickets__ticket_id__confirmation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketDetailOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    dispute_api_civic_tickets__ticket_id__disputes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisputeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisputeOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_disputes_api_civic_disputes_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["DisputeStatus"];
+                limit?: number;
+                /** @description next_cursor of the previous page */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisputePage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    decide_api_civic_disputes__dispute_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dispute_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisputeOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
