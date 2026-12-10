@@ -3,6 +3,7 @@ import 'package:citypulse_mobile/app/router/routes.dart';
 import 'package:citypulse_mobile/core/auth/session_controller.dart';
 import 'package:citypulse_mobile/core/auth/session_state.dart';
 import 'package:citypulse_mobile/core/design_system/dev_kit/dev_kit_screen.dart';
+import 'package:citypulse_mobile/core/notifications/push_registration.dart';
 import 'package:citypulse_mobile/features/auth/presentation/screens/login_screen.dart';
 import 'package:citypulse_mobile/features/auth/presentation/screens/reset_screens.dart';
 import 'package:citypulse_mobile/features/auth/presentation/screens/splash_screen.dart';
@@ -41,14 +42,22 @@ String _child(String fullPath) => fullPath.substring(fullPath.lastIndexOf('/') +
 @Riverpod(keepAlive: true)
 GoRouter appRouter(Ref ref) {
   final session = ValueNotifier<SessionState>(ref.read(sessionControllerProvider));
+  // Cold-start push tap (P5-04 R6, §18 follow-up): a notification tapped
+  // while the session is restoring (or signed out) is held here, so it is
+  // not lost to /splash → /home; see [launchRedirect].
+  final launch = LaunchRouteHold();
   ref
     ..listen(sessionControllerProvider, (_, next) => session.value = next)
+    ..listen(pushOpenedEventsProvider, (_, next) {
+      final event = next.value;
+      if (event != null) launch.offer(session.value, event.route);
+    })
     ..onDispose(session.dispose);
 
   final router = GoRouter(
     initialLocation: Routes.splash,
     refreshListenable: session,
-    redirect: (context, state) => roleRedirect(session.value, state.matchedLocation, devKitEnabled: kDebugMode),
+    redirect: (context, state) => launchRedirect(launch, session.value, state.matchedLocation, devKitEnabled: kDebugMode),
     routes: [
       GoRoute(path: Routes.splash, builder: (context, state) => const SplashScreen()),
       GoRoute(path: Routes.login, builder: (context, state) => const LoginScreen()),
@@ -129,4 +138,36 @@ GoRouter appRouter(Ref ref) {
   );
   ref.onDispose(router.dispose);
   return router;
+}
+
+/// The route of a push tapped before the session was ready (P5-04 R6).
+/// Only push routes are held — never an arbitrary location — and only
+/// until the first ready session uses or drops it.
+class LaunchRouteHold {
+  String? _route;
+
+  String? get route => _route;
+
+  /// Holds [route] while [session] is restoring or signed out; a ready
+  /// session navigates straight away (the app's own listener does that).
+  void offer(SessionState session, String route) {
+    if (session.restoring || !session.loggedIn) _route = route;
+  }
+
+  /// Takes the held route (once).
+  String? take() {
+    final r = _route;
+    _route = null;
+    return r;
+  }
+}
+
+/// [roleRedirect] plus the held launch route: once the session is ready, go
+/// to the held route if the role may open it (else drop it).
+String? launchRedirect(LaunchRouteHold hold, SessionState session, String location, {required bool devKitEnabled}) {
+  if (hold.route != null && !session.restoring && session.loggedIn) {
+    final target = hold.take()!;
+    if (roleRedirect(session, target, devKitEnabled: devKitEnabled) == null) return target == location ? null : target;
+  }
+  return roleRedirect(session, location, devKitEnabled: devKitEnabled);
 }

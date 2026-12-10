@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:citypulse_mobile/app/router/routes.dart';
+import 'package:citypulse_mobile/core/design_system/components/cp_toast.dart';
+import 'package:citypulse_mobile/core/l10n/gen/app_localizations.dart';
 import 'package:citypulse_mobile/core/notifications/push_bootstrap.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:go_router/go_router.dart';
 import 'package:meta/meta.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -245,4 +248,22 @@ Stream<PushEvent> pushEvents(Ref ref) {
     unawaited(controller.close());
   });
   return controller.stream;
+}
+
+/// Foreground notice (P5-04 R5): a `TICKET_RESOLVED` received while the app
+/// is open shows a toast "CP-… is fixed — please check" with "Open". Other
+/// foreground pushes only refresh the screens that show them.
+void showTicketResolvedNotice(GoRouter router, PushEvent? event) {
+  if (event == null || event.opened || event.template != PushTemplate.ticketResolved) return;
+  final context = router.routerDelegate.navigatorKey.currentContext;
+  if (context == null || !context.mounted) return;
+  final l10n = AppLocalizations.of(context);
+  final route = event.route;
+  CpToast.show(
+    context,
+    l10n.pushTicketResolved(event.ticketRef ?? ''),
+    tone: CpToastTone.success,
+    actionLabel: l10n.pushOpen,
+    onAction: () => router.go(route),
+  );
 }
