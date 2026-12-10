@@ -1,11 +1,8 @@
 /** Work orders — SAD Table 3.16 `work_orders` (Civic). Types only. */
+import type { components } from '@/shared/api/generated/openapi-civic'
 
-/**
- * Work-order status. The SAD names only `ACTIVE` (partial unique index: one ACTIVE per ticket).
- * The full list is defined by the civic backend task; until then the crew's progress is
- * carried by the ticket states EN_ROUTE / IN_PROGRESS (see entities/ticket.ts).
- */
-export type WorkOrderStatus = 'ACTIVE'
+/** `ACTIVE` (one per ticket, partial unique index) → `COMPLETED` or `CANCELLED` (reassign). */
+export type WorkOrderStatus = components['schemas']['WorkOrderStatus']
 
 /** Crew actions for POST /work-orders/{id}/status (SAD Table 4.4). */
 export const WORK_ORDER_ACTIONS = ['START_TRAVEL', 'START_WORK'] as const
@@ -16,3 +13,8 @@ export const WORK_ORDER_ACTION_TARGET = {
   START_TRAVEL: 'EN_ROUTE',
   START_WORK: 'IN_PROGRESS',
 } as const satisfies Record<WorkOrderAction, 'EN_ROUTE' | 'IN_PROGRESS'>
+
+/** The ticket's crew counts as "Current" (not re-pickable) only while its work order is ACTIVE. */
+export function currentCrewId(workOrder: { crew_id: number; status: WorkOrderStatus } | null | undefined): number | null {
+  return workOrder && workOrder.status === 'ACTIVE' ? workOrder.crew_id : null
+}

@@ -1,3 +1,2 @@
-// Public API of the `civic-triage` feature. Other layers import from this file only.
-// Screens and hooks are added by the Phase 1–7 tasks.
-export {}
+// Public API of the `civic-triage` feature (P5-05). Other layers import from this file only.
+export { TriageQueue } from './ui/TriageQueue'

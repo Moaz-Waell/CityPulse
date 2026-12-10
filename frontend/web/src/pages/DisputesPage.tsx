@@ -1,17 +1,14 @@
-import { Scales } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
-import { CpEmptyState } from '@/shared/design-system'
+import { DisputesList } from '@/features/disputes-review'
 import { PageHeader } from './PageHeader'
 
-/** Placeholder for the disputes screen (manager surface, light by default). */
+/** Disputes review for MANAGER (P5-05, light surface): filter chips, 3-pane cards, decision dialog. */
 export function DisputesPage() {
   const { t } = useTranslation()
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <PageHeader title={t('pages.disputes.title')} />
-      <div className="px-6">
-        <CpEmptyState icon={Scales} title={t('pages.disputes.emptyTitle')} help={t('pages.disputes.emptyHelp')} />
-      </div>
-    </>
+      <DisputesList />
+    </div>
   )
 }

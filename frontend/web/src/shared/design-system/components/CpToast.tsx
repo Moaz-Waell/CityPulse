@@ -7,11 +7,19 @@ import { cn } from './cn'
 
 export type CpToastTone = 'info' | 'success' | 'warning' | 'emergency'
 
+export interface CpToastAction {
+  label: string
+  /** Runs before the toast closes. The toaster sits outside the router: pass a captured `navigate`. */
+  onClick: () => void
+}
+
 export interface CpToastMessage {
   id: number
   title: string
   description?: string
   tone: CpToastTone
+  /** One optional action (e.g. "Review", "Go to Triage"). */
+  action?: CpToastAction
 }
 
 /** 4 s; emergency toasts never auto-dismiss (DESIGN_SYSTEM §6). */
@@ -69,6 +77,15 @@ export function CpToaster({ children }: { children?: ReactNode }) {
               <Toast.Description className="text-caption text-text-muted">{current.description}</Toast.Description>
             ) : null}
           </div>
+          {current.action ? (
+            <Toast.Action
+              altText={current.action.label}
+              onClick={current.action.onClick}
+              className="inline-flex h-8 items-center rounded-sm px-3 text-label text-primary hover:bg-surface-sunken"
+            >
+              {current.action.label}
+            </Toast.Action>
+          ) : null}
           <Toast.Close
             className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-text-muted hover:bg-surface-sunken"
             aria-label={t('common.close')}
