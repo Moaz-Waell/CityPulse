@@ -1,0 +1,131 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { type Role, useSession } from '@/shared/auth/session'
+import { CpToaster, useToastStore } from '@/shared/design-system'
+import { ConsoleLayout } from './ConsoleLayout'
+
+const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
+const fetchMock = vi.fn<typeof fetch>()
+const disputeCalls = () => fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.startsWith('/api/civic/disputes'))
+
+/** Minimal open dispute: the badge only reads `id` and `ticket_id`. */
+const open = (n: number) => ({
+  id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+  ticket_id: `7c3f4c6c-${String(n).padStart(4, '0')}-4cf4-8acc-c1e4173dc9ea`,
+})
+let items: ReturnType<typeof open>[] = []
+
+function signIn(role: Role, id = `id-${role}`) {
+  useSession.getState().setSession({
+    accessToken: 'a',
+    refreshToken: 'r',
+    user: { id, fullName: role, role, kycStatus: 'VERIFIED' },
+  })
+}
+
+function renderLayout() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const router = createMemoryRouter(
+    [
+      {
+        element: <ConsoleLayout />,
+        children: [
+          { path: '/civic', element: <p>civic</p> },
+          { path: '/disputes', element: <p>disputes page</p> },
+        ],
+      },
+    ],
+    { initialEntries: ['/civic'] },
+  )
+  render(
+    <QueryClientProvider client={client}>
+      <CpToaster>
+        <RouterProvider router={router} />
+      </CpToaster>
+    </QueryClientProvider>,
+  )
+  const badgeQuery = () => client.getQueryCache().find({ queryKey: ['civic', 'disputes', { scope: 'badge' }] })
+  const poll = () => act(async () => void (await client.refetchQueries({ queryKey: ['civic', 'disputes'] })))
+  return { router, client, badgeQuery, poll }
+}
+
+beforeEach(() => {
+  items = []
+  fetchMock.mockImplementation(async () => json({ items, next_cursor: null }))
+  vi.stubGlobal('fetch', fetchMock)
+})
+afterEach(() => {
+  fetchMock.mockReset()
+  vi.unstubAllGlobals()
+  act(() => useToastStore.getState().dismiss())
+  useSession.getState().clear()
+})
+
+describe('disputes badge in the console nav (R7, D-M3-31)', () => {
+  it('MANAGER: polls GET /disputes?status=OPEN&limit=100 every 30 s, paused in a hidden tab', async () => {
+    items = [open(1), open(2), open(3)]
+    signIn('MANAGER')
+    const { badgeQuery } = renderLayout()
+    const badge = await screen.findByTestId('nav-disputes-badge')
+    expect(badge).toHaveTextContent('3')
+    expect(badge).toHaveAccessibleName('3 open disputes')
+    expect(disputeCalls()[0]).toBe('/api/civic/disputes?status=OPEN&limit=100')
+    const options = badgeQuery()!.options as { refetchInterval?: unknown; refetchIntervalInBackground?: unknown }
+    expect(options.refetchInterval).toBe(30_000)
+    expect(options.refetchIntervalInBackground).toBe(false)
+  })
+
+  it('caps the count at 99+ and says "1 open dispute" for one', async () => {
+    items = Array.from({ length: 100 }, (_, i) => open(i + 1))
+    signIn('MANAGER')
+    const { poll } = renderLayout()
+    expect(await screen.findByTestId('nav-disputes-badge')).toHaveTextContent('99+')
+    expect(screen.getByTestId('nav-disputes-badge')).toHaveAccessibleName('100 open disputes')
+    items = [open(1)]
+    await poll()
+    await waitFor(() => expect(screen.getByTestId('nav-disputes-badge')).toHaveAccessibleName('1 open dispute'))
+  })
+
+  it('shows no badge for 0 open disputes', async () => {
+    signIn('MANAGER')
+    renderLayout()
+    await waitFor(() => expect(disputeCalls()).toHaveLength(1))
+    expect(screen.queryByTestId('nav-disputes-badge')).toBeNull()
+  })
+
+  it('toasts "New dispute on CP-…" once per new id (never for the first load); Review opens /disputes', async () => {
+    items = [open(1)]
+    signIn('MANAGER')
+    const { router, poll } = renderLayout()
+    await screen.findByTestId('nav-disputes-badge')
+    expect(useToastStore.getState().current).toBeNull()
+
+    items = [open(2), open(1)]
+    await poll()
+    await waitFor(() => expect(useToastStore.getState().current?.title).toBe('New dispute on CP-7C3F4C6C'))
+    act(() => useToastStore.getState().dismiss())
+
+    await poll()
+    await waitFor(() => expect(screen.getByTestId('nav-disputes-badge')).toHaveTextContent('2'))
+    expect(useToastStore.getState().current).toBeNull()
+
+    items = [open(3), open(2), open(1)]
+    await poll()
+    await waitFor(() => expect(useToastStore.getState().current?.title).toBe('New dispute on CP-7C3F4C6C'))
+    // jsdom lacks pointer capture (Radix toast swipe): a plain click.
+    act(() => screen.getByRole('button', { name: 'Review' }).click())
+    expect(router.state.location.pathname).toBe('/disputes')
+  })
+
+  it('DISPATCHER: never polls disputes and shows no badge', async () => {
+    items = [open(1)]
+    signIn('DISPATCHER')
+    renderLayout()
+    expect(await screen.findByText('civic')).toBeInTheDocument()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(disputeCalls()).toHaveLength(0)
+    expect(screen.queryByTestId('nav-disputes-badge')).toBeNull()
+  })
+})
