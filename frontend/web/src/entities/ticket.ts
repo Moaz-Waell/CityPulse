@@ -140,3 +140,11 @@ export const KNOWN_CATEGORY_CODES = [
 export function categoryLabelKey(code: string): string | null {
   return (KNOWN_CATEGORY_CODES as readonly string[]).includes(code) ? `civic.categories.${code}` : null
 }
+
+/** Compact age for tables and cards ("3 h"): minutes below 1 h, hours below 1 day, else days. */
+export function ageParts(iso: string, now: Date = new Date()): { unit: 'm' | 'h' | 'd'; n: number } {
+  const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(iso)) / 60_000))
+  if (minutes < 60) return { unit: 'm', n: minutes }
+  if (minutes < 24 * 60) return { unit: 'h', n: Math.floor(minutes / 60) }
+  return { unit: 'd', n: Math.floor(minutes / (24 * 60)) }
+}

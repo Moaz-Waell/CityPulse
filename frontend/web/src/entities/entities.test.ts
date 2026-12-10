@@ -25,6 +25,7 @@ import {
   TICKET_STATUS_GROUP_KEYS,
   TICKET_STATUS_GROUPS,
   ticketRef,
+  ageParts,
   allowedTicketActions,
   categoryLabelKey,
   toSeverity,
@@ -229,5 +230,17 @@ describe('current crew (P5-05 R3)', () => {
     expect(currentCrewId({ crew_id: 1, status: 'CANCELLED' })).toBeNull()
     expect(currentCrewId(null)).toBeNull()
     expect(currentCrewId(undefined)).toBeNull()
+  })
+})
+
+describe('ticket age (P5-05 R1)', () => {
+  const now = new Date('2026-12-10T12:00:00Z')
+  it.each([
+    ['2026-12-10T11:58:30Z', { unit: 'm', n: 1 }],
+    ['2026-12-10T09:00:00Z', { unit: 'h', n: 3 }],
+    ['2026-12-07T11:00:00Z', { unit: 'd', n: 3 }],
+    ['2026-12-10T12:05:00Z', { unit: 'm', n: 0 }],
+  ] as const)('%s → %j', (iso, parts) => {
+    expect(ageParts(iso, now)).toEqual(parts)
   })
 })
