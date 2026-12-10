@@ -98,3 +98,45 @@ export function statesForGroups(groups: readonly TicketStatusGroup[]): TicketSta
 export function ticketRef(id: string): string {
   return `CP-${id.replaceAll('-', '').slice(0, 8).toUpperCase()}`
 }
+
+/** Console (manager) actions on a ticket (SAD Table 1.3, architecture §20.2–20.3). */
+export type TicketAction = 'TRIAGE' | 'REJECT' | 'ASSIGN' | 'REASSIGN'
+
+const TICKET_ACTIONS: Readonly<Record<TicketState, readonly TicketAction[]>> = {
+  SUBMITTED: ['TRIAGE', 'REJECT', 'ASSIGN'],
+  TRIAGED: ['REJECT', 'ASSIGN'],
+  ASSIGNED: ['REASSIGN'],
+  EN_ROUTE: [],
+  IN_PROGRESS: [],
+  RESOLVED: [],
+  CLOSED_VERIFIED: [],
+  DISPUTED_ESCALATED: [],
+  REOPENED: ['ASSIGN'],
+  CLOSED_BY_MANAGER: [],
+  CLOSED_AUTO: [],
+  REJECTED: [],
+}
+
+/** The buttons the triage drawer shows for a status (disputes are decided on /disputes). */
+export function allowedTicketActions(state: TicketState): readonly TicketAction[] {
+  return TICKET_ACTIONS[state]
+}
+
+/** List/detail `severity` is typed `string`; anything unknown counts as MEDIUM (the DB default). */
+export function toSeverity(value: string | null | undefined): TicketSeverity {
+  return (TICKET_SEVERITIES as readonly string[]).includes(value ?? '') ? (value as TicketSeverity) : 'MEDIUM'
+}
+
+/** The 5 seeded category codes with an i18n label (`civic.categories.<CODE>`). */
+export const KNOWN_CATEGORY_CODES = [
+  'ROADS_PAVEMENT',
+  'STREET_LIGHTING',
+  'WATER_SEWAGE',
+  'WASTE_MANAGEMENT',
+  'PARKS_PUBLIC',
+] as const
+
+/** i18n key for a category label, or null for an unknown code (show the API `name` then). */
+export function categoryLabelKey(code: string): string | null {
+  return (KNOWN_CATEGORY_CODES as readonly string[]).includes(code) ? `civic.categories.${code}` : null
+}
