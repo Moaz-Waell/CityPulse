@@ -1,8 +1,8 @@
 # CityPulse — Progress & Change Tracker
 
-**Current Active Phase:** Milestone 3 — **Implementation kickoff** (G0 passed 2026-11-29; Human Setup H-01..H-05 in progress)  
-**Next Stage:** Phase 0 coding prompts (P0-01..P0-05) after H-01..H-05 outputs are verified · M4 (ATAM) drafted in parallel from 5 Dec  
-**Deadlines:** Milestone 2: Nov 27, 2026 | Milestones 3 & 4: Dec 9, 2026  
+**Current Active Phase:** Milestone 3 — **Phase 6** (admin, analytics & hardening; prompts P6-01..P6-06 issued 2026-12-10). Phases 0–5 merged; gates G1–G4 passed, G5 and G6 waived by the team (D-M3-30, D-M3-32)  
+**Next Stage:** Gate G7 → Phase 7 (QA evidence, README, conformance table, tag `m3-submission`) · M4 (ATAM) draft started 2026-12-10, numbers from P6-05/P7 filled in last  
+**Deadlines:** Milestone 2: Nov 27, 2026 (submitted) | Milestones 3 & 4: originally Dec 9, 2026 — new submission time to be confirmed by the team  
 **Cover page:** Group 7SE2 · TA: **Eng. Mohamad Israfil** · Dr. Nada Mahmoud
 **M3 task tracker:** `docs/m3/progress_implementation.md` (Project copy: `claude/progress_implementation.md`)
 
@@ -175,7 +175,7 @@ Goal: cut wording ~40–50% so tables fit cleanly on Word pages; zero meaning lo
 
 ---
 
-## Milestone 3: Architectural Prototype — [IN PROGRESS — Phase 0 merged 2026-12-04, Gate G1 next]
+## Milestone 3: Architectural Prototype — [IN PROGRESS — Phases 0–5 merged (FR-01..FR-13), Phase 6 started 2026-12-10]
 
 > Detailed per-task status lives in `docs/m3/progress_implementation.md`; this section keeps only milestone-level items.
 
@@ -187,34 +187,40 @@ Goal: cut wording ~40–50% so tables fit cleanly on Word pages; zero meaning lo
 - [x] **Gate GH** (2 Dec): human setup H-01..H-06 verified; zero-cost docs PR #3 merged
 - [x] **Phase 0** (4 Dec): P0-01..P0-05 merged (#5–#9) — compose stack, backend skeleton, CV spike (Python 3.15 confirmed), web + mobile scaffolds; ADR-014 (National ID digit recognizer) from the P0-03 OCR result
 - [x] **Gate G1** (5 Dec): clean-clone check of `dev` passed on Moaz's and Shahd's laptops; backend CI fixed (#13)
-- [ ] **Phase 1** (Platform core, P1-01..P1-05): prompts issued 5 Dec
+- [x] **Phase 1** (6 Dec, Gate G2): platform core — migrations, session/JWT, gateway, worker runtime, mobile core (#15–#23)
+- [x] **Phase 2** (7 Dec, Gate G3): e-KYC — OTP, address pin, ID scan + digit classifier, blink selfie, notify worker (#26–#30)
+- [x] **Phase 3** (7 Dec, Gate G4): civic intake + 30 m dedup + QA 5.2 harness; P3-06 availability fix (#33–#38, #42)
+- [x] **Phase 4** (8 Dec, G5 waived — D-M3-30): SOS, live tracking, dispatcher console, in-app WebRTC call, archive (#40–#48, wrap-up #54)
+- [x] **Phase 5** (10 Dec, G6 waived — D-M3-32): triage/assignment, crew app + geofenced completion photo, confirm/rate, disputes, auto-close, view refresh (#52–#59)
+- [ ] **Phase 6** (Gate G7): admin config + analytics (FR-14), QA 5.3 contract/security tests, e2e + resilience suites (P6-01..P6-06, architecture §21, D-M3-33)
+- [ ] **Phase 7** (Gate G8): QA 5.1/5.2/5.4/5.5 evidence, web + mobile E2E, README, conformance table, diagrams, tag `m3-submission`
 - [x] **Human setup H-01..H-06** (guide: `docs/m3/M3_Human_Setup_Guide.md`) — verified 2 Dec
 - [x] Move finalized `CLAUDE.md`, `architecture.md`, `project_overview.md`, and `progress.md` into GitHub repo (H-03)
 - [ ] **Full-Scope Implementation (NO shortcuts):** Implement **100% of all Functional Requirements (`FR-01` to `FR-14`)** and all complete end-to-end user flows:
-  - [ ] One-Time e-KYC Onboarding (OTP, Map Pin Address, ID OCR, Selfie Face Match)
-  - [ ] Civic Reporting, Client Compression, S3 Presigned Uploads & 30m PostGIS Deduplication (nearby check + Redis Streams intake + worker recheck)
-  - [ ] Emergency SOS (Police, Ambulance, Firefighters, Panic Fallback) + WebSocket/Redis Live GPS Tracking + Direct Call Trigger (in-app WebRTC call, ADR-011)
-  - [ ] Dispatcher Map Console & Work Order Assignment
-  - [ ] Field Crew Mobile Flow & On-Site Proof Photo
-  - [ ] Citizen Confirmation, 2-Axis Rating Loop & Dispute Escalation Flow
+  - [x] One-Time e-KYC Onboarding (OTP, Map Pin Address, ID OCR, Selfie Face Match) — Phase 2
+  - [x] Civic Reporting, Client Compression, S3 Presigned Uploads & 30m PostGIS Deduplication (nearby check + Redis Streams intake + worker recheck) — Phase 3
+  - [x] Emergency SOS (Police, Ambulance, Firefighters, Panic Fallback) + WebSocket/Redis Live GPS Tracking + Direct Call Trigger (in-app WebRTC call, ADR-011) — Phase 4
+  - [x] Dispatcher Map Console & Work Order Assignment — Phases 4–5
+  - [x] Field Crew Mobile Flow & On-Site Proof Photo — Phase 5
+  - [x] Citizen Confirmation, 2-Axis Rating Loop & Dispute Escalation Flow — Phase 5
   - [ ] Manager Analytics & Defect Heatmaps
 - [x] Pin versions from `architecture.md` §2.1 (Phase 0; Python 3.15 everywhere) (PostgreSQL 18 + PostGIS 3.6, Redis 8.10, Python 3.15, FastAPI 0.163, Flutter 3.50, React 19.3, Nginx 1.30)
-- [ ] DB migrations generated from the approved Data View (one DB user per database/schema; worker uses one pool per module)
-- [ ] import-linter contracts per Section 3.3 layering (`architecture.md` §2.3)
+- [x] DB migrations generated from the approved Data View (one DB user per database/schema; worker uses one pool per module) — Phase 1
+- [x] import-linter contracts per Section 3.3 layering (`architecture.md` §2.3) — 9 contracts kept since Phase 0
 - [ ] Generated OpenAPI (`docs/api/`) matches SAD Tables 4.3–4.5; contract tests; problem+json everywhere incl. Nginx `error_page`
 - [ ] Real architectural boundaries (Nginx Gateway + 3 services + Worker) + all architectural tactics implemented
-- [ ] Single-command startup (`docker compose up`)
+- [x] Single-command startup (`docker compose up`) — Phase 0 (clean-clone rehearsal again in P7-01)
 - [ ] Quality Attribute Evidence (>= 2 scenarios tested via k6/Locust/JMeter, fault injection, or timed modifiability)
 - [ ] Architecture Conformance mapping table + erosion prevention rules
 - [ ] Design Changes (new/superseded ADRs)
-  - [x] ADR-010 — FR-13 two-leg Twilio Conference bridge (Accepted 2026-11-29)
-- [ ] Automated Unit Tests + >= 1 Integration Test across boundaries
+  - [x] ADR-010 (superseded) · ADR-011 in-app WebRTC call · ADR-012 zero-card SMS/maps/geocoding · ADR-013 laptop-hosted environments · ADR-014 National ID digit recognizer (+ amendment 1)
+- [x] Automated Unit Tests + >= 1 Integration Test across boundaries — every task; `backend/tests/integration` (74 tests at Phase 5)
 - [ ] Clean GitHub repo, `README.md`, demo credentials, and commits from all 5 members
 
 
 ---
 
-## Milestone 4: Architecture Evaluation (ATAM) — [PENDING - CLAUDE PROJECT]
+## Milestone 4: Architecture Evaluation (ATAM) — [DRAFTING — started 2026-12-10, Claude Project `claude/M4_ATAM_Draft.md`]
 
 - [ ] Utility Tree with prioritized scenarios
 - [ ] Analysis of architecture response to top scenarios
@@ -277,3 +283,4 @@ Goal: cut wording ~40–50% so tables fit cleanly on Word pages; zero meaning lo
 | 2026-11-29 | **Correction:** Mapbox reverse geocoding uses a server-only public token (Geocoding API accepts public tokens), not an `sk.` secret token as the kickoff plan §1.5 said                                                                                                                                         | `M3_Human_Setup_Guide.md` H-02; Kickoff Plan §1.5 superseded                                                                         | Synced                                                                                     |
 | 2026-12-01 | Zero-cost M3 stack: WebRTC call, SMS gateway phone, OpenFreeMap/MapLibre, Nominatim, laptop-hosted demo | ADR-011..013, CLAUDE.md, progress_implementation.md, M3_Kickoff_Plan.md, M3_Human_Setup_Guide.md, architecture.md | Accepted |
 | 2026-12-04 | Phase 0 wrap-up: National ID number read by a digit classifier (Tesseract read 0/6); Python 3.15 everywhere; MinIO `pgsty` images; shared problem codes; tokens v1.1; docs single-writer rule + `protected-docs` CI | ADR-014, architecture.md §12, CLAUDE.md, DESIGN_SYSTEM.md, progress_implementation.md | Accepted |
+| 2026-12-10 | Phase 5 wrap-up (G6 waived, D-M3-32) and Phase 6 kickoff: admin/analytics contract (architecture §21, D-M3-33) incl. `DELETE /crews/{id}/members/{user_id}`; M4 draft started |
