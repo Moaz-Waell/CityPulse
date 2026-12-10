@@ -36,6 +36,10 @@ abstract final class Routes {
   /// One ticket; `citypulse://tickets/{ticket_id}` (REPORT_ACCEPTED / REPORT_MERGED push).
   static String ticket(String ticketId) => '/tickets/$ticketId';
 
+  /// `/tickets/:ticketId/dispute` (P5-04): reason → in-app camera → send.
+  static const ticketDisputePattern = '/tickets/:ticketId/dispute';
+  static String ticketDispute(String ticketId) => '/tickets/$ticketId/dispute';
+
   /// Where a VERIFIED citizen may go (besides `/sos`).
   static const List<String> verifiedCitizenRoots = [home, report, tickets];
 
