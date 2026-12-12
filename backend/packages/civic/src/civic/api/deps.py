@@ -25,6 +25,8 @@ from civic.domain.access import (
     NotFoundError,
     UnavailableError,
 )
+from civic.domain.admin_config import AdminConfigService
+from civic.domain.analytics import AnalyticsService
 from civic.domain.assignment_service import AssignmentService
 from civic.domain.categories import CategoryService, ZoneReader
 from civic.domain.feedback_service import FeedbackService
@@ -43,6 +45,8 @@ ASSIGNMENT_SERVICE_ATTR = "civic_assignments"  # P5-01
 WORK_ORDER_SERVICE_ATTR = "civic_work_orders"  # P5-01
 CREW_READER_ATTR = "civic_crews"  # P5-01
 FEEDBACK_SERVICE_ATTR = "civic_feedback"  # P5-02
+ADMIN_CONFIG_ATTR = "civic_admin_config"  # P6-01
+ANALYTICS_ATTR = "civic_analytics"  # P6-01
 
 TITLES = {
     access.AUTH_ROLE_FORBIDDEN: "Not allowed for your role",
@@ -64,6 +68,8 @@ TITLES = {
     access.PHOTO_TOO_OLD: "Photo is too old",
     access.DISPUTE_EXISTS: "A dispute already exists",
     access.DISPUTE_ALREADY_DECIDED: "Dispute already decided",
+    access.CODE_ALREADY_EXISTS: "Code already in use",  # P6-01
+    access.INVALID_GEOMETRY: "Invalid zone boundary",  # P6-01
 }
 
 
@@ -133,6 +139,16 @@ def get_crew_reader(request: Request) -> CrewReader:
 
 def get_feedback_service(request: Request) -> FeedbackService:
     service: FeedbackService = _get(request, FEEDBACK_SERVICE_ATTR)
+    return service
+
+
+def get_admin_config(request: Request) -> AdminConfigService:  # P6-01
+    service: AdminConfigService = _get(request, ADMIN_CONFIG_ATTR)
+    return service
+
+
+def get_analytics(request: Request) -> AnalyticsService:  # P6-01
+    service: AnalyticsService = _get(request, ANALYTICS_ATTR)
     return service
 
 

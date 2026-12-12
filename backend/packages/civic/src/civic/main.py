@@ -21,6 +21,8 @@ from citypulse_common.logging import configure_logging
 from citypulse_common.problems import install_problem_handlers
 from citypulse_common.tracing import TraceMiddleware
 from civic import __version__
+from civic.adapters.admin_repository import SqlAdminConfig  # P6-01
+from civic.adapters.analytics_queries import SqlAnalyticsReader  # P6-01
 from civic.adapters.category_cache import CachedCategoryCatalog, SqlCategoryCatalog
 from civic.adapters.feedback_repository import SqlDisputeQueries, SqlFeedbackTx
 from civic.adapters.geo_queries import SqlNearbyFinder
@@ -33,8 +35,10 @@ from civic.adapters.redis_health import RedisHealth
 from civic.adapters.ticket_queries import SqlTicketQueries
 from civic.adapters.work_order_repository import SqlAssignmentTx, SqlWorkOrderQueries
 from civic.adapters.workflow_repository import SqlUnitOfWork
-from civic.api import admin, crews, feedback, health, intake, media, workflow
+from civic.api import admin, analytics, crews, feedback, health, intake, media, workflow
 from civic.api.deps import (
+    ADMIN_CONFIG_ATTR,
+    ANALYTICS_ATTR,
     ASSIGNMENT_SERVICE_ATTR,
     CATEGORY_SERVICE_ATTR,
     CREW_READER_ATTR,
@@ -49,6 +53,8 @@ from civic.api.deps import (
 )
 from civic.config import Settings, get_settings
 from civic.domain.access import CivicError
+from civic.domain.admin_config import AdminConfigService
+from civic.domain.analytics import AnalyticsService
 from civic.domain.assignment_service import AssignmentService
 from civic.domain.categories import CategoryService, ZoneReader
 from civic.domain.feedback_service import FeedbackService
@@ -113,6 +119,8 @@ class CivicServices:
     work_orders: WorkOrderService | None = None  # P5-01
     crews: CrewReader | None = None  # P5-01
     feedback: FeedbackService | None = None  # P5-02
+    admin_config: AdminConfigService | None = None  # P6-01
+    analytics: AnalyticsService | None = None  # P6-01
     #: Verification keys; ``None`` → the cached JWKS from Identity (ADR-008).
     keys: KeySource | None = None
     close: Callable[[], Awaitable[None]] | None = None
@@ -150,12 +158,14 @@ async def build_services(
     redis_health = RedisHealth(settings.redis_down_memo_s)
     queue = RedisIntakeQueue(cache, health=redis_health)
     await queue.load()
+    admin_config = SqlAdminConfig(db)  # P6-01
     categories = CategoryService(
         CachedCategoryCatalog(
             cache,
             SqlCategoryCatalog(db, timeout_s=settings.category_db_timeout_s),
             health=redis_health,
-        )
+        ),
+        all_reader=admin_config,  # P6-01: include_inactive reads PostgreSQL
     )
     queries = SqlTicketQueries(db)
     signer = PresignMediaSigner(settings)
@@ -184,6 +194,8 @@ async def build_services(
         work_orders=WorkOrderService(workflow_uow, work_order_queries, notifier),
         crews=work_order_queries,
         feedback=FeedbackService(feedback_uow, reads, SqlDisputeQueries(db), signer, notifier),
+        admin_config=AdminConfigService(admin_config),  # P6-01
+        analytics=AnalyticsService(SqlAnalyticsReader(db)),  # P6-01
         close=close,
     )
 
@@ -200,6 +212,8 @@ def install_services(app: FastAPI, services: CivicServices) -> None:
     setattr(app.state, WORK_ORDER_SERVICE_ATTR, services.work_orders)
     setattr(app.state, CREW_READER_ATTR, services.crews)
     setattr(app.state, FEEDBACK_SERVICE_ATTR, services.feedback)
+    setattr(app.state, ADMIN_CONFIG_ATTR, services.admin_config)  # P6-01
+    setattr(app.state, ANALYTICS_ATTR, services.analytics)  # P6-01
     if services.keys is not None:
         set_key_source(app, services.keys)
 
@@ -248,6 +262,7 @@ def create_app(
     app.include_router(intake.router, prefix=API_PREFIX)
     app.include_router(workflow.router, prefix=API_PREFIX)
     app.include_router(feedback.router, prefix=API_PREFIX)
+    app.include_router(analytics.router, prefix=API_PREFIX)  # P6-01
     return app
 
 

@@ -49,10 +49,11 @@ _RECANCEL_EVERY_S = 0.02
 
 ACTIVE_SQL = text(
     """
-    SELECT id, code, name, department_id, sla_hours, sort_order
-    FROM civic.categories
-    WHERE is_active
-    ORDER BY sort_order, id
+    SELECT c.id, c.code, c.name, c.department_id, c.sla_hours, c.sort_order
+    FROM civic.categories AS c
+    JOIN civic.departments AS d ON d.id = c.department_id
+    WHERE c.is_active AND d.is_active
+    ORDER BY c.sort_order, c.id
     """
 )
 
