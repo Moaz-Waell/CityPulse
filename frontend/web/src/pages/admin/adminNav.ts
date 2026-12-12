@@ -11,4 +11,6 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { path: 'departments', labelKey: 'admin.nav.departments' },
   { path: 'categories', labelKey: 'admin.nav.categories' },
   { path: 'zones', labelKey: 'admin.nav.zones' },
+  { path: 'crews', labelKey: 'admin.nav.crews' },
+  { path: 'staff', labelKey: 'admin.nav.staff' },
 ]

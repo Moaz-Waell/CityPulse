@@ -522,7 +522,9 @@
       "label": "Administration sections",
       "departments": "Departments",
       "categories": "Categories",
-      "zones": "Zones"
+      "zones": "Zones",
+      "crews": "Crews",
+      "staff": "Staff"
     },
     "common": {
       "active": "Active",
@@ -636,6 +638,93 @@
         "points": "Points: {{count}}",
         "help": "Click the map to add a point, drag a point to move it, and click the first point or “Close shape” to finish. Backspace removes the last point. Without a mouse, use “Paste GeoJSON”."
       }
+    },
+    "crews": {
+      "title": "Crews",
+      "caption": "Crews",
+      "new": "New crew",
+      "createTitle": "New crew",
+      "editTitle": "Edit {{name}}",
+      "added": "Crew {{name}} added.",
+      "emptyTitle": "No crews yet",
+      "emptyHelp": "Add the first crew.",
+      "zone": "Zone",
+      "department": "Department",
+      "chooseZone": "Choose a zone",
+      "chooseDepartment": "Choose a department",
+      "inactiveOption": "{{name}} (inactive)",
+      "memberCount": "Members",
+      "membersAria": "Members of {{name}}",
+      "confirmTitle": "Deactivate {{name}}?",
+      "confirmBody": "It can't receive new jobs. Jobs it already has stay with it.",
+      "errors": {
+        "inactive": "This crew is inactive, so it can't take new workers or jobs. Reactivate it first."
+      },
+      "members": {
+        "button": "Members",
+        "title": "{{name}}: members",
+        "hint": "A worker can be in several crews. Members see this crew's jobs in the app.",
+        "listLabel": "Members of {{name}}",
+        "lead": "Lead",
+        "leadSwitch": "Crew lead: {{name}}",
+        "leadOn": "{{name}} is now a crew lead.",
+        "leadOff": "{{name}} is no longer a crew lead.",
+        "joined": "Joined {{date}}",
+        "emptyTitle": "No workers in this crew",
+        "emptyHelp": "Add a worker below.",
+        "add": "Add worker",
+        "addAsLead": "Make crew lead",
+        "added": "{{name}} added to {{crew}}.",
+        "search": "Find a worker",
+        "searchHint": "Type a name. Only active workers who are not in this crew are listed.",
+        "noMatches": "No matching worker.",
+        "moreMatches": "{{count}} more. Type to narrow the list.",
+        "noWorkers": "No workers to add. Create a worker account on the Staff page first.",
+        "workersFailed": "Could not load the workers.",
+        "inactiveCrew": "This crew is inactive. Reactivate it to add workers.",
+        "remove": "Remove",
+        "removeAria": "Remove {{name}}",
+        "removeTitle": "Remove {{name}} from {{crew}}?",
+        "removeBody": "They stop seeing this crew's jobs.",
+        "removed": "{{name}} removed from {{crew}}."
+      }
+    },
+    "staff": {
+      "title": "Staff accounts",
+      "caption": "Staff accounts",
+      "new": "New staff account",
+      "createTitle": "New staff account",
+      "emptyTitle": "No staff accounts",
+      "emptyHelp": "No account has this role yet.",
+      "fullName": "Full name",
+      "phone": "Phone number",
+      "phoneHint": "Egyptian mobile number, for example 01012345678 or +201012345678.",
+      "role": "Role",
+      "roles": {
+        "WORKER": "Worker",
+        "DISPATCHER": "Dispatcher",
+        "MANAGER": "Manager"
+      },
+      "filters": {
+        "label": "Filter by role",
+        "all": "All"
+      },
+      "loadMore": "Load more",
+      "roleSelect": "Role of {{name}}",
+      "roleChanged": "{{name}} is now: {{role}}. They are signed out and sign in again.",
+      "you": "(you)",
+      "selfHint": "You can't change your own role or deactivate your own account.",
+      "confirmTitle": "Deactivate {{name}}?",
+      "confirmBody": "They are signed out everywhere and can't sign in until the account is active again.",
+      "createdTitle": "Account created",
+      "createdBody": "Ask them to open “Set or reset password” on the console sign-in page and use this phone number.",
+      "createdToast": "Staff account for {{name}} created.",
+      "done": "Done",
+      "errors": {
+        "nameLength": "Use 2–100 characters.",
+        "phoneFormat": "Enter an Egyptian mobile number: 01xxxxxxxxx or +201xxxxxxxxx.",
+        "phoneUsed": "This phone number already has an account."
+      }
     }
   },
   "lang": {
@@ -708,6 +797,42 @@
       "wait": "Wait {{seconds}} s, then try again.",
       "network": "No connection to the server. Check the network and try again.",
       "generic": "These figures could not be loaded."
+    }
+  },
+  "setPassword": {
+    "title": "Set or reset your password",
+    "help": "For staff accounts. We send a 6-digit code to your phone by SMS.",
+    "step": "Step {{n}} of 2",
+    "phone": "Phone number",
+    "phoneHint": "Your staff number, for example 01012345678.",
+    "sendCode": "Send code",
+    "sent": "If this number has an account, a code is on its way.",
+    "code": "6-digit code",
+    "codeHint": "From the SMS. It is valid for 5 minutes.",
+    "newPassword": "New password",
+    "passwordHint": "8–128 characters with at least one letter and one digit.",
+    "confirmPassword": "Confirm new password",
+    "submit": "Set password",
+    "resend": "Resend code",
+    "resendIn": "Resend code in {{seconds}} s",
+    "resent": "A new code was requested. Use the newest code.",
+    "otherNumber": "Use another number",
+    "wait": "Wait {{seconds}} s",
+    "done": "Password set. You can sign in now.",
+    "toLogin": "Go to sign in",
+    "backToLogin": "Back to sign in",
+    "loginLink": "Set or forgot your password?",
+    "errors": {
+      "phoneFormat": "Enter an Egyptian mobile number: 01xxxxxxxxx or +201xxxxxxxxx.",
+      "codeFormat": "Enter the 6 digits from the SMS.",
+      "passwordPolicy": "Use 8–128 characters with at least one letter and one digit.",
+      "mismatch": "The two passwords don't match.",
+      "expired": "This code expired. Request a new one.",
+      "attempts": "Too many wrong codes. Request a new code.",
+      "limit": "Too many codes were asked for this number. Wait, then try again.",
+      "unavailable": "The service is busy right now. Try again when the button is ready.",
+      "network": "CityPulse can't be reached. Check your connection and try again.",
+      "generic": "That didn't work. Try again."
     }
   }
 }

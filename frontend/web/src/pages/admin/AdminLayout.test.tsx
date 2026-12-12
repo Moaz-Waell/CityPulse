@@ -51,8 +51,8 @@ function renderAt(path: string) {
 }
 
 describe('AdminLayout (R1)', () => {
-  it('ADMIN_NAV lists departments, categories, zones (paths match the child routes)', () => {
-    expect(ADMIN_NAV.map((n) => n.path)).toEqual(['departments', 'categories', 'zones'])
+  it('ADMIN_NAV lists departments, categories, zones, crews, staff (paths match the child routes)', () => {
+    expect(ADMIN_NAV.map((n) => n.path)).toEqual(['departments', 'categories', 'zones', 'crews', 'staff'])
     const childPaths = adminChildren.map((r) => r.path).filter(Boolean)
     for (const item of ADMIN_NAV) expect(childPaths).toContain(item.path)
   })
@@ -62,7 +62,7 @@ describe('AdminLayout (R1)', () => {
     expect(router.state.location.pathname).toBe('/admin/departments')
     expect(screen.getByRole('heading', { level: 1, name: 'Administration' })).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Administration sections' })
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Departments', 'Categories', 'Zones'])
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Departments', 'Categories', 'Zones', 'Crews', 'Staff'])
     expect(within(nav).getByRole('link', { name: 'Departments' })).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByRole('heading', { level: 2, name: 'Departments' })).toBeInTheDocument()
   })

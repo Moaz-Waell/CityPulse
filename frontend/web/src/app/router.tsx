@@ -9,6 +9,7 @@ import { DispatcherHistoryPage } from '@/pages/DispatcherHistoryPage'
 import { DisputesPage } from '@/pages/DisputesPage'
 import { KitPage } from '@/pages/KitPage'
 import { LoginPage } from '@/pages/LoginPage'
+import { SetPasswordPage } from '@/pages/SetPasswordPage'
 import { TriagePage } from '@/pages/TriagePage'
 import { UseMobileAppPage } from '@/pages/UseMobileAppPage'
 import { restoreSession } from '@/shared/auth/authApi'
@@ -72,6 +73,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <RoleHome /> },
       { path: '/login', element: <LoginPage /> },
+      { path: '/set-password', element: <SetPasswordPage /> },
       {
         path: USE_MOBILE_APP_PATH,
         element: (
