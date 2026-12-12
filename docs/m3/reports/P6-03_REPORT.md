@@ -8,7 +8,7 @@
 | Branch | `feat/P6-03-web-admin-config` @ `c5c35e0` (code: `0bef37b` feat + `c5c35e0` fix) |
 | PR | https://github.com/Moaz-Waell/CityPulse/pull/64 |
 | Rebased on `origin/dev` at | `5694c9a` (P6-01 live check, #63) — `dev` had not moved since the branch was created |
-| Overall status | ⚠️ Complete with open issues — offline checks green; live rows AC2–AC5 pending (Moaz, D-M3-22) |
+| Overall status | ✅ Complete — offline checks green; live rows AC2–AC5 passed (Moaz, 2026-12-12, §4b) |
 
 ## 1. Summary
 - `/admin` now opens an **admin layout**: an "Administration" header, a sub-navigation built from `pages/admin/adminNav.ts`, and child routes from `pages/admin/adminRoutes.tsx`. `/admin` redirects to `/admin/departments`. The guard is the existing MANAGER `/admin` entry, and deep links like `/admin/zones` use the same guard. The `AdminPage` placeholder and the `pages.admin.*` keys are gone.
@@ -49,10 +49,10 @@ All web paths are under `frontend/web/src/`.
 | AC | Status | Evidence |
 |---|---|---|
 | AC1 | ✅ | `npm run lint` 0 problems · `npm run typecheck` clean · `npm test -- --run` 54 files / 726 tests passed · `npm run build` ✓. Only generated types are used (`gen:api` gives no diff). R7 tests are listed in §5b. |
-| AC2 | ⏳ pending — live check by Moaz | §4b |
-| AC3 | ⏳ pending — live check by Moaz | §4b. Offline: `ZonesTable.test` "draws 5 points…", "a bow-tie…", "a pasted shape the server rejects…" |
-| AC4 | ⏳ pending — live check by Moaz | §4b |
-| AC5 | ⏳ pending — screenshots by Moaz | `docs/m3/reports/assets/P6-03-*` |
+| AC2 | ✅ | §4b: visible to Sara 17.9 s after create; duplicate code shows "This code is already used." |
+| AC3 | ✅ | §4b: 5-point zone saved and outlined; bow-tie not sent; figure-8 → `422 INVALID_GEOMETRY` message. Offline: `ZonesTable.test` "draws 5 points…", "a bow-tie…", "a pasted shape the server rejects…" |
+| AC4 | ✅ | §4b: gone for Sara 56.8 s after deactivate; reactivated without a confirm |
+| AC5 | ✅ | `docs/m3/reports/assets/P6-03-{departments,categories,zone-editor,categories-ar}.png` (demo data only) |
 | AC6 | ✅ | PR #64: `web`, `agent-docs`, `protected-docs`, `no-ai-attribution` all green (§4); report written |
 
 ## 4. Verification commands — real results
@@ -76,17 +76,26 @@ Run: https://github.com/Moaz-Waell/CityPulse/actions/runs/48999188626 (web), htt
 ### 4b. Live verification by proxy (D-M3-22)
 Run as Mona (`npm run dev` → http://localhost:5173) against `docker compose up -d --build && make smoke`.
 
+**Run 2026-12-12 on `27830d1`** (code `c5c35e0`), on a fresh stack (`make reset` + `make smoke`). The browser was driven with Playwright (Chromium, 1440 × 900). Times are UTC. Sara's `GET http://localhost:8080/api/civic/categories` was polled about every 2 s with her own token, so the "seen" times are accurate to about 2 s.
+
 | Step | Run by | Result | Evidence |
 |---|---|---|---|
-| AC2 a — `/admin` opens `/admin/departments`; create department `PARKS_MAINT` "Parks Maintenance" → toast, row appears | Moaz | pending — live check by Moaz | `assets/P6-03-departments.png` |
-| AC2 b — create category `PARKS_MAINT_TREES` "Fallen trees" under Parks Maintenance, SLA 48 → toast "Category added. Citizens see it within a minute." (note the time) | Moaz | pending — live check by Moaz | `assets/P6-03-categories.png` |
-| AC2 c — `GET /api/civic/categories` with Sara's token (or the app) lists it within 60 s (timestamps of create and first appearance) | Moaz | pending — live check by Moaz | |
-| AC2 d — create `PARKS_MAINT` again → "This code is already used." under the code field | Moaz | pending — live check by Moaz | |
-| AC3 a — New zone: click 5 points around Tahrir Square, Close shape, Create → outline on the overview map | Moaz | pending — live check by Moaz | `assets/P6-03-zone-editor.png` |
-| AC3 b — bow-tie (4 clicks in crossing order, Close shape) → orange outline + "The edges cross. Move a point."; Create sends nothing (Network tab) | Moaz | pending — live check by Moaz | |
-| AC3 c — Paste GeoJSON (sample below) → Create → server `422 INVALID_GEOMETRY` → "The shape is not valid. Check that the edges do not cross." under the map | Moaz | pending — live check by Moaz | |
-| AC4 — deactivate `PARKS_MAINT_TREES` → confirm text "Citizens stop seeing this category…" → gone from Sara's `GET /categories` within 60 s (timestamps) → reactivate (no confirm) | Moaz | pending — live check by Moaz | |
-| AC5 — screenshots: departments, categories, zone editor, Arabic categories (`lang=ar`, `dir=rtl` via P6-02's switch, or `document.documentElement` set by hand if P6-02 is not merged) | Moaz | pending — live check by Moaz | `assets/P6-03-*.png` |
+| AC2 a — `/admin` opens `/admin/departments`; create department `PARKS_MAINT` "Parks Maintenance" → toast, row appears | Moaz | ✅ Pass | `/admin` → `/admin/departments`. POST `201`, toast "Department Parks Maintenance added.", row `PARKS_MAINT` listed. `assets/P6-03-departments.png` |
+| AC2 b — create category `PARKS_MAINT_TREES` "Fallen trees" under Parks Maintenance, SLA 48 → toast "Category added. Citizens see it within a minute." (note the time) | Moaz | ✅ Pass | Create clicked 17:00:02.229Z, `201` at 17:00:02.312Z (`sla_hours: 48`, `sort_order: 6`). Toast "Category added. Citizens see it within a minute." `assets/P6-03-categories.png` |
+| AC2 c — `GET /api/civic/categories` with Sara's token (or the app) lists it within 60 s (timestamps of create and first appearance) | Moaz | ✅ Pass — **17.9 s** (limit 60 s) | Not in the list before the create (5 categories). Created 17:00:02.312Z → first seen 17:00:20.212Z (6 categories) |
+| AC2 d — create `PARKS_MAINT` again → "This code is already used." under the code field | Moaz | ✅ Pass | `409 CODE_ALREADY_EXISTS`; "This code is already used." directly under the code field (`aria-invalid="true"`), dialog stays open |
+| AC3 a — New zone: click 5 points around Tahrir Square, Close shape, Create → outline on the overview map | Moaz | ✅ Pass | Zone "Tahrir Square": 5 map clicks (one point then dragged, see below) → `201`. The ring sent has 6 positions, closed, 6 decimals, lng 31.232479–31.238058, lat 30.042733–30.046634. The outline shows on the overview map, and "Show on map" fits and fills it. `assets/P6-03-zone-editor.png` |
+| AC3 b — bow-tie (4 clicks in crossing order, Close shape) → orange outline + "The edges cross. Move a point."; Create sends nothing (Network tab) | Moaz | ✅ Pass | 4 clicks in crossing order → orange outline + "The edges cross. Move a point." No write request in the 3 s after Create; the only zones POST in the network log at that point was the AC3 a one |
+| AC3 c — Paste GeoJSON (sample below) → Create → server `422 INVALID_GEOMETRY` → "The shape is not valid. Check that the edges do not cross." under the map | Moaz | ✅ Pass | No client warning; POST → `422` `application/problem+json`, `code: INVALID_GEOMETRY`, `errors[0].field: boundary` → "The shape is not valid. Check that the edges do not cross." under the map, shape kept |
+| AC4 — deactivate `PARKS_MAINT_TREES` → confirm text "Citizens stop seeing this category…" → gone from Sara's `GET /categories` within 60 s (timestamps) → reactivate (no confirm) | Moaz | ✅ Pass — **56.8 s** (limit 60 s) | Confirm text: "Citizens stop seeing this category in the app within a minute. Existing reports are not changed." PATCH `{is_active: false}` clicked 17:02:09.490Z (`200` at 17:02:09.556Z) → gone from Sara's list 17:03:06.288Z. This is the 60 s category cache (D5-2), so a result close to 60 s is expected. Reactivated 17:03:27.963Z: no confirm dialog, `200`; back in Sara's list 17:04:06.465Z (38.5 s) |
+| AC5 — screenshots: departments, categories, zone editor, Arabic categories (`lang=ar`, `dir=rtl` via P6-02's switch, or `document.documentElement` set by hand if P6-02 is not merged) | Moaz | ✅ Pass | `assets/P6-03-departments.png`, `-categories.png`, `-zone-editor.png`, `-categories-ar.png`. P6-02 is not merged, so for the Arabic one `document.documentElement` was set by hand (`lang="ar"`, `dir="rtl"`) **and** the app's i18next instance was switched to `ar` from the page (the attributes alone do not translate the text). No horizontal overflow. Department names and "Fallen trees" stay in English because they are API data |
+
+**Extra check on the real map** (mocked only in the Vitest suite, §6 #2):
+
+| Check | Run by | Result | Evidence |
+|---|---|---|---|
+| Drag a vertex | Moaz | ✅ Works | The point followed the mouse and stayed where it was released. The map did not pan, the count stayed "Points: 5", and moving the mouse after release did nothing |
+| Backspace undo | Moaz | ✅ Works | With focus on the map canvas after a click (open shape): "Points: 5" → "Points: 4"; the dialog stayed open |
 
 AC3 c sample. This figure-8 touches itself at one point, so it passes the client "edges cross" check, but `ST_IsValid` rejects it:
 ```json
@@ -123,12 +132,12 @@ AC3 c sample. This figure-8 touches itself at one point, so it passes the client
 | # | Issue | Impact | Suggested next step |
 |---|---|---|---|
 | 1 | The main console nav ("Admin" in `ConsoleLayout.tsx`) uses `end`, so it is not highlighted on `/admin/*` sub-pages | Cosmetic. The admin sub-nav still shows where you are. | **Handed to P6-02** (owner of `ConsoleLayout.tsx`): match `/admin` and every `/admin/*` path for that one link. I did not touch the file or add a test for it. |
-| 2 | Vertex drag and the real map clicks are tested with a mocked map only (jsdom has no WebGL) | Live behaviour is covered by AC3 | Moaz's AC3 run |
+| 2 | Vertex drag and the real map clicks are tested with a mocked map only (jsdom has no WebGL) | Resolved: drag, Backspace and map clicks work on the real map (§4b, 2026-12-12) | None |
 | 3 | `CpPolygonEditor` (in `shared/`) reads its labels from `admin.zones.editor.*` | Fine while zones are its only user | If another screen reuses it, move those keys to a neutral `map.editor.*` namespace (wrap-up) |
 | 4 | **Deliberate deviation from R5 "`403` → the existing role screen".** The role screen is the route guard (`RequireRole` → `RoleHome`, which sends a DISPATCHER to `/dispatcher`), and it works from the session role, which a `403` response cannot change. No console feature maps an API `403` to that screen (searched `src/`: none). So a `403` on a list shows `CpErrorState` with the server title and **no** "Try again" (not retryable), and a `403` on a write shows the server text in the dialog. Non-managers never reach these pages: the guard is tested on `/admin` and `/admin/zones`. | Only reachable if the server role differs from the session role (e.g. demoted while signed in) | If the architect wants a `403` to sign out or redirect, add it centrally in `shared/api/http.ts` (wrap-up decision) |
 
 ## 7. Manual human steps needed
-- [ ] Moaz: run the §4b rows on this branch, add the screenshots to `docs/m3/reports/assets/P6-03-*.png`, and paste the results into §4b (a follow-up commit or a PR comment that Youstina copies in) before the merge.
+- [x] Moaz: run the §4b rows on this branch, add the screenshots to `docs/m3/reports/assets/P6-03-*.png`, and paste the results into §4b (a follow-up commit or a PR comment that Youstina copies in) before the merge.
 
 ## 8. Contract & architecture checks
 - [x] Endpoints, fields and error codes match SAD Table 4.4 / architecture §21.1 and the P6-01 as-built bodies (`DepartmentOut`, `CategoryOut` with `sort_order`/`is_active`, `ZoneOut`; `CODE_ALREADY_EXISTS`, `INVALID_GEOMETRY`, `VALIDATION_FAILED`, `NOT_FOUND`, `SERVICE_UNAVAILABLE`). No new endpoint.
