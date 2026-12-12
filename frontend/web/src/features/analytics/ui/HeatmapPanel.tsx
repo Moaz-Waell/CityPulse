@@ -32,9 +32,9 @@ function Legend() {
   return (
     <div className="flex items-center gap-2 text-caption text-text-muted" role="img" aria-label={t('analytics.heatmap.legendLabel')}>
       <span aria-hidden>{t('analytics.heatmap.fewer')}</span>
-      <span aria-hidden className="flex h-2 w-32 overflow-hidden rounded-xs border border-border" data-testid="heat-legend">
+      <span aria-hidden className="flex overflow-hidden rounded-xs border border-border" data-testid="heat-legend">
         {HEATMAP_RAMP_TOKENS.map((token) => (
-          <span key={token} className="h-full flex-1" style={{ backgroundColor: `var(${token})` }} />
+          <span key={token} className="h-2 w-6" style={{ backgroundColor: `var(${token})` }} />
         ))}
       </span>
       <span aria-hidden>{t('analytics.heatmap.more')}</span>
@@ -73,7 +73,7 @@ export function HeatmapPanel({
   const [bbox, setBbox] = useState<string | null>(null)
   const [hover, setHover] = useState<Hover | null>(null)
 
-  const query = useHeatmap({ window: mode === 'period' ? window : null, categoryId, bbox }, bbox !== null)
+  const query = useHeatmap({ window: mode === 'period' ? window : null, categoryId, bbox })
   const data = query.data
   const maxCount = useMemo(() => Math.max(0, ...(data?.features.map((f) => f.properties.open_count) ?? [])), [data])
   // Resolved after the theme attribute is applied (tokens.css switches on data-theme).
@@ -146,7 +146,8 @@ export function HeatmapPanel({
         </>
       }
     >
-      <div className="relative h-96 overflow-hidden rounded-sm border border-border">
+      {/* Height from the panel width (the theme has only token spacing steps, no h-96). */}
+      <div className="relative aspect-video w-full overflow-hidden rounded-sm border border-border">
         <CpMapContainer
           mapRef={mapRef}
           interactiveLayerIds={[HEAT_LAYER.cells]}
@@ -169,7 +170,7 @@ export function HeatmapPanel({
           ) : null}
         </CpMapContainer>
       </div>
-      <QueryBody query={query} skeleton={<CpSkeleton className="h-4 w-48" />}>
+      <QueryBody query={query} skeleton={<CpSkeleton className="h-4 w-1/3" />}>
         {(heatmap) => (
           <div className="flex flex-wrap items-center justify-between gap-3" data-source={heatmap.source}>
             <Legend />

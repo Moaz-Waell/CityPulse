@@ -26,6 +26,8 @@ const fakeMap = {
   getZoom: () => 12,
 }
 const sources: Record<string, unknown> = {}
+/** false → the stub never fires onLoad (tiles server down or slow). */
+let mapLoads = true
 const layers: Record<string, { type: string; paint: Record<string, unknown> }> = {}
 
 vi.mock('@/shared/map/worker', () => ({}))
@@ -34,7 +36,7 @@ vi.mock('react-map-gl/maplibre', () => ({
     useEffect(() => {
       if (typeof ref === 'function') ref(fakeMap)
       else if (ref) (ref as { current: unknown }).current = fakeMap
-      onLoad?.()
+      if (mapLoads) onLoad?.()
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
     return <div data-testid="maplibre">{children}</div>
@@ -96,6 +98,7 @@ beforeEach(() => {
   HEAT.forEach((v, i) => document.documentElement.style.setProperty(`--cp-heat-${i}`, v))
 })
 afterEach(() => {
+  mapLoads = true
   fetchMock.mockReset()
   vi.unstubAllGlobals()
   vi.useRealTimers()
@@ -166,6 +169,14 @@ describe('AnalyticsPage (P6-02)', () => {
     expect(router.state.location.search).toBe('?period=7&map=period&category=2')
     // Inactive categories are offered too (a retired category still names old rows).
     expect(within(screen.getByRole('combobox', { name: 'Category' })).getByRole('option', { name: 'Broken bench' })).toBeInTheDocument()
+  })
+
+  it('the heatmap does not wait for the map: without bounds it asks once with no bbox (shared with the KPI call)', async () => {
+    mapLoads = false
+    renderPage()
+    const list = await screen.findByRole('list', { name: 'Busiest areas' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+    expect(heatCalls()).toEqual(['/api/civic/analytics/heatmap'])
   })
 
   it('?group=category: bars named by category code, in category colours', async () => {

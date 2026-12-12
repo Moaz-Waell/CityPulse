@@ -28,6 +28,8 @@ export function heatLayers(
   surface: string,
 ): { heat: HeatmapLayerSpecification; cells: CircleLayerSpecification } {
   const top = Math.max(1, maxCount)
+  // Circle stops start at 1 open defect, so their top stop must be > 1 (strictly ascending inputs).
+  const cellTop = Math.max(2, top)
   return {
     heat: {
       id: HEAT_LAYER.heat,
@@ -64,14 +66,14 @@ export function heatLayers(
       source: HEAT_SOURCE_ID,
       minzoom: CELL_MIN_ZOOM,
       paint: {
-        'circle-radius': ['interpolate', ['linear'], ['get', 'open_count'], 1, 8, top, 16],
+        'circle-radius': ['interpolate', ['linear'], ['get', 'open_count'], 1, 8, cellTop, 16],
         'circle-color': [
           'interpolate',
           ['linear'],
           ['get', 'open_count'],
           1,
           ramp[1],
-          Math.max(2, top),
+          cellTop,
           ramp[4],
         ],
         'circle-stroke-color': surface,

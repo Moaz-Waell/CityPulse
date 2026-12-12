@@ -59,12 +59,12 @@ export function CpBarChart({ rows, emptyTitle, emptyHelp, showAll, showFewer, la
             key={row.id}
             aria-label={row.srLabel}
             data-testid="cp-bar-row"
-            className="grid h-8 grid-cols-4 items-center gap-3 text-body text-text"
+            className="flex h-8 items-center gap-3 text-body text-text"
           >
-            <span aria-hidden className="truncate text-start" title={row.label}>
+            <span aria-hidden className="w-2/5 shrink-0 truncate text-start" title={row.label}>
               {row.label}
             </span>
-            <span aria-hidden className="relative col-span-2 h-4 rounded-xs bg-surface-sunken">
+            <span aria-hidden className="relative h-4 min-w-0 flex-1 rounded-xs bg-surface-sunken">
               <span
                 data-testid="cp-bar"
                 className={cn('absolute inset-y-0 start-0 rounded-xs', row.color ? undefined : 'bg-primary')}
@@ -78,7 +78,7 @@ export function CpBarChart({ rows, emptyTitle, emptyHelp, showAll, showFewer, la
                 />
               ) : null}
             </span>
-            <span aria-hidden className="text-label text-text tnum">
+            <span aria-hidden className="w-20 shrink-0 text-end text-label text-text tnum">
               {row.valueText}
             </span>
           </li>

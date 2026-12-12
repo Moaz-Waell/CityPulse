@@ -20,28 +20,38 @@ const retryDelay = (attempt: number, error: Error) => retryWaitSeconds(error, at
 /** Views refresh every 5 min (§20.5): no point asking more often. */
 const ANALYTICS_STALE_MS = 60_000
 
-/** The KPI "open defects" call: the view, no window, no category, no bbox (R2). */
+const heatmapKey = (query: HeatmapQuery) =>
+  queryKeys.civic.analytics('heatmap', {
+    from: query.window?.from,
+    to: query.window?.to,
+    category_id: query.categoryId ?? undefined,
+    bbox: query.bbox ?? undefined,
+  })
+
+const VIEW_QUERY: HeatmapQuery = { window: null, categoryId: null, bbox: null }
+
+/**
+ * The KPI "open defects" call: the view, no window, no category, no bbox (R2). Same key as the
+ * panel's first call in "open now" mode, so the page sends it once.
+ */
 export function useOpenDefectsKpi() {
   return useQuery({
-    queryKey: queryKeys.civic.analytics('heatmap', { scope: 'kpi' }),
-    queryFn: ({ signal }) => getHeatmap({ window: null, categoryId: null, bbox: null }, signal),
+    queryKey: heatmapKey(VIEW_QUERY),
+    queryFn: ({ signal }) => getHeatmap(VIEW_QUERY, signal),
     staleTime: ANALYTICS_STALE_MS,
     retryDelay,
   })
 }
 
-/** The heatmap panel; waits for the first map bounds (`enabled`). */
-export function useHeatmap(query: HeatmapQuery, enabled: boolean) {
+/**
+ * The heatmap panel. Until the map reports its bounds (`bbox` null: style still loading, or the
+ * tile server unreachable) it asks without a bbox, so the legend, notes and the screen-reader
+ * list never wait on the basemap.
+ */
+export function useHeatmap(query: HeatmapQuery) {
   return useQuery({
-    queryKey: queryKeys.civic.analytics('heatmap', {
-      scope: 'map',
-      from: query.window?.from,
-      to: query.window?.to,
-      category_id: query.categoryId ?? undefined,
-      bbox: query.bbox ?? undefined,
-    }),
+    queryKey: heatmapKey(query),
     queryFn: ({ signal }) => getHeatmap(query, signal),
-    enabled,
     placeholderData: keepPreviousData,
     staleTime: ANALYTICS_STALE_MS,
     retryDelay,
