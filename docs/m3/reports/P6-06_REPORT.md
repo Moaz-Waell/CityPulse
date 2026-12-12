@@ -6,9 +6,9 @@
 | Member | Shahd Osama |
 | Agent / model | Claude Code — Opus 5.5 |
 | Branch | `feat/P6-06-web-crews-staff` @ `a71de2d` (code) |
-| PR | see §4 (opened after this report's first commit) |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/66 |
 | Rebased on `origin/dev` at | `c61ceaf` (P6-02, #65): `origin/dev` had no newer commits at the last fetch |
-| Overall status | ✅ Complete (CI results added in §4 after the PR run) |
+| Overall status | ✅ Complete |
 
 ## 1. Summary
 - **`/admin/crews`** (R1, R2): a crews table (name, zone, department, Active switch, member count "—" until the members drawer was opened, edit / members actions) with create and edit dialogs. Zone and department are selects, with inactive options labelled. Deactivating asks first: "It can't receive new jobs. Jobs it already has stay with it." A **members drawer** lists members (name, Lead badge, joined date). It has an **"Add worker" combobox** over active WORKER staff that loads every cursor page (100 per page, at most 500) and hides current members. It also has a lead switch (`POST` again with `is_lead`) and remove with a confirm (`DELETE` → `204`). Inactive crews get no "Add worker", and `CREW_INACTIVE` is shown inline.
@@ -52,7 +52,7 @@
 | AC3 | ✅ | Mona added Test Worker to **Downtown Roads Crew** (crew 1) with the keyboard combobox (member count → 2), toggled lead on and off, filed a demo report as Sara (CP-F97405E8, Downtown), assigned it to crew 1 on `/triage` → the worker's app listed it after pull-to-refresh. Mona removed him (confirm) → after refresh his list was empty again. Screenshots: `P6-06-crew-members.png`, `P6-06-app-work-order.png`, `P6-06-member-remove-confirm.png`, `P6-06-app-after-remove.png` |
 | AC4 | ✅ | Created **Zamalek Roads Crew** (Zamalek, Roads) → it appeared in the triage (re)assign dialog under "Same department". Deactivated it with the confirm text → the dialog showed it in the **"Inactive"** group, radio disabled. Screenshots: `P6-06-crew-create.png`, `P6-06-assign-new-crew.png`, `P6-06-crew-deactivate-confirm.png`, `P6-06-assign-inactive-crew.png` |
 | AC5 | ✅ | Screenshots in `docs/m3/reports/assets/P6-06-*`: crews + members (`P6-06-crew-members-wrap.png`), staff (`P6-06-staff.png`, `P6-06-staff-409.png`), set-password steps, Arabic: `P6-06-crews-ar.png`, `P6-06-crew-members-ar.png`, `P6-06-set-password-ar.png`. Demo data only. The only phone numbers shown are the seeded `+2010000000NN` accounts and the spare `+201000000150`. |
-| AC6 | see §4 | CI results are added after the PR run |
+| AC6 | ✅ | PR #66 checks: `web` ✅ · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅ (§4); report written |
 
 ## 4. Verification commands — real results
 ```text
@@ -74,7 +74,14 @@ OTP: docker compose logs worker --since 3m | grep "OTP for"  → one line, code 
 ```
 P6-06 tests in the counts above: admin-crews 23 (model 8 + screen 15), admin-staff 15 (5 + 10), set-password 13 (5 + 8), pages 4, router 7.
 
-**PR CI:** _added after the PR run (see the follow-up commit)._
+**PR CI** (PR #66, run on `98c28c1`, `gh pr checks 66`):
+```text
+web               pass  1m36s
+agent-docs        pass  7s
+no-ai-attribution pass  6s
+protected-docs    pass  12s
+Graphify          skipping (external app, not a repo check)
+```
 
 ### 4b. Live verification by proxy
 Not needed: Shahd's laptop (32 GB) ran the stack, the emulator and the console together (§3 AC2–AC5).
