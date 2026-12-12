@@ -12,7 +12,15 @@ from civic.main import API_PREFIX
 
 ROLES = ["CITIZEN", "WORKER", "DISPATCHER", "MANAGER"]
 SEEDED = [
-    {"id": i, "code": code, "name": name, "department_id": i, "sla_hours": sla}
+    {
+        "id": i,
+        "code": code,
+        "name": name,
+        "department_id": i,
+        "sla_hours": sla,
+        "sort_order": i,  # P6-01: additive CategoryOut fields (§21.1)
+        "is_active": True,
+    }
     for i, code, name, sla in (
         (1, "ROADS_PAVEMENT", "Roads & Pavement", 72),
         (2, "STREET_LIGHTING", "Street Lighting", 48),
