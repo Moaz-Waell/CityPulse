@@ -5,8 +5,8 @@
 | Task | P6-01 — Civic admin config writes (departments, categories, zones, crews, members) and the FR-14 analytics endpoints (heatmap, response times, crew ratings) |
 | Member | David Atif (`david-atef26`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | `feat/P6-01-admin-analytics-api` @ `dad6fe3` (code; this report and the CI commit follow) |
-| PR | not opened yet (filled in by the CI-results commit) |
+| Branch | `feat/P6-01-admin-analytics-api` @ `ae22593` (code at `dad6fe3`; report `ae22593`; this CI-results commit follows) |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/62 (to `dev`, not merged) |
 | Rebased on `origin/dev` at | `0da3ef8` (dev unchanged since the branch was cut; rebase was a no-op) |
 | Overall status | ⚠️ Complete with open issues — code, tests and OpenAPI done and verified offline; the gateway live checks AC3–AC5 are **pending — live check by Moaz** (Docker Hub unreachable from this laptop on 12 Dec, see §4b) |
 
@@ -61,7 +61,7 @@
 | AC3 | ⚠️ pending | Gateway check **pending — live check by Moaz** (§4b). Same behaviour verified on the real app + PostGIS: `test_department_create_list_patch_and_audit`, `test_duplicate_code_is_409`, `test_catalog_hides_categories_of_inactive_departments`, integration `test_new_department_and_category_reach_intake`. |
 | AC4 | ⚠️ pending | Gateway check **pending — live check by Moaz**. Offline: `test_bow_tie_is_rejected_by_st_isvalid`, `test_zone_create_patch_and_geometry`. |
 | AC5 | ⚠️ pending | Gateway check **pending — live check by Moaz**. Offline: `test_heatmap_view_sums_categories`, `test_heatmap_bbox_and_live_window`, `test_response_time_percentiles`, `test_crew_ratings`. |
-| AC6 | see §4 | Filled in by the CI-results commit after `gh pr checks --watch`. |
+| AC6 | ✅ | PR #62 CI: `backend` ✅ · `web` ✅ · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅ (§4). |
 
 ## 4. Verification commands — real results
 `make` is not installed on this Windows laptop; the recipe was run directly. In place of `make openapi`: `cd backend && uv run python scripts/export_openapi.py`.
@@ -90,7 +90,16 @@ R11 tests (all green):
 - API — `test_api_admin_writes.py` (401/403 on every write, department create/list/patch + audit rows, `409` body, create/patch validation incl. `code` in PATCH and explicit `null`, category default `sort_order` = max + 1, `include_inactive` manager-only, category patch ranges + unknown department, catalog hides a category of a deactivated department after an injected 3 s TTL, zone create/patch/boundary + audit, bow-tie → `INVALID_GEOMETRY` from `ST_IsValid`, MultiPolygon / 3-position / collinear / degenerate rings, OpenAPI codes); `test_api_crew_members.py` (guards, crew create/patch + audit, refs, member add `201` → re-add `200` with `is_lead` changed → no-op `200` → list order → delete `204` → `404`, unknown crew, member validation, OpenAPI codes); `test_api_analytics.py` (guards, window/`group_by`/bbox problems, view sums categories, unknown/out-of-range `category_id` → empty, bbox cut, live vs view, `truncated` via `max_features` seam, hand-computed percentiles p50 25.0/p90 37.0 etc., `overall: null` on an empty window, crew-rating averages, `503` with `retryable: true` under a held `ACCESS EXCLUSIVE` lock + 300 ms timeout, OpenAPI codes).
 - Integration — `test_admin_category_reaches_intake.py`: department + category via the API → visible in `GET /categories` (1 s TTL seam) → `POST /tickets` → worker → receipt `ACCEPTED` with the new `category_id`.
 
-**PR CI (D-M3-17):** filled in by the CI-results commit.
+**PR CI (D-M3-17)** — PR #62 at `ae22593`, `gh pr checks 62 --watch`:
+
+| Check | Result | Time |
+|---|---|---|
+| `backend` | ✅ pass | 4m11s |
+| `web` | ✅ pass | 1m04s |
+| `agent-docs` | ✅ pass | 11s |
+| `protected-docs` | ✅ pass | 6s |
+| `no-ai-attribution` | ✅ pass | 6s |
+| Graphify, Graphify Formal Verification | skipped (external app, not a required check) | — |
 
 ### 4b. Live verification by proxy (D-M3-22)
 `docker compose up -d --build` failed twice on 12 Dec: first `DeadlineExceeded` resolving the Python base image, then `lookup production.cloudfront.docker.com: no such host`; `docker pull hello-world` also timed out. Docker Hub was unreachable from this laptop, so the images could not be rebuilt with the new code (the laptop itself did not freeze). Per the task's 8 GB rule, verification fell back to the testcontainers suites and the gateway rows go to Moaz.
