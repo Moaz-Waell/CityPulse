@@ -5,10 +5,10 @@
 | Task | P6-02 — Web console analytics page (`/analytics`): KPI row, open-defect heatmap, response-time bars, crew ratings — plus the console language switch (English / العربية) |
 | Member | Zeyad Mohamed (`zeyadx911`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | `feat/P6-02-web-analytics` @ `39a9501` |
-| PR | not opened yet (added after CI) |
+| Branch | `feat/P6-02-web-analytics` @ `1c87a59` (code `e70f611`; this CI-results commit follows) |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/65 (to `dev`, not merged) |
 | Rebased on `origin/dev` at | `cad9d29` (P6-03 #64 merged; i18n conflict resolved by keeping both sides, see §5 #7) |
-| Overall status | ⏳ Code complete and live-checked; PR CI pending |
+| Overall status | ✅ Complete — live-checked on my own laptop (16 GB); PR CI green |
 
 ## 1. Summary
 - **`/analytics` (FR-14, DS §7 layout):** four `CpKpiTile`s (open defects = sum of `open_count` of the heatmap **view** call; median response time = `overall.p50_minutes`; average rating = `overall.avg_quality` with "Speed N ★" under it; open disputes from `GET /disputes?status=OPEN&limit=100`, `99+`), the open-defect heatmap (MapLibre `heatmap` + high-zoom `circle` layers, `--cp-heat-0..4` ramp, legend, category select from `GET /categories?include_inactive=true`, debounced `bbox`), response-time bars by crew or category (`CpBarChart`: p50 bar, p90 tick, "min", sorted by p50, 20 + "Show all"), and the sortable crew-ratings `CpDataTable`. Caption "Figures update every 5 minutes."
@@ -53,7 +53,7 @@
 | AC3 | ✅ | §4b network list: 7 days → `from=2026-12-05T17:40:00Z&to=2026-12-12T17:40:00Z` on response-times + crew-ratings; "Reported in 7 days" → heatmap `from`/`to` + `bbox`, `source: live`; category → `category_id=2`; "Open now" → no window, `source: view`; zoom-in → smaller `bbox`. `history.length` stayed 3 (replace). `P6-02-analytics-filters.png` |
 | AC4 | ✅ | Switch to ع → `<html dir="rtl" lang="ar">`, `cp.lang=ar`, reload keeps Arabic; Arabic headings on analytics, civic map, triage, disputes and `/admin` (dir `rtl`, Admin link `aria-current="page"`). `P6-02-analytics-ar.png`, `P6-02-triage-ar.png`, `P6-02-civic-ar.png`, `P6-02-disputes-ar.png`, `P6-02-admin-ar.png` |
 | AC5 | ✅ | `docs/m3/reports/assets/P6-02-{analytics-en,analytics-ar,analytics-empty,analytics-error,analytics-filters,triage-ar,civic-ar,disputes-ar,admin-ar}.png` — demo/seed data only. The **empty** and **error** shots use responses mocked in the browser (Playwright `page.route`: empty rows / `503` + `Retry-After: 5` on response-times); everything else is live. |
-| AC6 | ⏳ | pending — added after `gh pr checks --watch` |
+| AC6 | ✅ | PR #65 after `1c87a59`: `web` ✅ (1m2s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅ (`Graphify` skipped: third-party app, plan limit — not a repo check) |
 
 ## 4. Verification commands — real results
 ```text
@@ -74,7 +74,7 @@ cd frontend/web && npm run dev → http://localhost:5173, signed in as Mona (see
 ```
 After the rebase on `origin/dev` the four web commands were run again: `npm ci` (510 packages, 0 vulnerabilities) · `gen:api` (generated files unchanged) · lint ✅ · typecheck ✅ · **59 files / 803 tests passed** · build ✅.
 
-**PR CI:** pending — added after `gh pr checks --watch`
+**PR CI:** PR #65 after `1c87a59`: `web` ✅ (1m2s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅ (`Graphify` skipped: third-party app, plan limit — not a repo check)
 
 ### 4b. Live verification (run by Zeyad on his own laptop, 16 GB — no proxy needed)
 Data was created **through the gateway only** (no DB writes): Sara reported 5 tickets (photos via presigned `PUT`; 2 accepted, 3 merged into existing open tickets); one full repair on ticket `37008436…` (Mona triage MEDIUM + assign crew 1; Omar `START_TRAVEL`, `START_WORK`, completion photo 3 m from the pin; Sara confirms 5/4 → `CLOSED_VERIFIED`); two more repairs with a real gap between assignment and completion so the bars are not all 0 min (crew 2 ≈ 4 min, Sara 4/5; crew 3 ≈ 2 min, Sara 3/3). The local database also holds earlier load-test tickets, so "Open defects" is 3114.
