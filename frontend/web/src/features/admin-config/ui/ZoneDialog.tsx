@@ -95,7 +95,8 @@ export function ZoneDialog({ zone, onClose }: { zone: Zone | null; onClose: () =
       open
       onOpenChange={(o) => (o ? undefined : onClose())}
       title={editing ? t('admin.zones.editTitle', { name: zone.name }) : t('admin.zones.createTitle')}
-      className="max-w-3xl"
+      // `!`: CpDialog's own `max-w-dialog` comes later in the generated CSS and would win.
+      className="max-w-3xl!"
       footer={
         <>
           <CpButton variant="secondary" onClick={onClose}>

@@ -11,7 +11,7 @@ import {
   segmentsCross,
   type LngLat,
 } from './polygon'
-import { describeConfigProblem } from './problems'
+import { canRetry, describeConfigProblem } from './problems'
 import { validateCode, validateName, validateSlaHours, validateSortOrder } from './validators'
 
 const SQUARE: LngLat[] = [
@@ -238,6 +238,13 @@ describe('describeConfigProblem (R5)', () => {
       closeDialog: false,
       notice: { key: 'admin.common.errors.network' },
     })
+  })
+
+  it('canRetry: only retryable problems', () => {
+    expect(canRetry(p(503, { retryable: true }))).toBe(true)
+    expect(canRetry(p(0, { retryable: true }))).toBe(true)
+    expect(canRetry(p(403))).toBe(false)
+    expect(canRetry(new Error('x'))).toBe(false)
   })
 
   it('anything else shows the server detail', () => {

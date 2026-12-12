@@ -6,6 +6,7 @@ import { isProblemError } from '@/shared/api/problem'
 import { type CpColumn, CpButton, CpDataTable, CpEmptyState, CpErrorState, CpSkeleton } from '@/shared/design-system'
 import { updateZone, type Zone } from '../api/adminConfigApi'
 import { useConfigInvalidation, useZoneList } from '../api/queries'
+import { canRetry } from '../model/problems'
 import { ActiveSwitch } from './ActiveSwitch'
 import { ConfirmDeactivateDialog } from './ConfirmDeactivateDialog'
 import { useActiveToggle } from './useActiveToggle'
@@ -93,7 +94,7 @@ export function ZonesTable() {
         <CpErrorState
           title={isProblemError(zones.error) ? zones.error.title : t('admin.common.loadFailed')}
           description={isProblemError(zones.error) ? zones.error.detail : undefined}
-          onRetry={() => void zones.refetch()}
+          onRetry={canRetry(zones.error) ? () => void zones.refetch() : undefined}
         />
       ) : (
         <div className="flex flex-col gap-4 xl:flex-row">

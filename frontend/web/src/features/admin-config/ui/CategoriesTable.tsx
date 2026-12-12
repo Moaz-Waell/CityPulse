@@ -6,6 +6,7 @@ import { isProblemError } from '@/shared/api/problem'
 import { type CpColumn, CpButton, CpDataTable, CpEmptyState, CpErrorState, CpSkeleton } from '@/shared/design-system'
 import { type Category, updateCategory } from '../api/adminConfigApi'
 import { useAllCategories, useConfigInvalidation, useDepartments } from '../api/queries'
+import { canRetry } from '../model/problems'
 import { ActiveSwitch } from './ActiveSwitch'
 import { CategoryDialog } from './CategoryDialog'
 import { ConfirmDeactivateDialog } from './ConfirmDeactivateDialog'
@@ -87,10 +88,14 @@ export function CategoriesTable() {
         <CpErrorState
           title={isProblemError(failed) ? failed.title : t('admin.common.loadFailed')}
           description={isProblemError(failed) ? failed.detail : undefined}
-          onRetry={() => {
-            void categories.refetch()
-            void departments.refetch()
-          }}
+          onRetry={
+            canRetry(failed)
+              ? () => {
+                  void categories.refetch()
+                  void departments.refetch()
+                }
+              : undefined
+          }
         />
       ) : categories.isPending || departments.isPending ? (
         <div aria-busy="true" className="flex flex-col gap-2">

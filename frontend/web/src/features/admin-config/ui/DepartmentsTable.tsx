@@ -6,6 +6,7 @@ import { type CpColumn, CpButton, CpDataTable, CpEmptyState, CpErrorState, CpSke
 import { formatDateTime } from '@/shared/lib/format'
 import { type Department, updateDepartment } from '../api/adminConfigApi'
 import { useConfigInvalidation, useDepartments } from '../api/queries'
+import { canRetry } from '../model/problems'
 import { ActiveSwitch } from './ActiveSwitch'
 import { ConfirmDeactivateDialog } from './ConfirmDeactivateDialog'
 import { DepartmentDialog } from './DepartmentDialog'
@@ -82,7 +83,7 @@ export function DepartmentsTable() {
         <CpErrorState
           title={isProblemError(departments.error) ? departments.error.title : t('admin.common.loadFailed')}
           description={isProblemError(departments.error) ? departments.error.detail : undefined}
-          onRetry={() => void departments.refetch()}
+          onRetry={canRetry(departments.error) ? () => void departments.refetch() : undefined}
         />
       ) : (
         <CpDataTable

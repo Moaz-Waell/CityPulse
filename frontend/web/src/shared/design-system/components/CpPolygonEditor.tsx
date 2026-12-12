@@ -170,12 +170,19 @@ export function CpPolygonEditor({ value, onChange, crossing = false, message, pa
       down.preventDefault()
       map.dragPan.disable()
       const onMove = (move: MapMouseEvent) => dispatch({ type: 'move', index, at: [move.lngLat.lng, move.lngLat.lat] })
+      let done = false
+      // Released over the map (`mouseup`) or outside it (window): whichever comes first ends the drag.
       const onUp = () => {
+        if (done) return
+        done = true
         map.off('mousemove', onMove)
+        map.off('mouseup', onUp)
+        window.removeEventListener('mouseup', onUp)
         map.dragPan.enable()
       }
       map.on('mousemove', onMove)
       map.once('mouseup', onUp)
+      window.addEventListener('mouseup', onUp)
     }
     map.on('mousedown', POLYGON_EDITOR_LAYER.vertices, onDown)
     detach.current = () => map.off('mousedown', POLYGON_EDITOR_LAYER.vertices, onDown)

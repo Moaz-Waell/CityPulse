@@ -21,6 +21,9 @@ interface FieldError {
   message?: unknown
 }
 
+/** "Try again" only for a problem with `retryable: true` (CLAUDE.md §7.1; network errors are retryable). */
+export const canRetry = (error: unknown): boolean => isProblemError(error) && error.retryable
+
 const none: ConfigProblem = { fields: {}, notice: null, closeDialog: false, reload: false, unavailable: false }
 
 /**

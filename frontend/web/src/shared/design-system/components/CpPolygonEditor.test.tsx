@@ -150,6 +150,21 @@ describe('CpPolygonEditor', () => {
     expect(fakeMap.dragPan.enable).toHaveBeenCalled()
   })
 
+  it('a drag released outside the map (window mouseup) still ends the drag', () => {
+    fakeMap.dragPan.enable.mockClear()
+    render(<Harness initial={{ vertices: [[0, 0], [1, 0], [1, 1]], closed: true }} />)
+    const down = fakeMap.handlers.get('mousedown:cp-polygon-editor-vertices')!
+    act(() => down({ features: [{ properties: { index: 0 } }], preventDefault: vi.fn() }))
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mouseup'))
+    })
+    expect(fakeMap.dragPan.enable).toHaveBeenCalledTimes(1)
+    expect(fakeMap.off).toHaveBeenCalledWith('mousemove', expect.any(Function))
+    // A later map mouseup (the once-listener) is harmless.
+    act(() => fakeMap.handlers.get('mouseup')?.({}))
+    expect(fakeMap.dragPan.enable).toHaveBeenCalledTimes(1)
+  })
+
   it('fits the initial view to an existing shape', () => {
     render(<Harness initial={{ vertices: [[31.2, 30.0], [31.3, 30.0], [31.3, 30.1]], closed: true }} />)
     expect(JSON.parse(screen.getByTestId('maplibre').dataset.view ?? 'null')).toMatchObject({ bounds: [31.2, 30.0, 31.3, 30.1] })

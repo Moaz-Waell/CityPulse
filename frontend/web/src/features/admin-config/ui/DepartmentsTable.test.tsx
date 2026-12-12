@@ -152,6 +152,20 @@ describe('DepartmentsTable (R2)', () => {
     expect(within(dialog()).getByLabelText('Name')).toHaveValue('Parks')
   })
 
+  it('a list error offers "Try again" only when the problem is retryable', async () => {
+    mockFetch(() => json(problemBody(403, 'AUTH_ROLE_FORBIDDEN', { title: 'Not allowed for your role' }), 403))
+    renderWithClient(<DepartmentsTable />)
+    expect(await screen.findByText('Not allowed for your role')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+  })
+
+  it('a retryable list error (503) offers "Try again"', async () => {
+    mockFetch(() => json(problemBody(503, 'SERVICE_UNAVAILABLE', { title: 'Service unavailable' }), 503))
+    renderWithClient(<DepartmentsTable />)
+    expect(await screen.findByText('Service unavailable')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  })
+
   it('404 on edit: closes the dialog, reloads and toasts', async () => {
     const user = userEvent.setup()
     const fetchMock = setup((_url, init) =>
