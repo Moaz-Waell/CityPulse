@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { createBrowserRouter, Navigate, Outlet, type RouteObject, useLocation } from 'react-router'
-import { AdminPage } from '@/pages/AdminPage'
+import { adminChildren } from '@/pages/admin/adminRoutes'
+import { AdminLayout } from '@/pages/admin/AdminLayout'
 import { AnalyticsPage } from '@/pages/AnalyticsPage'
 import { CivicMapPage } from '@/pages/CivicMapPage'
 import { DispatcherConsolePage } from '@/pages/DispatcherConsolePage'
@@ -59,7 +60,7 @@ const consoleRoutes: RouteObject[] = [
   guard('/triage', <TriagePage />),
   guard('/disputes', <DisputesPage />),
   guard('/analytics', <AnalyticsPage />),
-  guard('/admin', <AdminPage />),
+  { path: '/admin', element: guard('/admin', <AdminLayout />).element, children: adminChildren },
 ]
 
 /** `/_kit` exists only in dev builds; Vite drops it (and KitPage) from the production bundle. */

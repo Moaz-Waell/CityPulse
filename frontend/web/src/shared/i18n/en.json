@@ -66,7 +66,6 @@
     "triage": { "title": "Triage", "emptyTitle": "Nothing to triage", "emptyHelp": "Submitted tickets waiting for review appear here." },
     "disputes": { "title": "Disputes", "emptyTitle": "No open disputes", "emptyHelp": "Disputed repairs waiting for a decision appear here." },
     "analytics": { "title": "Analytics", "emptyTitle": "No data for this period", "emptyHelp": "Response times, crew ratings and the defect heatmap appear here." },
-    "admin": { "title": "Admin", "emptyTitle": "Nothing configured yet", "emptyHelp": "Departments, categories, zones and crews are managed here." },
     "kit": { "title": "UI kit", "light": "Light", "dark": "Dark" }
   },
   "status": {
@@ -515,6 +514,128 @@
       "labelOne": "1 open dispute",
       "newDispute": "New dispute on {{ref}}",
       "review": "Review"
+    }
+  },
+  "admin": {
+    "title": "Administration",
+    "nav": {
+      "label": "Administration sections",
+      "departments": "Departments",
+      "categories": "Categories",
+      "zones": "Zones"
+    },
+    "common": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "activeSwitch": "Active: {{name}}",
+      "actions": "Actions",
+      "edit": "Edit",
+      "editAria": "Edit {{name}}",
+      "save": "Save",
+      "create": "Create",
+      "wait": "Wait {{seconds}} s",
+      "loading": "Loading",
+      "name": "Name",
+      "code": "Code",
+      "codeHint": "Capital letters, digits and _ (for example PARKS_MAINT). It cannot be changed later.",
+      "codeReadOnly": "Code (cannot be changed)",
+      "created": "Created",
+      "deactivate": "Deactivate",
+      "activated": "{{name}} is active again.",
+      "deactivated": "{{name}} is deactivated.",
+      "saved": "Changes saved.",
+      "loadFailed": "Could not load the list.",
+      "noChanges": "Change a field to save.",
+      "errors": {
+        "required": "This field is required.",
+        "codeFormat": "Use 2–40 capital letters, digits or _, starting with a letter.",
+        "nameLength": "Use at most 80 characters.",
+        "codeUsed": "This code is already used.",
+        "unavailable": "The service is busy right now. Try again when the button is ready.",
+        "network": "No connection. Your entries are kept; try again.",
+        "gone": "This item no longer exists. The list was reloaded.",
+        "generic": "Something went wrong. Try again."
+      }
+    },
+    "departments": {
+      "title": "Departments",
+      "caption": "Departments",
+      "new": "New department",
+      "createTitle": "New department",
+      "editTitle": "Edit {{name}}",
+      "added": "Department {{name}} added.",
+      "emptyTitle": "No departments yet",
+      "emptyHelp": "Add the first department.",
+      "confirmTitle": "Deactivate {{name}}?",
+      "confirmBody": "Its categories disappear from the citizen app within a minute. Existing reports are not changed."
+    },
+    "categories": {
+      "title": "Categories",
+      "caption": "Categories",
+      "new": "New category",
+      "createTitle": "New category",
+      "editTitle": "Edit {{name}}",
+      "added": "Category added. Citizens see it within a minute.",
+      "emptyTitle": "No categories yet",
+      "emptyHelp": "Add the first category.",
+      "confirmTitle": "Deactivate {{name}}?",
+      "confirmBody": "Citizens stop seeing this category in the app within a minute. Existing reports are not changed.",
+      "order": "Order",
+      "sortOrder": "Sort order (optional)",
+      "sortOrderHint": "Leave empty to put it last.",
+      "department": "Department",
+      "departmentInactive": "{{name}} (inactive)",
+      "noDepartments": "Add a department first.",
+      "sla": "SLA hours",
+      "slaHint": "1 to 720 hours.",
+      "slaValue": "{{count}} h",
+      "errors": {
+        "slaRange": "Enter a whole number from 1 to 720.",
+        "sortRange": "Enter a whole number from 0 to 32767."
+      }
+    },
+    "zones": {
+      "title": "Zones",
+      "caption": "Zones",
+      "new": "New zone",
+      "createTitle": "New zone",
+      "editTitle": "Edit {{name}}",
+      "added": "Zone {{name}} added.",
+      "emptyTitle": "No zones yet",
+      "emptyHelp": "Draw the first zone on the map.",
+      "confirmTitle": "Deactivate {{name}}?",
+      "confirmBody": "New reports inside it no longer get this zone. Existing reports keep their zone.",
+      "showOnMap": "Show on map",
+      "showOnMapAria": "Show {{name}} on the map",
+      "mapLabel": "Zones overview",
+      "legendActive": "Active zone",
+      "legendInactive": "Inactive zone (dashed)",
+      "boundary": "Boundary",
+      "keepZoneNote": "Existing reports keep their zone.",
+      "errors": {
+        "invalidGeometry": "The shape is not valid. Check that the edges do not cross.",
+        "crossing": "The edges cross. Move a point.",
+        "tooFew": "Add at least 3 points.",
+        "tooMany": "Use at most 499 points.",
+        "outOfRange": "A point is outside the valid longitude/latitude range.",
+        "noArea": "The shape has no area. Spread the points out.",
+        "notClosed": "Close the shape before saving.",
+        "pasteBadJson": "This is not valid JSON.",
+        "pasteNotPolygon": "Paste a GeoJSON Polygon, or a Feature with one.",
+        "pasteHoles": "Zones cannot have holes. Paste one outer ring.",
+        "pasteBadPositions": "Every point needs a longitude and a latitude."
+      },
+      "editor": {
+        "label": "Zone boundary editor",
+        "undo": "Undo",
+        "close": "Close shape",
+        "clear": "Clear",
+        "paste": "Paste GeoJSON",
+        "pasteLabel": "GeoJSON (Polygon or Feature)",
+        "pasteApply": "Use this shape",
+        "points": "Points: {{count}}",
+        "help": "Click the map to add a point, drag a point to move it, and click the first point or “Close shape” to finish. Backspace removes the last point. Without a mouse, use “Paste GeoJSON”."
+      }
     }
   }
 }
