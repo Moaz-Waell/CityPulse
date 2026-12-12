@@ -21,6 +21,7 @@ import { logout } from '@/shared/auth/authApi'
 import { canOpen, type ConsolePath } from '@/shared/auth/roles'
 import { useSession } from '@/shared/auth/session'
 import { cn, useThemeStore } from '@/shared/design-system'
+import { isLanguage, type Language, setLanguage } from '@/shared/i18n'
 
 interface NavItem {
   to: ConsolePath
@@ -67,8 +68,9 @@ export function ConsoleLayout() {
             <NavLink
               key={to}
               to={to}
-              // `end`: /dispatcher must not look active on /dispatcher/history.
-              end
+              // `end`: /dispatcher must not look active on /dispatcher/history. Admin is the exception:
+              // its sub-pages (/admin/departments, /admin/zones …) keep it active (whole segments only).
+              end={to !== '/admin'}
               className={({ isActive }) =>
                 cn(
                   'inline-flex h-8 items-center gap-2 rounded-sm px-3 text-label transition-colors duration-fast',
@@ -87,6 +89,7 @@ export function ConsoleLayout() {
             </NavLink>
           ))}
         </nav>
+        <LanguageSwitch />
         <button
           type="button"
           onClick={toggle}
@@ -119,6 +122,47 @@ export function ConsoleLayout() {
       <main id="main" className="flex min-h-0 flex-1 flex-col">
         <Outlet />
       </main>
+    </div>
+  )
+}
+
+const LANGUAGES: readonly { lang: Language; short: string; nameKey: string }[] = [
+  { lang: 'en', short: 'EN', nameKey: 'lang.en' },
+  { lang: 'ar', short: 'ع', nameKey: 'lang.ar' },
+]
+
+/** EN / ع segmented control (P6-02 R7): flips `lang` + `dir` on <html> and saves `cp.lang`. */
+function LanguageSwitch() {
+  const { t, i18n } = useTranslation()
+  const current: Language = isLanguage(i18n.language) ? i18n.language : 'en'
+  return (
+    <div
+      role="group"
+      aria-label={t('lang.label')}
+      className="inline-flex h-8 items-center rounded-sm border border-border p-0.5"
+      data-testid="language-switch"
+    >
+      {LANGUAGES.map(({ lang, short, nameKey }) => {
+        const active = current === lang
+        return (
+          <button
+            key={lang}
+            type="button"
+            lang={lang}
+            aria-pressed={active}
+            aria-label={t(nameKey)}
+            onClick={() => {
+              if (!active) setLanguage(lang)
+            }}
+            className={cn(
+              'inline-flex h-full min-w-8 items-center justify-center rounded-xs px-2 text-label transition-colors duration-fast',
+              active ? 'bg-primary-subtle text-primary' : 'text-text-muted hover:bg-surface-sunken hover:text-text',
+            )}
+          >
+            {short}
+          </button>
+        )
+      })}
     </div>
   )
 }

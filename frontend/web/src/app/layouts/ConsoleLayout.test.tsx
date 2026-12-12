@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type Role, useSession } from '@/shared/auth/session'
 import { CpToaster, useToastStore } from '@/shared/design-system'
+import { setLanguage } from '@/shared/i18n'
 import { DisputesList } from '@/features/disputes-review'
 // Test-only fixtures (P5-02 report §10 shape); production code reaches the feature via index.ts.
 /* eslint-disable boundaries/dependencies */
@@ -169,5 +171,76 @@ describe('a new dispute while Mona is on /disputes (R5 + R7)', () => {
     expect(await screen.findByTestId(`dispute-card-${DISPUTE_ID}`)).toBeInTheDocument()
     expect(screen.getByTestId('nav-disputes-badge')).toHaveTextContent('1')
     expect(useToastStore.getState().current?.title).toBe('New dispute on CP-7C3F4C6C')
+  })
+})
+
+function renderAt(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const router = createMemoryRouter(
+    [
+      {
+        element: <ConsoleLayout />,
+        children: ['/civic', '/admin', '/admin/zones', '/admin/departments', '/administrator', '/analytics'].map((p) => ({
+          path: p,
+          element: <p>{p}</p>,
+        })),
+      },
+    ],
+    { initialEntries: [path] },
+  )
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+  return router
+}
+
+const navLink = (name: string) => screen.getByRole('link', { name })
+
+describe('main nav active state (P6-02 extra item)', () => {
+  it.each(['/admin', '/admin/zones', '/admin/departments'])('Admin is active on %s', async (path) => {
+    signIn('MANAGER')
+    renderAt(path)
+    expect(await screen.findByText(path)).toBeInTheDocument()
+    expect(navLink('Admin')).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('Admin is not active on /administrator (whole path segments only)', async () => {
+    signIn('MANAGER')
+    renderAt('/administrator')
+    expect(await screen.findByText('/administrator')).toBeInTheDocument()
+    expect(navLink('Admin')).not.toHaveAttribute('aria-current')
+  })
+
+  it('other links keep the exact match', async () => {
+    signIn('DISPATCHER')
+    renderAt('/civic')
+    expect(await screen.findByText('/civic')).toBeInTheDocument()
+    expect(navLink('Civic map')).toHaveAttribute('aria-current', 'page')
+    expect(navLink('Live SOS')).not.toHaveAttribute('aria-current')
+  })
+})
+
+describe('language switch (P6-02 R7)', () => {
+  afterEach(() => setLanguage('en'))
+
+  it('switches the console to Arabic: <html dir="rtl" lang="ar">, Arabic labels, saved in cp.lang', async () => {
+    signIn('MANAGER')
+    renderAt('/admin/zones')
+    const group = await screen.findByRole('group', { name: 'Language' })
+    const ar = within(group).getByRole('button', { name: 'العربية' })
+    expect(within(group).getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(ar)
+    expect(document.documentElement).toHaveAttribute('dir', 'rtl')
+    expect(document.documentElement).toHaveAttribute('lang', 'ar')
+    expect(window.localStorage.getItem('cp.lang')).toBe('ar')
+    expect(within(screen.getByRole('group', { name: 'اللغة' })).getByRole('button', { name: 'العربية' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'English' }))
+    expect(document.documentElement).toHaveAttribute('dir', 'ltr')
+    expect(window.localStorage.getItem('cp.lang')).toBe('en')
   })
 })

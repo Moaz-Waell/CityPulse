@@ -63,9 +63,9 @@
       "emptyHelp": "New SOS alerts appear here and on the map."
     },
     "civic": { "title": "Civic map", "emptyTitle": "No tickets loaded", "emptyHelp": "Tickets appear here once the civic API is connected." },
-    "triage": { "title": "Triage", "emptyTitle": "Nothing to triage", "emptyHelp": "Submitted tickets waiting for review appear here." },
-    "disputes": { "title": "Disputes", "emptyTitle": "No open disputes", "emptyHelp": "Disputed repairs waiting for a decision appear here." },
-    "analytics": { "title": "Analytics", "emptyTitle": "No data for this period", "emptyHelp": "Response times, crew ratings and the defect heatmap appear here." },
+    "triage": { "title": "Triage" },
+    "disputes": { "title": "Disputes" },
+    "analytics": { "title": "Analytics" },
     "kit": { "title": "UI kit", "light": "Light", "dark": "Dark" }
   },
   "status": {
@@ -636,6 +636,78 @@
         "points": "Points: {{count}}",
         "help": "Click the map to add a point, drag a point to move it, and click the first point or “Close shape” to finish. Backspace removes the last point. Without a mouse, use “Paste GeoJSON”."
       }
+    }
+  },
+  "lang": {
+    "label": "Language",
+    "en": "English",
+    "ar": "العربية"
+  },
+  "analytics": {
+    "caption": "Figures update every 5 minutes.",
+    "period": {
+      "label": "Period",
+      "days": "{{count}} days"
+    },
+    "kpi": {
+      "openDefects": "Open defects",
+      "medianResponse": "Median response time",
+      "avgRating": "Average rating",
+      "openDisputes": "Open disputes",
+      "speed": "Speed {{value}} ★",
+      "unitMin": "min",
+      "unitStars": "★",
+      "srOpenDefects": "Open defects: {{value}}",
+      "srMedian": "Median response time {{value}} minutes",
+      "srRating": "Average quality rating {{quality}} of 5 stars, speed {{speed}} of 5 stars",
+      "srOpenDisputes": "Open disputes: {{value}}",
+      "srNoData": "{{label}}: no data"
+    },
+    "heatmap": {
+      "title": "Open defects",
+      "modeLabel": "Map shows",
+      "now": "Open now",
+      "period": "Reported in {{count}} days",
+      "category": "Category",
+      "allCategories": "All categories",
+      "fewer": "fewer",
+      "more": "more open defects",
+      "legendLabel": "Colour scale: fewer to more open defects",
+      "truncated": "Showing the 5 000 busiest cells",
+      "empty": "No open defects here",
+      "emptyHelp": "Pick another category or period, or move the map.",
+      "srTop": "Busiest areas",
+      "srCell": "{{count}} open defects near {{lat}}, {{lng}}",
+      "tooltip": "{{count}} open"
+    },
+    "bars": {
+      "title": "Response times",
+      "groupLabel": "Group by",
+      "crew": "Crew",
+      "category": "Category",
+      "p50": "Median (p50)",
+      "p90": "90th percentile (p90)",
+      "unit": "min",
+      "empty": "No resolved repairs in this period",
+      "emptyHelp": "Choose a longer period.",
+      "showAll": "Show all ({{count}})",
+      "showFewer": "Show fewer",
+      "row": "{{name}}: median {{p50}} minutes, 90th percentile {{p90}} minutes, {{count}} repairs"
+    },
+    "ratings": {
+      "title": "Crew ratings",
+      "crew": "Crew",
+      "speed": "Speed ★",
+      "quality": "Quality ★",
+      "count": "Ratings",
+      "empty": "No ratings in this period",
+      "emptyHelp": "Ratings appear after citizens confirm a repair."
+    },
+    "crewFallback": "Crew #{{id}}",
+    "errors": {
+      "wait": "Wait {{seconds}} s, then try again.",
+      "network": "No connection to the server. Check the network and try again.",
+      "generic": "These figures could not be loaded."
     }
   }
 }
