@@ -27,7 +27,7 @@
 | `frontend/web/src/features/analytics/model/filters.ts` | created | URL parse/write, `windowFor`, `toBbox` (clamp ±180/±90, 4 decimals) |
 | `frontend/web/src/features/analytics/model/mappers.ts` | created | KPI values, `99+`, bar rows (crew name / category label by code, category colours), ratings sort, top cells |
 | `frontend/web/src/features/analytics/model/heatLayers.ts` | created | Heatmap + circle layer specs (pure, ramp passed in) |
-| `frontend/web/src/features/analytics/model/useAnalyticsFilters.ts` | created | URL-backed filters, window anchored at load and on every change |
+| `frontend/web/src/features/analytics/model/useAnalyticsFilters.ts` | created | URL-backed filters; the window ends at "now" (set at load, on every filter change, and every 5 min while the page stays open) |
 | `frontend/web/src/features/analytics/ui/{KpiRow,HeatmapPanel,ResponseTimesPanel,CrewRatingsTable,PeriodChips,Panel,Segmented}.tsx` | created | The panels, panel frame + `QueryBody` (states, §18 wait), toggle-button group |
 | `frontend/web/src/features/analytics/test/fixtures.ts` | created | Bodies from the P6-01 report §10, typed with the generated types |
 | `frontend/web/src/features/analytics/model/{model,heatLayers}.test.ts`, `ui/panels.test.tsx` | created | Unit + panel tests |
@@ -48,8 +48,8 @@
 ## 3. Acceptance Criteria check
 | AC | Status | Evidence |
 |---|---|---|
-| AC1 | ✅ | §4: lint 0 warnings, typecheck clean, 802 tests in 59 files passed (after the rebase on P6-03), build ✅. Types only from `src/shared/api/generated/openapi-civic.ts` (`npm run gen:api` left the generated files unchanged; no hand-written response type). |
-| AC2 | ✅ | Live as Mona (§4b): four KPIs (`3114`, `1.0 min`, `4.0 ★` + "Speed 4.0 ★", `0`), heatmap over the demo tickets, bars for 3 crews and by category, ratings table after the confirmed repairs. `P6-02-analytics-en.png` |
+| AC1 | ✅ | §4: lint 0 warnings, typecheck clean, 803 tests in 59 files passed (after the rebase on P6-03), build ✅. Types only from `src/shared/api/generated/openapi-civic.ts` (`npm run gen:api` left the generated files unchanged; no hand-written response type). |
+| AC2 | ✅ | Live as Mona (§4b): four KPIs (`3114`, `1.0 min`, `4.0 ★` + "Speed 4.0 ★", `0`), heatmap over the demo tickets, bars for 3 crews, ratings table after the confirmed repairs — `P6-02-analytics-en.png`. Category grouping clicked in the browser → `response-times?group_by=category&from=2026-11-12T18:07:00Z&to=2026-12-12T18:07:00Z`, URL `?group=category`, rows "Street lighting 4.0 / Water & sewage 2.0 / Roads & pavement 0.0 min" (labels by code), bar colours `var(--cp-cat-lighting)`, `var(--cp-cat-water)`, `var(--cp-cat-roads)` — `P6-02-analytics-category.png` |
 | AC3 | ✅ | §4b network list: 7 days → `from=2026-12-05T17:40:00Z&to=2026-12-12T17:40:00Z` on response-times + crew-ratings; "Reported in 7 days" → heatmap `from`/`to` + `bbox`, `source: live`; category → `category_id=2`; "Open now" → no window, `source: view`; zoom-in → smaller `bbox`. `history.length` stayed 3 (replace). `P6-02-analytics-filters.png` |
 | AC4 | ✅ | Switch to ع → `<html dir="rtl" lang="ar">`, `cp.lang=ar`, reload keeps Arabic; Arabic headings on analytics, civic map, triage, disputes and `/admin` (dir `rtl`, Admin link `aria-current="page"`). `P6-02-analytics-ar.png`, `P6-02-triage-ar.png`, `P6-02-civic-ar.png`, `P6-02-disputes-ar.png`, `P6-02-admin-ar.png` |
 | AC5 | ✅ | `docs/m3/reports/assets/P6-02-{analytics-en,analytics-ar,analytics-empty,analytics-error,analytics-filters,triage-ar,civic-ar,disputes-ar,admin-ar}.png` — demo/seed data only. The **empty** and **error** shots use responses mocked in the browser (Playwright `page.route`: empty rows / `503` + `Retry-After: 5` on response-times); everything else is live. |
@@ -62,7 +62,7 @@ npm ci                      → added packages, found 0 vulnerabilities
 npm run gen:api             → wrote openapi-civic.ts, openapi-emergency.ts, openapi-identity.ts (git diff: no change)
 npm run lint                → eslint . --max-warnings 0  (no output = pass)
 npm run typecheck           → tsc -b --noEmit (pass)
-npm test -- --run           → Test Files 59 passed (59) · Tests 802 passed (802)   [before the rebase: 50 files / 683 tests]
+npm test -- --run           → Test Files 59 passed (59) · Tests 803 passed (803)   [before the rebase: 50 files / 683 tests]
 npm run build               → ✓ built (main chunk ~2.0 MB, the known MapLibre warning, §18)
 
 repo root
@@ -72,7 +72,7 @@ make smoke (bash infra/scripts/smoke.sh; `make` is not installed on this Windows
   web console / 200 · /civic 200 · /api/nope 404 · CSP img-src allows http://localhost:9000 · smoke: done
 cd frontend/web && npm run dev → http://localhost:5173, signed in as Mona (seed default password, not printed)
 ```
-After the rebase on `origin/dev` the four web commands were run again: `npm ci` (510 packages, 0 vulnerabilities) · `gen:api` (generated files unchanged) · lint ✅ · typecheck ✅ · **59 files / 802 tests passed** · build ✅.
+After the rebase on `origin/dev` the four web commands were run again: `npm ci` (510 packages, 0 vulnerabilities) · `gen:api` (generated files unchanged) · lint ✅ · typecheck ✅ · **59 files / 803 tests passed** · build ✅.
 
 **PR CI:** pending — added after `gh pr checks --watch`
 
@@ -86,6 +86,7 @@ Data was created **through the gateway only** (no DB writes): Sara reported 5 ti
 | `GET /analytics/crew-ratings` | `{"rows":[{"crew_id":1,"avg_speed":5.0,"avg_quality":4.0,"count":1},{"crew_id":2,"avg_speed":4.0,"avg_quality":5.0,"count":1},{"crew_id":3,"avg_speed":3.0,"avg_quality":3.0,"count":1}],"overall":{"avg_speed":4.0,"avg_quality":4.0,"count":3}}` | — |
 | `/analytics` as Mona (EN) | KPIs `3114` · `1.0 min` · `4.0 ★` (Speed 4.0 ★) · `0`; bars Zamalek Lighting 4.0 / Garden City Water 2.0 / Downtown Roads 0.0 min; ratings table 3 rows (default quality ↓); browser console 0 errors | `P6-02-analytics-en.png` |
 | AC3 requests (decoded) | `response-times?group_by=crew&from=2026-11-12T17:40:00Z&to=2026-12-12T17:40:00Z` → 7 days `from=2026-12-05T17:40:00Z`; `heatmap` (KPI) and `heatmap?bbox=31.0834,29.9704,31.388,30.1184` (`source=view`, 308 cells); `heatmap?from=…&to=…&bbox=…` (`source=live`, 308); `heatmap?category_id=2&from=…&to=…&bbox=…` (`live`, 268); back to "Open now" → `heatmap?category_id=2&bbox=…` (`view`, 268); zoom in → `bbox=31.1596,30.0074,31.3118,30.0814`. URL `?period=7&map=period&category=2`; `history.length` 3 throughout | `P6-02-analytics-filters.png` |
+| Response times by category | Click "Category" → `group_by=category` request, `?group=category`, category labels by code and `--cp-cat-*` colours | `P6-02-analytics-category.png` |
 | Arabic | ع → `dir=rtl`, `lang=ar`, `cp.lang=ar`; after reload still Arabic; `/triage` h1 "الفرز", `/civic` "خريطة البلاغات", `/disputes` "الاعتراضات", `/admin` "الإدارة" — all `dir=rtl`; Admin link active on `/admin`; bars grow from the start (right) edge | `P6-02-analytics-ar.png`, `P6-02-triage-ar.png`, `P6-02-civic-ar.png`, `P6-02-disputes-ar.png`, `P6-02-admin-ar.png` |
 | Empty period (mocked in the browser) | "No resolved repairs in this period", "No ratings in this period", "No open defects here · …", KPIs "—" | `P6-02-analytics-empty.png` |
 | `503` (mocked, `Retry-After: 5`) | 1 + 3 automatic retries 5 s apart, then the problem title/detail, "Wait 5 s, then try again." with a disabled Try again; enabled after the countdown; Try again after unmocking → bars back | `P6-02-analytics-error.png` |
@@ -97,7 +98,7 @@ Data was created **through the gateway only** (no DB writes): Sara reported 5 ti
 | 1 | Live: MapLibre rejected the circle layer (`circle-radius … strictly ascending order`), 16 console errors | With `maxCount ≤ 1` the stops were `1 → 1` | `cellTop = max(2, top)` for the circle stops; `heatLayers.test.ts` checks every `interpolate` is strictly ascending for max 0, 1, 2, 24 (failed first, then passed). |
 | 2 | Live: map 0 px high, legend swatches and the bar label column invisible / truncated | The theme resets Tailwind spacing to the token steps (0–20), so `h-96`, `w-32`, `w-48` generate nothing (unit tests cannot see CSS) | Map `aspect-video w-full`, swatches `h-2 w-6`, bar label `w-2/5`, value `w-20`. |
 | 3 | Live: with slow/unreachable basemap tiles the heatmap panel stayed on its skeleton | The heatmap query waited for the map's first bounds (`onLoad`) | First call goes without `bbox` (same key as the KPI view call → one request); the map's bounds refine it later. Test "does not wait for the map". |
-| 4 | Page right after a repair showed 2 of 3 crews | Not a bug: the window is `[from, to)` with `to` rounded down to the minute at page load; the repair resolved seconds after `to` | Reload a minute later shows it. Noted for the demo. |
+| 4 | Page right after a repair showed 2 of 3 crews, and an open page never showed newer figures | The window was anchored once at load (`to` rounded down to the minute) and nothing moved it; the windowless view calls never refetched (global `refetchOnWindowFocus: false`), so the caption "Figures update every 5 minutes" was not true on screen | `useAnalyticsFilters` moves `now` every 5 min (`ANALYTICS_REFRESH_MS`, the view refresh period, §20.5); the KPI view call and the "open now" heatmap get `refetchInterval` 5 min. Test "the window moves while the page stays open" (failed first, then passed). |
 | 5 | `Date.now()` in render would break `react-hooks` purity | — | Window anchored in a `useState` initializer and moved in the filter setter (event handler). |
 | 6 | `docker compose up --build` recreated the containers in the middle of the data setup | Build ran in the background | Waited for exit 0, re-ran smoke, continued. Volumes kept all data. |
 | 7 | Rebase conflict in `en.json`/`ar.json` and `design-system/index.ts` with P6-03 | Both appended at the end; P6-03 removed `pages.admin` next to my edited lines | Kept P6-03's `admin.*` block and its `pages.admin` removal, then my `lang.*`/`analytics.*`; both export lines kept. Text edit only (no reformat); JSON parsed; parity test green. |
