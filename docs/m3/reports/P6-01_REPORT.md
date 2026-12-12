@@ -8,7 +8,7 @@
 | Branch | `feat/P6-01-admin-analytics-api` @ `ae22593` (code at `dad6fe3`; report `ae22593`; this CI-results commit follows) |
 | PR | https://github.com/Moaz-Waell/CityPulse/pull/62 (to `dev`, not merged) |
 | Rebased on `origin/dev` at | `0da3ef8` (dev unchanged since the branch was cut; rebase was a no-op) |
-| Overall status | ⚠️ Complete with open issues — code, tests and OpenAPI done and verified offline; the gateway live checks AC3–AC5 are **pending — live check by Moaz** (Docker Hub unreachable from this laptop on 12 Dec, see §4b) |
+| Overall status | ✅ Complete — code, tests and OpenAPI verified offline; gateway live checks AC3–AC5 passed (run by Moaz on 12 Dec on `dev` @ `c84c1fa`, after PR #62 was merged; see §4b) |
 
 ## 1. Summary
 - **Config writes (§21.1, ADR-009, QA 5.5 API half):** `GET/POST/PATCH /departments`, `POST/PATCH /categories`, `GET /categories?include_inactive=true` (MANAGER, PostgreSQL), `POST/PATCH /zones`, `POST/PATCH /crews`, `GET/POST /crews/{id}/members`, `DELETE /crews/{id}/members/{user_id}` — MANAGER only, tag `Admin & Analytics`, no deletes on config rows, one `civic.audit_log` row per write in the same transaction (field names + new `is_active` only).
@@ -58,9 +58,9 @@
 |---|---|---|
 | AC1 | ✅ | Static green, import-linter `9 kept, 0 broken`; civic 859 passed; integration 75 passed; packages 2159 passed / 1 skipped (CV extra). R11 tests in §4. |
 | AC2 | ✅ | Exported + `gen:api` after the final rebase; `git diff --exit-code docs/api frontend/web/src/shared/api/generated` clean. Every new route documents its codes (asserted by `test_openapi_documents_the_routes` ×3; table in §10). Structural diff against `origin/dev`: only `GET /categories` and `CategoryOut` changed among existing routes/schemas. |
-| AC3 | ⚠️ pending | Gateway check **pending — live check by Moaz** (§4b). Same behaviour verified on the real app + PostGIS: `test_department_create_list_patch_and_audit`, `test_duplicate_code_is_409`, `test_catalog_hides_categories_of_inactive_departments`, integration `test_new_department_and_category_reach_intake`. |
-| AC4 | ⚠️ pending | Gateway check **pending — live check by Moaz**. Offline: `test_bow_tie_is_rejected_by_st_isvalid`, `test_zone_create_patch_and_geometry`. |
-| AC5 | ⚠️ pending | Gateway check **pending — live check by Moaz**. Offline: `test_heatmap_view_sums_categories`, `test_heatmap_bbox_and_live_window`, `test_response_time_percentiles`, `test_crew_ratings`. |
+| AC3 | ✅ | Gateway (Moaz, §4b): department `201`, category `201`, Sara sees it 0.03 s later (15:26:41.124Z → 15:26:41.157Z, ≤ 60 s), duplicate code `409 CODE_ALREADY_EXISTS`. Offline, same behaviour verified on the real app + PostGIS: `test_department_create_list_patch_and_audit`, `test_duplicate_code_is_409`, `test_catalog_hides_categories_of_inactive_departments`, integration `test_new_department_and_category_reach_intake`. |
+| AC4 | ✅ | Gateway (Moaz, §4b): bow-tie `422 INVALID_GEOMETRY`, square `201`, `PATCH {is_active:false}` `200`. Offline: `test_bow_tie_is_rejected_by_st_isvalid`, `test_zone_create_patch_and_geometry`. |
+| AC5 | ✅ | Gateway (Moaz, §4b): one real repair completed + rated (5/4) through the API; crew-ratings shows it at once; after the 15:31:50Z view refresh, response times for crew 1 went from `count` 1 to 2; view + live heatmaps `200`, `truncated: false`; `overall` present everywhere. Offline: `test_heatmap_view_sums_categories`, `test_heatmap_bbox_and_live_window`, `test_response_time_percentiles`, `test_crew_ratings`. |
 | AC6 | ✅ | PR #62 CI: `backend` ✅ · `web` ✅ · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅ (§4). |
 
 ## 4. Verification commands — real results
@@ -83,6 +83,7 @@ cd frontend/web && npm run gen:api && npm run typecheck
 git diff --exit-code --stat docs/api frontend/web/src/shared/api/generated → clean (AC2)
 # web, run after the fixture edit: npm run lint → 0 warnings; npm test -- --run → 45 files, 607 tests passed; npm run build → built
 # live: docker compose up -d --build → FAILED twice on Docker Hub (see §4b); make smoke NOT run
+# live, 12 Dec (Moaz, dev @ c84c1fa): docker compose up -d --build → all 8 services healthy; make smoke → done (all sections OK)
 ```
 
 R11 tests (all green):
@@ -106,12 +107,41 @@ R11 tests (all green):
 
 | Step | Run by | Result | Evidence |
 |---|---|---|---|
-| `docker compose up -d --build && make smoke` | Moaz | pending — live check by Moaz | — |
-| AC3: as Mona `POST /api/civic/departments {"code":"PARKS_MAINT","name":"Parks Maintenance"}` → `201` | Moaz | pending — live check by Moaz | — |
-| AC3: `POST /api/civic/categories` under it → `201`; as Sara `GET /api/civic/categories` shows it within 60 s (write both timestamps) | Moaz | pending — live check by Moaz | — |
-| AC3: second `POST /departments` with the same code → `409 CODE_ALREADY_EXISTS` | Moaz | pending — live check by Moaz | — |
-| AC4: `POST /zones` bow-tie → `422 INVALID_GEOMETRY`; valid square → `201`; `PATCH {is_active:false}` → `200` | Moaz | pending — live check by Moaz | — |
-| AC5: `GET /analytics/heatmap` (view) and `?from=…&to=…` (live); `/analytics/response-times?group_by=crew`; `/analytics/crew-ratings` after one completed + rated repair (paste bodies, ids shortened, `overall` present) | Moaz | pending — live check by Moaz | — |
+| `docker compose up -d --build && make smoke` | Moaz | ✅ pass | 12 Dec, `dev` @ `c84c1fa`, no `make reset` (Phase 5 data kept). civic, emergency, gateway, identity, minio, postgres, redis, worker all `healthy`. `make smoke`: 3 × `openapi.json` `200`, JWKS `200`, console `/` + assets + `/civic` `200`, `/api/nope` + `/api/emergency/nope` `404`, CSP `img-src` OK, worker started (4 consumers, timers incl. `civic.refresh_views`) → `smoke: done` |
+| AC3: as Mona `POST /api/civic/departments {"code":"PARKS_MAINT","name":"Parks Maintenance"}` → `201` | Moaz | ✅ pass | `201` `{"id":6,"code":"PARKS_MAINT","name":"Parks Maintenance","is_active":true,"created_at":"2026-12-12T15:26:41.120128Z"}` |
+| AC3: `POST /api/civic/categories` under it → `201`; as Sara `GET /api/civic/categories` shows it within 60 s (write both timestamps) | Moaz | ✅ pass | `POST /categories {"code":"BROKEN_BENCH","name":"Broken bench","department_id":6,"sla_hours":72}` → `201` `{"id":6,"code":"BROKEN_BENCH","name":"Broken bench","department_id":6,"sla_hours":72,"sort_order":6,"is_active":true}`. **Created 2026-12-12T15:26:41.124Z → seen by Sara 2026-12-12T15:26:41.157Z** (first poll, `200`, 0.03 s ≤ 60 s). The civic container had just restarted, so the catalog cache was cold; the 60 s TTL bound was not exercised by this run |
+| AC3: second `POST /departments` with the same code → `409 CODE_ALREADY_EXISTS` | Moaz | ✅ pass | `409` `{"type":"https://citypulse.local/problems/code-already-exists","title":"Code already in use","status":409,"detail":"The code PARKS_MAINT is already in use.","instance":"/api/civic/departments","code":"CODE_ALREADY_EXISTS","trace_id":"474a4c80…","retryable":false}` |
+| AC4: `POST /zones` bow-tie → `422 INVALID_GEOMETRY`; valid square → `201`; `PATCH {is_active:false}` → `200` | Moaz | ✅ pass | Bow-tie → `422` `{"type":"https://citypulse.local/problems/invalid-geometry","title":"Invalid zone boundary","status":422,"detail":"The boundary is not a valid polygon (it crosses itself or has no area).","instance":"/api/civic/zones","code":"INVALID_GEOMETRY","trace_id":"79760f12…","retryable":false,"errors":[{"field":"boundary","code":"INVALID_GEOMETRY","message":"…"}]}`. Square `{"name":"Live check square",…}` → `201` `{"id":5,"name":"Live check square","is_active":true,"boundary":{"type":"Polygon","coordinates":[[[10.0,10.0],[10.01,10.0],[10.01,10.01],[10.0,10.01],[10.0,10.0]]]}}`. `PATCH /zones/5 {"is_active":false}` → `200`, same body with `"is_active":false` |
+| AC5 setup: one completed + rated repair through the gateway API (no DB writes, no emulator) | Moaz | ✅ pass | Reused ticket `cd4999b4…` (reported by Sara, crew 1, already `IN_PROGRESS` since the P5-03 live check on 9 Dec, so no `START_TRAVEL`/`START_WORK` was needed). As Omar (crew 1 lead): `POST /media/upload-urls {"media_type":"COMPLETION","count":1,"ticket_id":…}` → `200` (key `uploads/7c1a0000…/2c95246a….jpg`, header `Content-Type: image/jpeg`) → presigned `PUT` (no auth header, synthetic plain 320×240 JPEG) → `200` → `POST /work-orders/5e8d7961…/completion` (capture point ≈ 5 m from the ticket, `accuracy_m` 5, `captured_at` = now) → `200` `{"status":"COMPLETED","ticket_status":"RESOLVED","completed_at":"2026-12-12T15:27:14.302385Z",…}`. As Sara: `POST /tickets/cd4999b4…/confirmation {"speed_rating":5,"quality_rating":4}` → `201`, `status` `CLOSED_VERIFIED`, `closed_at` 2026-12-12T15:27:14.441091Z; history ends `IN_PROGRESS→RESOLVED (WORKER)`, `RESOLVED→CLOSED_VERIFIED (CITIZEN)`. One earlier `upload-urls` call (`200`) was not used because of a file-path error in the check script |
+| AC5: `GET /analytics/heatmap` (view) and `?from=…&to=…` (live); `/analytics/response-times?group_by=crew`; `/analytics/crew-ratings` after one completed + rated repair (paste bodies, ids shortened, `overall` present) | Moaz | ✅ pass | Bodies below. crew-ratings right after the confirmation shows the new rating; after the 15:31:50Z view refresh, response times for crew 1 rose from `count` 1 to 2 |
+
+**AC5 bodies** (as Mona, through the gateway):
+```text
+# right after the confirmation (tables, no view)
+[15:27:22Z] GET /analytics/crew-ratings → 200
+{"rows":[{"crew_id":1,"avg_speed":5.0,"avg_quality":4.0,"count":1}],"overall":{"avg_speed":5.0,"avg_quality":4.0,"count":1}}
+
+# before the view refresh (baseline: only the earlier crew-1 work order, completed 9 Dec)
+[15:27:41Z] GET /analytics/response-times?group_by=crew → 200
+{"rows":[{"group":1,"p50_minutes":9.7,"p90_minutes":9.7,"count":1}],"overall":{"p50_minutes":9.7,"p90_minutes":9.7,"count":1}}
+
+# worker: civic.refresh_views refreshed mv_defect_heatmap 15:31:50.700Z, mv_response_times 15:31:50.712Z
+[15:31:58Z] GET /analytics/response-times?group_by=crew → 200
+{"rows":[{"group":1,"p50_minutes":2173.6,"p90_minutes":3904.7,"count":2}],"overall":{"p50_minutes":2173.6,"p90_minutes":3904.7,"count":2}}
+  (new repair ≈ 4 337.5 min assigned → resolved; p50 of {9.7, 4 337.5} = 2 173.6)
+
+[15:31:58Z] GET /analytics/heatmap → 200   (first 3 of 303 features)
+{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[31.23,30.038]},"properties":{"category_id":null,"open_count":15}},{"type":"Feature","geometry":{"type":"Point","coordinates":[31.23,30.034]},"properties":{"category_id":null,"open_count":12}},{"type":"Feature","geometry":{"type":"Point","coordinates":[31.234,30.036]},"properties":{"category_id":null,"open_count":11}},…],"cell_size_deg":0.002,"source":"view","truncated":false}
+  total features 303, truncated false
+
+[15:31:58Z] GET /analytics/heatmap?from=2026-12-05T00:00:00Z&to=2026-12-12T15:31:58Z → 200   (first 3 of 303 features)
+{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[31.23,30.038]},"properties":{"category_id":null,"open_count":15}},{"type":"Feature","geometry":{"type":"Point","coordinates":[31.23,30.034]},"properties":{"category_id":null,"open_count":12}},{"type":"Feature","geometry":{"type":"Point","coordinates":[31.234,30.036]},"properties":{"category_id":null,"open_count":11}},…],"cell_size_deg":0.002,"source":"live","truncated":false}
+  total features 303, truncated false
+
+[15:31:58Z] GET /analytics/crew-ratings → 200
+{"rows":[{"crew_id":1,"avg_speed":5.0,"avg_quality":4.0,"count":1}],"overall":{"avg_speed":5.0,"avg_quality":4.0,"count":1}}
+```
+Demo database after this check: department 6 `PARKS_MAINT`, category 6 `BROKEN_BENCH` (active) and zone 5 "Live check square" (inactive) now exist; ticket `cd4999b4…` is `CLOSED_VERIFIED` with one rating. A `make reset` removes them.
 
 Bodies for the AC4 calls: bow-tie `{"type":"Polygon","coordinates":[[[10.0,10.0],[10.01,10.01],[10.01,10.0],[10.0,10.01],[10.0,10.0]]]}`, square `{"type":"Polygon","coordinates":[[[10.0,10.0],[10.01,10.0],[10.01,10.01],[10.0,10.01],[10.0,10.0]]]}`. The views refresh every 5 min (§20.5): for the view heatmap and response times, wait one refresh after the repair, or read the live heatmap.
 
@@ -130,13 +160,13 @@ Bodies for the AC4 calls: bow-tie `{"type":"Polygon","coordinates":[[[10.0,10.0]
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
 |---|---|---|---|
-| 1 | AC3–AC5 not run through the gateway | Live evidence missing until Moaz runs §4b | Moaz runs §4b before merge; the PR is not merged while a row is pending. |
+| 1 | ~~AC3–AC5 not run through the gateway~~ — **resolved 12 Dec**: Moaz ran §4b on `dev` @ `c84c1fa`, all rows pass. PR #62 had been merged before the live check | — | — |
 | 2 | A `PATCH` whose values equal the current ones (or a member re-add with the same values) writes nothing and adds **no** audit row | Matches "only if a value changed" for members; for config rows §21.1 says "every successful write", and a no-op is treated as no write | Architect to confirm (§9). |
 | 3 | Out-of-scope edits: the three web fixture files (approved by Moaz, 12 Dec — reason in §2) and `test_api_admin.py` (`SEEDED` gains the two additive fields) | — | — |
 | 4 | Port shape: `AdminConfigRepository.begin()` yields one transaction whose methods are the individual reads/writes, instead of "one repository method per write, each its own transaction" | Needed so the use case keeps the 404 → range → reference order inside a single transaction | Architect to confirm (§9). |
 
 ## 7. Manual human steps needed
-- [ ] Moaz: run §4b on a laptop with Docker Hub access (`docker compose up -d --build && make smoke`, then the AC3–AC5 calls as Mona/Sara with `SEED_USER_PASSWORD`) and paste the results into §4b (PR comment that David copies in, or a follow-up commit).
+- [x] (done 12 Dec, results in §4b) Moaz: run §4b on a laptop with Docker Hub access (`docker compose up -d --build && make smoke`, then the AC3–AC5 calls as Mona/Sara with `SEED_USER_PASSWORD`) and paste the results into §4b (PR comment that David copies in, or a follow-up commit).
 
 ## 8. Contract & architecture checks
 - [x] Endpoints / fields / error codes match §21 / SAD Table 4.4; the only new route is `DELETE /crews/{id}/members/{user_id}`; `CategoryOut` additions are the two named in §21.1. No new code beyond `CODE_ALREADY_EXISTS`, `INVALID_GEOMETRY` (SAD Table 4.4).
