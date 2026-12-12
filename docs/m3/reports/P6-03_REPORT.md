@@ -6,7 +6,7 @@
 | Member | Youstina Mamdouh (`YoustinaM`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | `feat/P6-03-web-admin-config` @ `c5c35e0` (code: `0bef37b` feat + `c5c35e0` fix) |
-| PR | not opened yet (opened after this commit; link added with the CI results) |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/64 |
 | Rebased on `origin/dev` at | `5694c9a` (P6-01 live check, #63) — `dev` had not moved since the branch was created |
 | Overall status | ⚠️ Complete with open issues — offline checks green; live rows AC2–AC5 pending (Moaz, D-M3-22) |
 
@@ -53,7 +53,7 @@ All web paths are under `frontend/web/src/`.
 | AC3 | ⏳ pending — live check by Moaz | §4b. Offline: `ZonesTable.test` "draws 5 points…", "a bow-tie…", "a pasted shape the server rejects…" |
 | AC4 | ⏳ pending — live check by Moaz | §4b |
 | AC5 | ⏳ pending — screenshots by Moaz | `docs/m3/reports/assets/P6-03-*` |
-| AC6 | ⏳ | CI results added after the PR runs (§4) |
+| AC6 | ✅ | PR #64: `web`, `agent-docs`, `protected-docs`, `no-ai-attribution` all green (§4); report written |
 
 ## 4. Verification commands — real results
 ```text
@@ -70,7 +70,8 @@ npm run build              → ✓ built in 1.52s
 ```
 Docker was not started (8 GB rule, D-M3-22). CI's `web` job runs the same four commands plus a `gen:api` staleness check and the `/_kit` exclusion check; both pass locally (`gen:api` gives no diff).
 
-**PR CI:** _to be filled after the PR's checks finish._
+**PR CI (#64, after the push of `ae14f13`):** `web` ✅ (1m1s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅ · `Graphify` skipped (third-party app, not a repo check).
+Run: https://github.com/Moaz-Waell/CityPulse/actions/runs/48999188626 (web), https://github.com/Moaz-Waell/CityPulse/actions/runs/48999188556 (repo checks).
 
 ### 4b. Live verification by proxy (D-M3-22)
 Run as Mona (`npm run dev` → http://localhost:5173) against `docker compose up -d --build && make smoke`.
