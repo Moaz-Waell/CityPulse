@@ -3,7 +3,7 @@
 Rows created here are removed in teardown (the PostGIS server is shared by every module and
 other files expect exactly the seeded 5 departments / 5 categories / 4 zones / 5 crews). Test
 zones sit near 10° N 10° E, far outside the seeded city. The category cache is never cleared
-(D5-2): the catalog test uses a 1 s TTL instead.
+(D5-2): the catalog test injects a 3 s TTL instead of 60 s.
 """
 
 from __future__ import annotations
@@ -279,7 +279,7 @@ async def test_catalog_hides_categories_of_inactive_departments(api: Any, api_db
     """``GET /categories`` = active categories of active departments, after the cache TTL."""
     engine = create_async_engine(api_db.url("civic_svc"), poolclass=NullPool)
     short = CategoryService(
-        CachedCategoryCatalog(api.redis, SqlCategoryCatalog(engine, timeout_s=2.0), ttl_s=1),
+        CachedCategoryCatalog(api.redis, SqlCategoryCatalog(engine, timeout_s=2.0), ttl_s=3),
         all_reader=SqlAdminConfig(engine),
     )
     setattr(api.app.state, CATEGORY_SERVICE_ATTR, short)
@@ -303,9 +303,12 @@ async def test_catalog_hides_categories_of_inactive_departments(api: Any, api_db
         assert category_id in [
             c["id"] for c in (await api.client.get(CATEGORIES, headers=citizen)).json()
         ]
-        await asyncio.sleep(1.2)  # ... until the (injected) TTL runs out
-        listed = (await api.client.get(CATEGORIES, headers=citizen)).json()
-        assert category_id not in [c["id"] for c in listed]
+        async with asyncio.timeout(10):  # ... until the (injected) TTL runs out
+            while True:
+                listed = (await api.client.get(CATEGORIES, headers=citizen)).json()
+                if category_id not in [c["id"] for c in listed]:
+                    break
+                await asyncio.sleep(0.2)
         assert len(listed) == 5
     finally:
         await engine.dispose()

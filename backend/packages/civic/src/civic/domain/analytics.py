@@ -25,6 +25,8 @@ MAX_FEATURES = 5_000
 CELL_SIZE_DEG = 0.002
 COORD_DECIMALS = 6
 RETRY_AFTER_S = 5
+#: ``civic.categories.id`` is a SMALLINT: a larger id cannot exist (never sent to PostgreSQL).
+CATEGORY_ID_MAX = 32_767
 
 HeatmapSource = Literal["view", "live"]
 
@@ -199,6 +201,10 @@ class AnalyticsService:
         box = parse_bbox(bbox)
         live = start is not None or end is not None
         window = parse_window(start, end, self._clock()) if live else None
+        source: HeatmapSource = "live" if live else "view"
+        if category_id is not None and not 1 <= category_id <= CATEGORY_ID_MAX:
+            # No SMALLINT category id can hold it: an unknown category → empty, no query.
+            return Heatmap(cells=[], source=source, truncated=False)
         limit = self._max_features + 1
         try:
             if window is None:
@@ -221,7 +227,7 @@ class AnalyticsService:
             )
             for c in cells[: self._max_features]
         ]
-        return Heatmap(cells=rounded, source="live" if live else "view", truncated=truncated)
+        return Heatmap(cells=rounded, source=source, truncated=truncated)
 
     async def response_times(
         self, *, group_by: GroupBy, start: datetime | None, end: datetime | None

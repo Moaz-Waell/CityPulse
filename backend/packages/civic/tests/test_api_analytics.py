@@ -269,3 +269,16 @@ def test_openapi_documents_the_routes(world: Any) -> None:
         assert {c for c in op["responses"] if c.startswith(("4", "5"))} == {
             "401", "403", "422", "503",
         }  # fmt: skip
+
+
+@pytest.mark.parametrize("category_id", [40_000, 2_147_483_648, 0, -1])
+async def test_heatmap_out_of_range_category_is_empty(world: Any, category_id: int) -> None:
+    """An id no SMALLINT ``category_id`` can hold is an unknown category: empty, never a 500."""
+    headers = world.auth("MANAGER")
+    for query in ("", f"&from={iso(datetime.now(UTC) - timedelta(days=1))}"):
+        resp = await world.client.get(
+            f"{HEATMAP}?category_id={category_id}{query}", headers=headers
+        )
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["features"] == []
+        assert resp.json()["source"] == ("live" if query else "view")
