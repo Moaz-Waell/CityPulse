@@ -3,8 +3,8 @@
 import type { Category, TicketDetail, TicketListItem, TicketPage, Zone } from '../api/civicApi'
 
 export const categories: Category[] = [
-  { id: 1, code: 'ROADS_PAVEMENT', name: 'Roads & Pavement', department_id: 1, sla_hours: 72 },
-  { id: 2, code: 'STREET_LIGHTING', name: 'Street lighting', department_id: 2, sla_hours: 48 },
+  { id: 1, code: 'ROADS_PAVEMENT', name: 'Roads & Pavement', department_id: 1, sla_hours: 72, sort_order: 1, is_active: true },
+  { id: 2, code: 'STREET_LIGHTING', name: 'Street lighting', department_id: 2, sla_hours: 48, sort_order: 2, is_active: true },
 ]
 
 export const zones: Zone[] = [
