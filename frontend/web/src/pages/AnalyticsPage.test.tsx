@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { type ReactNode, type Ref, useEffect } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -177,6 +177,21 @@ describe('AnalyticsPage (P6-02)', () => {
     const list = await screen.findByRole('list', { name: 'Busiest areas' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(2)
     expect(heatCalls()).toEqual(['/api/civic/analytics/heatmap'])
+  })
+
+  it('the window moves while the page stays open: every 5 min the to/from move and the view refetches', async () => {
+    renderPage()
+    await screen.findAllByTestId('cp-bar-row')
+    const viewCalls = () => heatCalls().filter((u) => u === '/api/civic/analytics/heatmap').length
+    const before = viewCalls()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+    })
+    await waitFor(() =>
+      expect(calls()).toContain('/api/civic/analytics/response-times?group_by=crew&from=2026-11-12T14%3A42%3A00Z&to=2026-12-12T14%3A42%3A00Z'),
+    )
+    expect(calls()).toContain('/api/civic/analytics/crew-ratings?from=2026-11-12T14%3A42%3A00Z&to=2026-12-12T14%3A42%3A00Z')
+    await waitFor(() => expect(viewCalls()).toBeGreaterThan(before))
   })
 
   it('?group=category: bars named by category code, in category colours', async () => {

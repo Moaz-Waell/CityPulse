@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { queryKeys } from '@/shared/api/queryKeys'
 import { retryWaitSeconds } from '@/shared/api/retryWait'
+import { ANALYTICS_REFRESH_MS } from '../model/filters'
 import { DISPUTES_KPI_LIMIT } from '../model/mappers'
 import {
   getCategories,
@@ -39,6 +40,7 @@ export function useOpenDefectsKpi() {
     queryKey: heatmapKey(VIEW_QUERY),
     queryFn: ({ signal }) => getHeatmap(VIEW_QUERY, signal),
     staleTime: ANALYTICS_STALE_MS,
+    refetchInterval: ANALYTICS_REFRESH_MS,
     retryDelay,
   })
 }
@@ -54,6 +56,9 @@ export function useHeatmap(query: HeatmapQuery) {
     queryFn: ({ signal }) => getHeatmap(query, signal),
     placeholderData: keepPreviousData,
     staleTime: ANALYTICS_STALE_MS,
+    // Windowless ("open now") keys never change, so they refetch with the view; windowed keys
+    // move with the page window instead.
+    refetchInterval: query.window ? false : ANALYTICS_REFRESH_MS,
     retryDelay,
   })
 }

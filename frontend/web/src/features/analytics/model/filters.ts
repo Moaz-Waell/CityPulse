@@ -9,6 +9,9 @@ export const PERIODS = [7, 30, 90] as const
 export type Period = (typeof PERIODS)[number]
 export const DEFAULT_PERIOD: Period = 30
 
+/** The views refresh every 5 min (§20.5): the window moves and the view calls refetch at this pace. */
+export const ANALYTICS_REFRESH_MS = 5 * 60_000
+
 export const MAP_MODES = ['now', 'period'] as const
 export type MapMode = (typeof MAP_MODES)[number]
 
