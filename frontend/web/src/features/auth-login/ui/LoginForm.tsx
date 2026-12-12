@@ -1,6 +1,7 @@
 import { SignIn, WarningCircle } from '@phosphor-icons/react'
 import { type FormEvent, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import type { SessionUser } from '@/shared/auth/session'
 import { CpButton } from '@/shared/design-system'
 import { loginErrorKey } from '../model/problemMessage'
@@ -81,6 +82,7 @@ export function LoginForm({ onSignedIn }: LoginFormProps) {
           {t('auth.login.submit')}
         </CpButton>
       </div>
+      <Link to="/set-password" className="self-start text-body text-primary underline-offset-4 hover:underline focus-visible:focus-ring">{t('setPassword.loginLink')}</Link>
     </form>
   )
 }

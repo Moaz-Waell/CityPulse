@@ -228,3 +228,41 @@ describe('admin routes (P6-03)', () => {
     expect(router.state.location.pathname).toBe('/login')
   })
 })
+
+describe('crews, staff and set-password routes (P6-06)', () => {
+  it.each([
+    ['/admin/crews', 'Crews'],
+    ['/admin/staff', 'Staff'],
+  ])('MANAGER opens %s inside the admin layout with its sub-navigation tab marked', async (path, tab) => {
+    signedIn('MANAGER')
+    fetchMock.mockImplementation(async (input) =>
+      String(input).startsWith('/api/identity/staff') ? json({ items: [], next_cursor: null }) : json([]),
+    )
+    const router = renderAt(path)
+    expect(router.state.location.pathname).toBe(path)
+    const sub = screen.getByRole('navigation', { name: 'Administration sections' })
+    expect(within(sub).getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('heading', { level: 2, name: tab === 'Crews' ? 'Crews' : 'Staff accounts' })).toBeInTheDocument()
+  })
+
+  it.each(['DISPATCHER', 'WORKER', 'CITIZEN'] as const)('%s opening /admin/crews is turned away', (role) => {
+    signedIn(role)
+    const router = renderAt('/admin/crews')
+    expect(router.state.location.pathname).not.toBe('/admin/crews')
+  })
+
+  it('signed out, /admin/staff goes to /login', () => {
+    const router = renderAt('/admin/staff')
+    expect(router.state.location.pathname).toBe('/login')
+  })
+
+  it('/set-password is reachable signed out and the login page links to it', async () => {
+    const router = renderAt('/login')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('link', { name: 'Set or forgot your password?' }))
+    expect(router.state.location.pathname).toBe('/set-password')
+    expect(screen.getByRole('heading', { level: 1, name: 'Set or reset your password' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Phone number')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /English|العربية/ })).not.toBeInTheDocument()
+  })
+})
