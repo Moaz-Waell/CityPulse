@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import ar from './ar.json'
 import en from './en.json'
-import i18n, { setLanguage } from './index'
+import i18n, { initialLanguage, setLanguage } from './index'
 
 const keys = (obj: object, prefix = ''): string[] =>
   Object.entries(obj).flatMap(([k, v]) =>
@@ -63,5 +63,68 @@ describe('triage and disputes keys (P5-05)', () => {
     expect(en.disputes.decision.accept).toBe('Accept — reopen the job')
     expect(en.disputes.decision.reject).toBe('Reject — close the ticket')
     expect(i18n.t('disputes.badge.label', { count: 3 })).toBe('3 open disputes')
+  })
+})
+
+describe('console language persistence (P6-02 R7)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    setLanguage('en')
+  })
+
+  it('initialLanguage(): cp.lang when it is a supported language, else English', () => {
+    expect(initialLanguage()).toBe('en')
+    window.localStorage.setItem('cp.lang', 'ar')
+    expect(initialLanguage()).toBe('ar')
+    window.localStorage.setItem('cp.lang', 'fr')
+    expect(initialLanguage()).toBe('en')
+  })
+
+  it('setLanguage saves cp.lang and sets lang + dir on <html>', () => {
+    setLanguage('ar')
+    expect(window.localStorage.getItem('cp.lang')).toBe('ar')
+    expect(document.documentElement.lang).toBe('ar')
+    expect(document.documentElement.dir).toBe('rtl')
+    expect(i18n.language).toBe('ar')
+  })
+
+  it('still works when localStorage throws (private mode, blocked storage)', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    expect(initialLanguage()).toBe('en')
+    expect(() => setLanguage('ar')).not.toThrow()
+    expect(document.documentElement.dir).toBe('rtl')
+    expect(i18n.language).toBe('ar')
+  })
+
+  it('applies the saved language at start-up (module load): Arabic and dir="rtl" before any render', async () => {
+    window.localStorage.setItem('cp.lang', 'ar')
+    document.documentElement.removeAttribute('dir')
+    vi.resetModules()
+    const fresh = await import('./index')
+    expect(fresh.default.language).toBe('ar')
+    expect(document.documentElement.dir).toBe('rtl')
+    expect(document.documentElement.lang).toBe('ar')
+  })
+})
+
+describe('analytics and language keys (P6-02)', () => {
+  it('drops the unused page placeholders (§20.10 #7)', () => {
+    const pages = en.pages as Record<string, Record<string, string>>
+    for (const page of ['triage', 'disputes', 'analytics']) {
+      expect(Object.keys(pages[page]!)).toEqual(['title'])
+    }
+  })
+
+  it('names the language switch and the analytics caption', () => {
+    expect(en.lang.label).toBe('Language')
+    expect(ar.lang.label).toBe('اللغة')
+    expect(en.analytics.caption).toBe('Figures update every 5 minutes.')
+    expect(en.analytics.heatmap.truncated).toBe('Showing the 5 000 busiest cells')
+    expect(en.analytics.bars.empty).toBe('No resolved repairs in this period')
   })
 })
