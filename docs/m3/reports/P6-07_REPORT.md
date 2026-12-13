@@ -6,7 +6,7 @@
 | Member | Moaz Wael |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | `fix/P6-07-console-redis-gap` @ `1d7d3a3` (last code/evidence commit; only report commits follow) |
-| PR | not opened yet |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/68 |
 | Rebased on `origin/dev` at | `09a2748` (already the tip of `dev`) |
 | Overall status | ✅ Complete; known limitations in §6 |
 
@@ -46,7 +46,7 @@ All source and test edits below were approved by Moaz before they were made.
 | AC2 `test_ws_redis_gap.py` 20/20 | ✅ | 20/20, twice (before and after the live checks). All of `tests/ws`: 10/10 |
 | AC3 live: shown without a reload, 5 times | ✅ | 5/5 after a Redis restart, plus 5/5 inside the gap: §4b |
 | AC4 `make e2e` 4/4; `make resilience` F3 | ✅ | 4/4. F3: accepted but not shown live = **0**; `alert.new` **5.0 s** after Redis is back |
-| AC5 PR CI green, report written | pending | §4 |
+| AC5 PR CI green, report written | ✅ | §4 |
 
 ## 4. Verification commands — real results
 Run on the final code, after `git rebase origin/dev` (already up to date).
@@ -96,7 +96,10 @@ F1 PASS · F2 PASS · F3 PASS · F4 PASS   (runs 20261213T0311…–0317…Z)
 
 The script still applies its own 1 s bound to every `503`. This run met that too, so the script's exit code is 0. P6-05 measured 2.15 s for the first `503`: a later run can exceed 1 s and exit non-zero while still meeting the agreed bound.
 
-**PR CI:** pending (added after the first push)
+**PR CI:** (PR #68, on `993a55a`) `backend` ✅ (5m20s) · `web` ✅ (1m13s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. The third-party "Graphify" check was skipped. The commit after it changes only this report.
+```text
+backend job: All checks passed! · 2167 passed, 5 skipped, 75 deselected in 175.96s (0:02:55) · 75 passed in 49.60s
+```
 
 ### 4b. Live verification (Moaz's laptop, real browser)
 Console open as Dina in Chromium, one page for all ten rounds. A page observer recorded when each alert row first appeared; the browser recorded **0 page loads** during the rounds. SOS sent as Ali, repeated until `201`, then cancelled.
