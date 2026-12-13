@@ -7,9 +7,12 @@
 * One message per device token from ``DeviceTokenRepository.list_for_user``: ``notification
   {title, body}``, ``data {template, deep_link, …params}``, Android priority ``high``. ``send`` is
   blocking, so it runs in a thread, under the 5 s timeout / retry / breaker policy.
-* ``UnregisteredError``, ``SenderIdMismatchError``, ``NotFoundError`` and ``InvalidArgumentError``
-  mean the token is dead → ``delete_token`` and continue with the next one (SAD Table 4.11).
-  Other FCM errors are transient. Zero tokens → nothing to send (acked).
+* ``UnregisteredError``, ``SenderIdMismatchError`` and ``NotFoundError`` mean the token is dead →
+  ``delete_token`` and continue with the next one (SAD Table 4.11).
+* ``InvalidArgumentError`` means the message **or** the token is malformed, so the token is kept and
+  the device is skipped (P6-04 R7). No retry, and the shared breaker does not count it: any user can
+  register a malformed token, and that says nothing about FCM's health.
+* Other FCM errors are transient. Zero tokens → nothing to send (acked).
 
 Tokens, titles, bodies and data are never logged; errors are logged by class name only.
 """
@@ -38,9 +41,13 @@ logger = logging.getLogger("worker.identity.notify")
 
 APP_NAME = "citypulse-notify"
 #: Error class names (anywhere in the exception's MRO) that mean "this token is dead".
-DEAD_TOKEN_ERRORS = frozenset(
-    {"UnregisteredError", "SenderIdMismatchError", "NotFoundError", "InvalidArgumentError"}
-)
+DEAD_TOKEN_ERRORS = frozenset({"UnregisteredError", "SenderIdMismatchError", "NotFoundError"})
+#: The request is malformed (message or token): FCM is fine and a retry cannot help.
+REJECTED_ERROR = "InvalidArgumentError"
+
+
+class _RejectedError(Exception):
+    """FCM refused this one message; ``call_with_retries`` neither retries nor counts it."""
 
 
 class DeviceTokens(Protocol):
@@ -94,6 +101,10 @@ def _is_dead_token(exc: BaseException) -> bool:
     return any(cls.__name__ in DEAD_TOKEN_ERRORS for cls in type(exc).__mro__)
 
 
+def _is_rejected(exc: BaseException) -> bool:
+    return any(cls.__name__ == REJECTED_ERROR for cls in type(exc).__mro__)
+
+
 class FcmPushSender:
     name = "fcm"
 
@@ -141,13 +152,23 @@ class FcmPushSender:
         if not devices:
             logger.info("push skipped: no device", extra={"template": message.template})
             return
-        sent = dead = 0
+        sent = dead = rejected = 0
         for device in devices:
-            if await self._send_one(firebase, app, device.fcm_token, message):
+            try:
+                delivered = await self._send_one(firebase, app, device.fcm_token, message)
+            except _RejectedError:
+                rejected += 1
+                continue
+            if delivered:
                 sent += 1
             else:
                 await self._tokens.delete_token(device.fcm_token)
                 dead += 1
+        if rejected:
+            logger.warning(
+                "push rejected by fcm (malformed message or token)",
+                extra={"template": message.template, "devices": rejected},
+            )
         logger.info(
             "push sent (fcm)",
             extra={"template": message.template, "devices": sent, "dead_tokens_deleted": dead},
@@ -156,7 +177,8 @@ class FcmPushSender:
     async def _send_one(
         self, firebase: Firebase, app: Any, token: str, message: PushMessage
     ) -> bool:
-        """True if sent, False if the token is dead; raises on any other failure."""
+        """True if sent, False if the token is dead; raises on any other failure
+        (:class:`_RejectedError` when FCM calls the request malformed)."""
         messaging = firebase.messaging
         fcm_message = messaging.Message(
             token=token,
@@ -174,6 +196,8 @@ class FcmPushSender:
                 if _is_dead_token(exc):
                     dead = True
                     return
+                if _is_rejected(exc):
+                    raise _RejectedError from None
                 raise TransientError(type(exc).__name__) from None
 
         kwargs: dict[str, Any] = {"breaker": self.breaker}

@@ -240,15 +240,25 @@ services:
     # Architect decision D-M3-13. Digest recorded in docs/m3/reports/P0-01_REPORT.md.
     image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
     restart: unless-stopped
-    command: ["server", "/data", "--console-address", ":9001"]
+    # MinIO ignores a missing KMS key file and starts without encryption, so check it first (P6-04 R5).
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ ! -f /run/secrets/minio_kms_secret_key ] || [ ! -s /run/secrets/minio_kms_secret_key ]; then
+          echo "minio: the secret minio_kms_secret_key is missing or empty. Run 'make keys', then 'docker compose up -d'." >&2
+          exit 1
+        fi
+        exec /usr/bin/docker-entrypoint.sh minio server /data --console-address :9001
     environment:
       MINIO_ROOT_USER_FILE: /run/secrets/minio_root_user
       MINIO_ROOT_PASSWORD_FILE: /run/secrets/minio_root_password
+      # Static key for SSE-S3 on kyc-private (P6-04 R5). Losing it makes the encrypted objects unreadable.
+      MINIO_KMS_SECRET_KEY_FILE: /run/secrets/minio_kms_secret_key
       MINIO_BROWSER_REDIRECT: "off"
       # CORS is server-wide in MinIO (no per-bucket CORS): browser PUT/GET with presigned URLs
       # from localhost, LAN addresses and a Quick Tunnel. Native apps send no Origin header.
       MINIO_API_CORS_ALLOW_ORIGIN: "http://localhost:*,http://127.0.0.1:*,http://10.*,http://172.*,http://192.168.*,https://*.trycloudflare.com"
-    secrets: [minio_root_user, minio_root_password]
+    secrets: [minio_root_user, minio_root_password, minio_kms_secret_key]
     ports:
       - "9000:9000"              # S3 API: presigned PUT/GET from phones and the browser
       - "127.0.0.1:9001:9001"    # admin console, this laptop only
@@ -412,5 +422,7 @@ secrets:
     file: ./infra/secrets/minio_root_user
   minio_root_password:
     file: ./infra/secrets/minio_root_password
+  minio_kms_secret_key:
+    file: ./infra/secrets/minio_kms_secret_key
   fcm_service_account:
     file: ./infra/secrets/fcm-service-account.json

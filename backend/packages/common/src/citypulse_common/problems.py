@@ -54,6 +54,10 @@ _RESERVED = frozenset(
 )
 
 
+#: Path parameters that are secrets: ``instance`` shows ``{name}`` instead of the value (P6-04 R6).
+SECRET_PATH_PARAMS = frozenset({"fcm_token"})
+
+
 def problem_type(code: str) -> str:
     """``OUTSIDE_GEOFENCE`` → ``https://citypulse.local/problems/outside-geofence``."""
     return PROBLEM_TYPE_BASE + code.strip().lower().replace("_", "-")
@@ -121,6 +125,20 @@ class ProblemException(Exception):  # noqa: N818 - name fixed by the task contra
         self.extensions = extensions
 
 
+def _instance(request: Request) -> str:
+    """The request path, with the value of every secret path parameter replaced by its template
+    name: ``/api/identity/me/devices/{fcm_token}``. Every other route keeps its real path."""
+    secrets = {
+        str(value): f"{{{name}}}"
+        for name, value in request.scope.get("path_params", {}).items()
+        if name in SECRET_PATH_PARAMS
+    }
+    path = request.url.path
+    if not secrets:
+        return path
+    return "/".join(secrets.get(segment, segment) for segment in path.split("/"))
+
+
 def problem_response(
     request: Request,
     *,
@@ -140,7 +158,7 @@ def problem_response(
         title=title or _status_title(status),
         status=status,
         detail=detail,
-        instance=request.url.path,
+        instance=_instance(request),
         code=code,
         trace_id=trace_id,
         retryable=retryable,

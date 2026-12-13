@@ -184,7 +184,9 @@ def test_unhandled_error_on_device_path_logs_no_token(
 
     assert response.status_code == 500
     assert response.json()["code"] == "INTERNAL_ERROR"
-    # (the body's `instance` echoes the path back to the caller who sent it: report §6)
+    # the body's `instance` is the route template, never the token (P6-04 R6)
+    assert response.json()["instance"] == "/api/identity/me/devices/{fcm_token}"
+    assert FCM not in response.text
     errors = [r for r in _service_records(caplog) if r.name == "citypulse.problems"]
     assert errors, "the 500 handler should have logged"
     assert getattr(errors[0], "path", None) == "/api/identity/me/devices/[REDACTED]"

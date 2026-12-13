@@ -14,7 +14,12 @@ import pytest
 from worker.identity.notify.push import PushMessage
 from worker.identity.notify.push_fcm import FcmPushSender, is_service_account
 from worker.identity.notify.push_log import LogPushSender
-from worker.identity.notify.resilience import ProviderUnavailableError, TransientError
+from worker.identity.notify.resilience import (
+    FAILURE_THRESHOLD,
+    BreakerState,
+    ProviderUnavailableError,
+    TransientError,
+)
 
 USER = UUID("9d1a0000-0000-4000-8000-000000000001")
 MESSAGE = PushMessage(
@@ -34,6 +39,9 @@ class NotFoundError(FirebaseError): ...
 
 
 class UnregisteredError(NotFoundError): ...
+
+
+class SenderIdMismatchError(FirebaseError): ...
 
 
 class InvalidArgumentError(FirebaseError): ...
@@ -118,7 +126,7 @@ async def test_one_message_per_token_with_notification_data_and_high_priority(
     assert tokens.deleted == []
 
 
-@pytest.mark.parametrize("error", [UnregisteredError(), NotFoundError(), InvalidArgumentError()])
+@pytest.mark.parametrize("error", [UnregisteredError(), NotFoundError(), SenderIdMismatchError()])
 async def test_dead_token_is_deleted_and_the_others_still_get_it(
     fx: Any, service_account: Path, error: Exception
 ) -> None:
@@ -127,6 +135,34 @@ async def test_dead_token_is_deleted_and_the_others_still_get_it(
     await sender(tokens, service_account, messaging).send(MESSAGE)
     assert tokens.deleted == ["tok-dead"]
     assert [m.token for m in messaging.sent] == ["tok-live"]
+
+
+async def test_invalid_argument_skips_the_device_and_keeps_its_token(
+    fx: Any, service_account: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """FCM raises it for a malformed *message* too: one bad payload must not delete every token of
+    the user (P6-04 R7). A retry cannot help, so there is none, and the other devices still get
+    the push."""
+    messaging = FakeMessaging({"tok-bad": [InvalidArgumentError()] * 4})
+    tokens = fx.Tokens({USER: ["tok-bad", "tok-live"]})
+    await sender(tokens, service_account, messaging).send(MESSAGE)
+    assert tokens.deleted == []
+    assert [m.token for m in messaging.sent] == ["tok-live"]
+    assert len(messaging.outcomes["tok-bad"]) == 3  # one attempt
+    assert "tok-bad" not in caplog.text
+
+
+async def test_invalid_argument_never_opens_the_shared_breaker(
+    fx: Any, service_account: Path
+) -> None:
+    """``PUT /me/devices`` accepts any text as a token: one user's bad token must not stop the
+    pushes of everybody else."""
+    messaging = FakeMessaging({"tok-bad": [InvalidArgumentError()] * 50})
+    tokens = fx.Tokens({USER: ["tok-bad"]})
+    push = sender(tokens, service_account, messaging)
+    for _ in range(FAILURE_THRESHOLD + 1):
+        await push.send(MESSAGE)
+    assert push.breaker.state is BreakerState.CLOSED
 
 
 async def test_zero_tokens_sends_nothing(fx: Any, service_account: Path) -> None:
