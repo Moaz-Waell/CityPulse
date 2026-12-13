@@ -39,9 +39,9 @@ below (CLAUDE.md §6).
 | `minio_root_user` | same | MinIO root user | minio, minio-init, identity, civic, emergency, worker, seed |
 | `minio_root_password` | same | MinIO root password | same as above |
 | `fcm-service-account.json` | `fcm_service_account` | Firebase service account (placeholder `{}` until replaced) | worker |
+| `minio_kms_secret_key` | same | MinIO KMS key for SSE-S3 on `kyc-private`, created by `make keys` (format `minio-kms:<base64 of 32 bytes>`); never commit it | minio |
 
 Passwords are 48 hex characters (192 bits) with no trailing newline. Readers strip whitespace
-anyway.
 
 ## Permissions
 
