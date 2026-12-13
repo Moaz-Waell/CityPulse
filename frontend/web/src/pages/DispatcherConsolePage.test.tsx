@@ -159,6 +159,22 @@ describe('DispatcherConsolePage (P4-04)', () => {
     expect(screen.getAllByTestId('recent-row').map((r) => r.getAttribute('data-alert-id'))).toEqual([A1])
   })
 
+  it('refused with 1013 during the outage: keeps retrying and shows an SOS stored meanwhile once, without a reload', async () => {
+    await mount()
+    act(() => ws().close(1013))
+    for (const n of [2, 3]) {
+      await waitFor(() => expect(FakeSocket.instances).toHaveLength(n), { timeout: 3000 })
+      act(() => ws().serverOpen())
+      act(() => ws().close(1013)) // the feed is still down
+    }
+    activeItems = [active({ id: A2 }), active({ id: A1 })]
+    await waitFor(() => expect(FakeSocket.instances).toHaveLength(4), { timeout: 4000 })
+    act(() => ws().serverOpen())
+    await waitFor(() => expect(rows()).toContain(A2))
+    await send(alertNewFrame({ id: A2 })) // also delivered live: still one row
+    expect([...rows()].sort()).toEqual([A1, A2].sort())
+  }, 15_000)
+
   it('click a row → drawer with GET /{id} detail and never a phone number', async () => {
     fetchMock.mockImplementation(async (input) => {
       const url = String(input)
