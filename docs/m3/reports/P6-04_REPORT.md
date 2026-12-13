@@ -6,7 +6,7 @@
 | Member | Moaz Wael |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | `feat/P6-04-contract-security-tests` @ `b2e89ec` (last code commit; only report commits follow) |
-| PR | @@PR@@ |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/69 |
 | Rebased on `origin/dev` at | `02cff57` (the tip of `dev`; includes P6-01, P6-02, P6-03, P6-05, P6-06 and **P6-07**) |
 | Overall status | ⚠️ Complete with open issues: contract gaps owned by other tasks are kept as strict `xfail` (§6 #1–#3) |
 
@@ -52,7 +52,7 @@
 | AC3 `make security` on a fresh `make reset` stack | ✅ | 12 passed, 3 strict xfails (§6 #2, #3); [`docs/m3/qa/qa53/results.md`](../qa/qa53/results.md) |
 | AC4 migrations | ✅ | One head per package; 5 × `permission denied` (§4); `make smoke` and `make e2e` (report, SOS → archive) pass with the new grants, on a fresh stack and (smoke) after an in-place upgrade |
 | AC5 SSE-S3 | ✅ | `mc stat` on an ID photo uploaded through the API with the presigned `PUT`: `X-Amz-Server-Side-Encryption: AES256` |
-| AC6 PR CI green, report written | @@AC6@@ | §4 |
+| AC6 PR CI green, report written | ✅ | §4 |
 
 ## 4. Verification commands — real results
 ```text
@@ -108,7 +108,12 @@ emergency_archive  emergency.emergency_status_history  ERROR:  permission denied
 
 **R5 failure paths** (separate compose project, own ports, volume and secrets): key present → encrypted, second `minio-init` run identical; key **missing** → `docker compose up -d` ends after 2 s with exit 1, `dependency failed to start: container …-minio-1 is unhealthy`; `minio` restarts in a loop and logs `the secret minio_kms_secret_key is missing or empty. Run 'make keys', then 'docker compose up -d'.` each time (`docker compose logs minio`), and `minio-init` and the services do not start; key **empty** → same message; server without KMS → `minio-init` exits 1 with a similar message. `make up` stops earlier, in `preflight`. `gen-keys.sh` and `gen-keys.ps1`: with only the KMS key missing, only that file is created and the checksums of all others are unchanged. Upgrading the existing stack and volume in place with `docker compose up -d --build` also worked.
 
-**PR CI:** @@CI@@
+**PR CI:** (PR #69, on `4f7b7aa`) `backend` ✅ (5m37s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. `web` and `mobile` did not run (no file of theirs changed). The third-party "Graphify" check was skipped. The commit after it changes only this report.
+```text
+backend job: All checks passed! · Contracts: 9 kept, 0 broken.
+contract table: 67 rows = 67 OpenAPI operations
+2780 passed, 5 skipped, 87 deselected, 6 xfailed in 177.13s (0:02:57) · 87 passed in 55.73s
+```
 
 ### 4b. Live verification
 Run by Moaz's agent on Moaz's laptop (above). Nothing is pending.
