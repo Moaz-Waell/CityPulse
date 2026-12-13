@@ -270,7 +270,10 @@ async def test_fifty_timed_out_reads_leak_no_connection(
 ) -> None:
     proxy, engine = proxied
     sql = SqlCategoryCatalog(engine, timeout_s=0.3)
-    assert len(await sql.active()) == 5  # a pooled connection exists before the freeze
+    # Reads that must succeed get 1 s: after the thaw about 50 held connections reach PostgreSQL at
+    # once, and opening one more took up to 0.84 s on a fully loaded laptop (P6-05 R5).
+    normal = SqlCategoryCatalog(engine, timeout_s=1.0)
+    assert len(await normal.active()) == 5  # a pooled connection exists before the freeze
     proxy.freeze()
     worst = 0.0
     for _ in range(50):
@@ -283,7 +286,7 @@ async def test_fifty_timed_out_reads_leak_no_connection(
     # never waits much past the 300 ms bound, and nothing stays checked out.
     assert worst < 0.8, f"worst timed-out read took {worst:.3f} s"
     assert _checked_out(engine) == 0
-    assert len(await sql.active()) == 5  # a normal read works afterwards (no half-read reuse)
+    assert len(await normal.active()) == 5  # a normal read works afterwards (no half-read reuse)
     assert _checked_out(engine) == 0
 
 
