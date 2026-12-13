@@ -20,6 +20,7 @@ import docker  # type: ignore[import-untyped]
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from alembic.util import CommandError
 from docker.errors import DockerException  # type: ignore[import-untyped]
 from sqlalchemy import text
@@ -261,9 +262,8 @@ def test_version_table_is_in_schema_emergency(db: Postgres) -> None:
     # citypulse_db is shared with civic: a common public.alembic_version would mix two histories.
     rows = db.run("SELECT schemaname FROM pg_tables WHERE tablename = 'alembic_version'")
     assert [schema for (schema,) in rows] == ["emergency"]
-    assert db.run("SELECT version_num FROM emergency.alembic_version") == [
-        ("0001_emergency_initial",)
-    ]
+    heads = ScriptDirectory.from_config(Config(PACKAGE / "alembic.ini")).get_heads()
+    assert db.run("SELECT version_num FROM emergency.alembic_version") == [(h,) for h in heads]
 
 
 def test_upgrade_without_postgis_fails_clearly(server: Postgres) -> None:

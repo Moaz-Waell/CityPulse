@@ -10,17 +10,21 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, NoReturn
 from uuid import uuid4
 
 import pytest
 from alembic import command
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from alembic.util import CommandError
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
+PACKAGE = Path(__file__).resolve().parents[1]
 DB = "citypulse_db"
 SCHEMA = "civic"
 ADMIN = "postgres"
@@ -219,7 +223,8 @@ def test_version_table_is_in_schema_civic(db: Any) -> None:
     # citypulse_db is shared with emergency: each package keeps its own history in its schema.
     rows = db.run("SELECT schemaname FROM pg_tables WHERE tablename = 'alembic_version'")
     assert [schema for (schema,) in rows] == ["civic"]
-    assert db.run("SELECT version_num FROM civic.alembic_version") == [("0001_civic_initial",)]
+    heads = ScriptDirectory.from_config(Config(PACKAGE / "alembic.ini")).get_heads()
+    assert db.run("SELECT version_num FROM civic.alembic_version") == [(h,) for h in heads]
 
 
 def test_upgrade_without_postgis_fails_clearly(server: Any) -> None:

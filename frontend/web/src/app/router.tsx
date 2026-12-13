@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { createBrowserRouter, Navigate, Outlet, type RouteObject, useLocation } from 'react-router'
-import { AdminPage } from '@/pages/AdminPage'
+import { adminChildren } from '@/pages/admin/adminRoutes'
+import { AdminLayout } from '@/pages/admin/AdminLayout'
 import { AnalyticsPage } from '@/pages/AnalyticsPage'
 import { CivicMapPage } from '@/pages/CivicMapPage'
 import { DispatcherConsolePage } from '@/pages/DispatcherConsolePage'
@@ -8,6 +9,7 @@ import { DispatcherHistoryPage } from '@/pages/DispatcherHistoryPage'
 import { DisputesPage } from '@/pages/DisputesPage'
 import { KitPage } from '@/pages/KitPage'
 import { LoginPage } from '@/pages/LoginPage'
+import { SetPasswordPage } from '@/pages/SetPasswordPage'
 import { TriagePage } from '@/pages/TriagePage'
 import { UseMobileAppPage } from '@/pages/UseMobileAppPage'
 import { restoreSession } from '@/shared/auth/authApi'
@@ -59,7 +61,7 @@ const consoleRoutes: RouteObject[] = [
   guard('/triage', <TriagePage />),
   guard('/disputes', <DisputesPage />),
   guard('/analytics', <AnalyticsPage />),
-  guard('/admin', <AdminPage />),
+  { path: '/admin', element: guard('/admin', <AdminLayout />).element, children: adminChildren },
 ]
 
 /** `/_kit` exists only in dev builds; Vite drops it (and KitPage) from the production bundle. */
@@ -71,6 +73,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <RoleHome /> },
       { path: '/login', element: <LoginPage /> },
+      { path: '/set-password', element: <SetPasswordPage /> },
       {
         path: USE_MOBILE_APP_PATH,
         element: (

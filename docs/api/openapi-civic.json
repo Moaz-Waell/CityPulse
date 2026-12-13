@@ -10,19 +10,38 @@
         "tags": [
           "Admin & Analytics"
         ],
-        "summary": "Active report categories (cached 60 s)",
-        "description": "Any signed-in role. Active categories ordered by `sort_order` (Redis `civic:categories`,\n60 s, D5-2; read from PostgreSQL when Redis is down).",
+        "summary": "Report categories (active, cached 60 s; or every category for managers)",
+        "description": "Any signed-in role: active categories of active departments ordered by `sort_order`, `id`\n(Redis `civic:categories`, 60 s, D5-2; never cleared explicitly).\n\n`include_inactive=true`: MANAGER only (else `403 AUTH_ROLE_FORBIDDEN`); every category ordered\nby `sort_order`, `id`, read from PostgreSQL.",
         "operationId": "categories_api_civic_categories_get",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "include_inactive",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "MANAGER only: every category, read from PostgreSQL (not the cache).",
+              "default": false,
+              "title": "Include Inactive"
+            },
+            "description": "MANAGER only: every category, read from PostgreSQL (not the cache)."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/CategoryOut"
                   },
-                  "type": "array",
                   "title": "Response Categories Api Civic Categories Get"
                 }
               }
@@ -38,6 +57,258 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin & Analytics"
+        ],
+        "summary": "Create a report category",
+        "description": "MANAGER. `code` `^[A-Z][A-Z0-9_]{1,39}$` (never changed later; duplicate → `409\nCODE_ALREADY_EXISTS`); `name` 1-80; `department_id` must exist (inactive allowed); `sla_hours`\n1-720; `sort_order` 0-32 767, default the largest + 1. Visible in `GET /categories` within\n60 s.",
+        "operationId": "create_category_api_civic_categories_post",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/civic/categories/{category_id}": {
+      "patch": {
+        "tags": [
+          "Admin & Analytics"
+        ],
+        "summary": "Change or deactivate a report category",
+        "description": "MANAGER. Any of `name`, `department_id`, `sla_hours`, `sort_order`, `is_active` (at least\none; `code` cannot change). Unknown category → `404 NOT_FOUND`. Existing tickets keep their\ncategory.",
+        "operationId": "update_category_api_civic_categories__category_id__patch",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Category Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryPatchIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/civic/departments": {
+      "get": {
+        "tags": [
+          "Admin & Analytics"
+        ],
+        "summary": "All departments ordered by id",
+        "description": "MANAGER. Every department (active or not).",
+        "operationId": "departments_api_civic_departments_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DepartmentOut"
+                  },
+                  "type": "array",
+                  "title": "Response Departments Api Civic Departments Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -45,6 +316,177 @@
             "BearerJWT": []
           }
         ]
+      },
+      "post": {
+        "tags": [
+          "Admin & Analytics"
+        ],
+        "summary": "Create a department",
+        "description": "MANAGER. `code` `^[A-Z][A-Z0-9_]{1,39}$` (never changed later; duplicate → `409\nCODE_ALREADY_EXISTS`); `name` 1-80 (QA 5.5: no code change, no restart).",
+        "operationId": "create_department_api_civic_departments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepartmentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepartmentOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ]
+      }
+    },
+    "/api/civic/departments/{department_id}": {
+      "patch": {
+        "tags": [
+          "Admin & Analytics"
+        ],
+        "summary": "Rename or deactivate a department",
+        "description": "MANAGER. `name` and/or `is_active`. Deactivating hides the department's categories from\n`GET /categories` (within 60 s) and intake rejects them. Unknown id → `404 NOT_FOUND`.",
+        "operationId": "update_department_api_civic_departments__department_id__patch",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "department_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Department Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepartmentPatchIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepartmentOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/civic/zones": {
@@ -98,6 +540,166 @@
             "BearerJWT": []
           }
         ]
+      },
+      "post": {
+        "tags": [
+          "Admin & Analytics"
+        ],
+        "summary": "Create a city zone",
+        "description": "MANAGER. `name` 1-80; `boundary` a valid GeoJSON Polygon (one closed ring, 4-500\npositions, no self-intersection, area > 0) else `422 INVALID_GEOMETRY` (field `boundary`).\nOverlapping zones are allowed.",
+        "operationId": "create_zone_api_civic_zones_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZoneIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ]
+      }
+    },
+    "/api/civic/zones/{zone_id}": {
+      "patch": {
+        "tags": [
+          "Admin & Analytics"
+        ],
+        "summary": "Change or deactivate a city zone",
+        "description": "MANAGER. Any of `name`, `boundary`, `is_active`. A new boundary does not re-zone existing\ntickets. Unknown id → `404 NOT_FOUND`.",
+        "operationId": "update_zone_api_civic_zones__zone_id__patch",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zone_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Zone Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZonePatchIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/civic/crews": {
@@ -151,6 +753,437 @@
             "BearerJWT": []
           }
         ]
+      },
+      "post": {
+        "tags": [
+          "Admin & Analytics"
+        ],
+        "summary": "Create a crew",
+        "description": "MANAGER. `name` 1-80; `zone_id` and `department_id` must exist (inactive allowed), else\n`422 VALIDATION_FAILED` naming the field.",
+        "operationId": "create_crew_api_civic_crews_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrewOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ]
+      }
+    },
+    "/api/civic/crews/{crew_id}": {
+      "patch": {
+        "tags": [
+          "Admin & Analytics"
+        ],
+        "summary": "Change or deactivate a crew",
+        "description": "MANAGER. Any of `name`, `zone_id`, `department_id`, `is_active`. An inactive crew gets no\nnew assignment (`422 CREW_INACTIVE`); its `ACTIVE` work orders continue. Unknown id → `404\nNOT_FOUND`.",
+        "operationId": "update_crew_api_civic_crews__crew_id__patch",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "crew_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Crew Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrewPatchIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrewOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/civic/crews/{crew_id}/members": {
+      "get": {
+        "tags": [
+          "Admin & Analytics"
+        ],
+        "summary": "Members of a crew (leads first)",
+        "description": "MANAGER. Ordered by `is_lead` desc, `joined_at`, `user_id`. Unknown crew → `404\nNOT_FOUND`.",
+        "operationId": "members_api_civic_crews__crew_id__members_get",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "crew_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Crew Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CrewMemberOut"
+                  },
+                  "title": "Response Members Api Civic Crews  Crew Id  Members Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin & Analytics"
+        ],
+        "summary": "Add a crew member, or update an existing one",
+        "description": "MANAGER. New member → `201`; already a member → `200` with `display_name` / `is_lead`\nupdated (`is_lead` left out keeps its value). A user may be in several crews.\n\nCivic does not and cannot check the user's role (CLAUDE.md rule 6: no access to\n`identity_db`): the console offers only WORKER staff from\n`GET /api/identity/staff?role=WORKER` and copies `full_name` into `display_name`.",
+        "operationId": "put_member_api_civic_crews__crew_id__members_post",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "crew_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Crew Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrewMemberIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrewMemberOut"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Member added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrewMemberOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/civic/crews/{crew_id}/members/{user_id}": {
+      "delete": {
+        "tags": [
+          "Admin & Analytics"
+        ],
+        "summary": "Remove a crew member",
+        "description": "MANAGER. Not a member (or unknown crew) → `404 NOT_FOUND`. The worker loses the crew's\nwork orders at the next `GET /work-orders/mine` and gets `403 NOT_ASSIGNED_CREW` on them.",
+        "operationId": "remove_member_api_civic_crews__crew_id__members__user_id__delete",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "crew_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Crew Id"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/civic/media/upload-urls": {
@@ -1862,6 +2895,385 @@
           }
         }
       }
+    },
+    "/api/civic/analytics/heatmap": {
+      "get": {
+        "tags": [
+          "Admin & Analytics"
+        ],
+        "summary": "Open-defect heatmap (GeoJSON, 0.002° cells)",
+        "description": "MANAGER. No `from`/`to` → `mv_defect_heatmap`, open now (`source: \"view\"`). `from` or `to`\ngiven → live `civic.tickets`: open now and reported in `[from, to)` (`source: \"live\"`).\nWithout `category_id` the cells sum every category (`category_id: null`). At most 5 000\nfeatures, largest `open_count` first; `truncated: true` when cut.",
+        "operationId": "heatmap_api_civic_analytics_heatmap_get",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Window start (inclusive), with an offset or Z.",
+              "title": "From"
+            },
+            "description": "Window start (inclusive), with an offset or Z."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Window end (exclusive), with an offset or Z. Default: now.",
+              "title": "To"
+            },
+            "description": "Window end (exclusive), with an offset or Z. Default: now."
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One category; unknown → empty collection.",
+              "title": "Category Id"
+            },
+            "description": "One category; unknown → empty collection."
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`min_lng,min_lat,max_lng,max_lat`.",
+              "title": "Bbox"
+            },
+            "description": "`min_lng,min_lat,max_lng,max_lat`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeatmapOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/civic/analytics/response-times": {
+      "get": {
+        "tags": [
+          "Admin & Analytics"
+        ],
+        "summary": "Response-time percentiles by crew or category",
+        "description": "MANAGER. From `mv_response_times` with `resolved_at` in `[from, to)`: p50 / p90 of the\nminutes from assignment to the first RESOLVED after it (1 decimal) and the count, per group\n(groups with no rows omitted, ordered by `group`). `overall` = the same over all rows, or\nnull when there are none.",
+        "operationId": "response_times_api_civic_analytics_response_times_get",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group_by",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/GroupBy",
+              "description": "`crew` or `category`."
+            },
+            "description": "`crew` or `category`."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Window start (inclusive), with an offset or Z.",
+              "title": "From"
+            },
+            "description": "Window start (inclusive), with an offset or Z."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Window end (exclusive), with an offset or Z. Default: now.",
+              "title": "To"
+            },
+            "description": "Window end (exclusive), with an offset or Z. Default: now."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseTimesOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/civic/analytics/crew-ratings": {
+      "get": {
+        "tags": [
+          "Admin & Analytics"
+        ],
+        "summary": "Average citizen ratings per crew",
+        "description": "MANAGER. Ratings with `created_at` in `[from, to)`, joined to their work order's crew:\naverage speed and quality (2 decimals) and the count per crew, ordered by `crew_id`.\n`overall` = the same over all rows, or null when there are none.",
+        "operationId": "crew_ratings_api_civic_analytics_crew_ratings_get",
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Window start (inclusive), with an offset or Z.",
+              "title": "From"
+            },
+            "description": "Window start (inclusive), with an offset or Z."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Window end (exclusive), with an offset or Z. Default: now.",
+              "title": "To"
+            },
+            "description": "Window end (exclusive), with an offset or Z. Default: now."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrewRatingsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1920,6 +3332,62 @@
         ],
         "title": "CaptureLocationIn"
       },
+      "CategoryIn": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{1,39}$",
+            "title": "Code",
+            "description": "Trimmed; set on create and never changed (clients key i18n on it).",
+            "examples": [
+              "PARKS_MAINT"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Trimmed."
+          },
+          "department_id": {
+            "type": "integer",
+            "title": "Department Id"
+          },
+          "sla_hours": {
+            "type": "integer",
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Sla Hours",
+            "examples": [
+              72
+            ]
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maximum": 32767.0,
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "description": "Default: the largest + 1."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "department_id",
+          "sla_hours"
+        ],
+        "title": "CategoryIn"
+      },
       "CategoryOut": {
         "properties": {
           "id": {
@@ -1941,6 +3409,16 @@
           "sla_hours": {
             "type": "integer",
             "title": "Sla Hours"
+          },
+          "sort_order": {
+            "type": "integer",
+            "title": "Sort Order",
+            "default": 0
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
           }
         },
         "type": "object",
@@ -1952,6 +3430,75 @@
           "sla_hours"
         ],
         "title": "CategoryOut"
+      },
+      "CategoryPatchIn": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1,
+                "description": "Trimmed."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "department_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Id"
+          },
+          "sla_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Sla Hours"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maximum": 32767.0,
+            "minimum": 0.0,
+            "title": "Sort Order"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CategoryPatchIn"
       },
       "CompletionIn": {
         "properties": {
@@ -2024,6 +3571,104 @@
         ],
         "title": "ConfirmationIn"
       },
+      "CrewIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Trimmed."
+          },
+          "zone_id": {
+            "type": "integer",
+            "title": "Zone Id"
+          },
+          "department_id": {
+            "type": "integer",
+            "title": "Department Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "zone_id",
+          "department_id"
+        ],
+        "title": "CrewIn"
+      },
+      "CrewMemberIn": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id",
+            "description": "A WORKER staff user from `GET /api/identity/staff`."
+          },
+          "display_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Display Name",
+            "description": "Snapshot of the staff `full_name`; trimmed."
+          },
+          "is_lead": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Lead",
+            "description": "New member: default false. Existing: unchanged when left out."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "user_id",
+          "display_name"
+        ],
+        "title": "CrewMemberIn"
+      },
+      "CrewMemberOut": {
+        "properties": {
+          "crew_id": {
+            "type": "integer",
+            "title": "Crew Id"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "is_lead": {
+            "type": "boolean",
+            "title": "Is Lead"
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Joined At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "crew_id",
+          "user_id",
+          "display_name",
+          "is_lead",
+          "joined_at"
+        ],
+        "title": "CrewMemberOut"
+      },
       "CrewOut": {
         "properties": {
           "id": {
@@ -2057,6 +3702,87 @@
         ],
         "title": "CrewOut"
       },
+      "CrewPatchIn": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1,
+                "description": "Trimmed."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "zone_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Id"
+          },
+          "department_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Id"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CrewPatchIn"
+      },
+      "CrewRatingsOut": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RatingRowOut"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RatingStatsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "overall"
+        ],
+        "title": "CrewRatingsOut"
+      },
       "Decision": {
         "type": "string",
         "enum": [
@@ -2086,6 +3812,99 @@
           "reason"
         ],
         "title": "DecisionIn"
+      },
+      "DepartmentIn": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{1,39}$",
+            "title": "Code",
+            "description": "Trimmed; set on create and never changed (clients key i18n on it).",
+            "examples": [
+              "PARKS_MAINT"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Trimmed."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "DepartmentIn"
+      },
+      "DepartmentOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "is_active",
+          "created_at"
+        ],
+        "title": "DepartmentOut"
+      },
+      "DepartmentPatchIn": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1,
+                "description": "Trimmed."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DepartmentPatchIn"
       },
       "DisputeIn": {
         "properties": {
@@ -2447,6 +4266,14 @@
         ],
         "title": "GeoJsonPolygon"
       },
+      "GroupBy": {
+        "type": "string",
+        "enum": [
+          "crew",
+          "category"
+        ],
+        "title": "GroupBy"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2459,6 +4286,101 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HeatFeature": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "Feature",
+            "title": "Type",
+            "default": "Feature"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/PointGeometry"
+          },
+          "properties": {
+            "$ref": "#/components/schemas/HeatProperties"
+          }
+        },
+        "type": "object",
+        "required": [
+          "geometry",
+          "properties"
+        ],
+        "title": "HeatFeature"
+      },
+      "HeatProperties": {
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id",
+            "description": "The `category_id` filter, or null when the cells sum every category."
+          },
+          "open_count": {
+            "type": "integer",
+            "title": "Open Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_id",
+          "open_count"
+        ],
+        "title": "HeatProperties"
+      },
+      "HeatmapOut": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "FeatureCollection",
+            "title": "Type",
+            "default": "FeatureCollection"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/HeatFeature"
+            },
+            "type": "array",
+            "title": "Features",
+            "description": "At most 5 000, largest `open_count` first."
+          },
+          "cell_size_deg": {
+            "type": "number",
+            "title": "Cell Size Deg",
+            "default": 0.002,
+            "examples": [
+              0.002
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "view",
+              "live"
+            ],
+            "title": "Source",
+            "description": "`view`: open now (materialized view, up to 5 min old). `live`: open now and reported in `[from, to)`."
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated",
+            "description": "True when more than 5 000 cells matched."
+          }
+        },
+        "type": "object",
+        "required": [
+          "features",
+          "source",
+          "truncated"
+        ],
+        "title": "HeatmapOut"
       },
       "HistoryOut": {
         "properties": {
@@ -2746,6 +4668,31 @@
         ],
         "title": "PhotoOut"
       },
+      "PointGeometry": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "Point",
+            "title": "Type",
+            "default": "Point"
+          },
+          "coordinates": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Coordinates",
+            "description": "[lng, lat] of the grid point of the cell (6 decimals)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "coordinates"
+        ],
+        "title": "PointGeometry"
+      },
       "Problem": {
         "properties": {
           "type": {
@@ -2852,6 +4799,57 @@
         ],
         "title": "QueuedOut"
       },
+      "RatingRowOut": {
+        "properties": {
+          "crew_id": {
+            "type": "integer",
+            "title": "Crew Id"
+          },
+          "avg_speed": {
+            "type": "number",
+            "title": "Avg Speed"
+          },
+          "avg_quality": {
+            "type": "number",
+            "title": "Avg Quality"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "crew_id",
+          "avg_speed",
+          "avg_quality",
+          "count"
+        ],
+        "title": "RatingRowOut"
+      },
+      "RatingStatsOut": {
+        "properties": {
+          "avg_speed": {
+            "type": "number",
+            "title": "Avg Speed"
+          },
+          "avg_quality": {
+            "type": "number",
+            "title": "Avg Quality"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "avg_speed",
+          "avg_quality",
+          "count"
+        ],
+        "title": "RatingStatsOut"
+      },
       "ReceiptOut": {
         "properties": {
           "receipt_id": {
@@ -2920,6 +4918,33 @@
           "reason"
         ],
         "title": "RejectIn"
+      },
+      "ResponseTimesOut": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/TimeRowOut"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeStatsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "overall"
+        ],
+        "title": "ResponseTimesOut"
       },
       "Severity": {
         "type": "string",
@@ -3321,6 +5346,58 @@
         "title": "TicketWorkOrderOut",
         "description": "The ticket's ``ACTIVE`` work order, else its latest one (§20.3)."
       },
+      "TimeRowOut": {
+        "properties": {
+          "group": {
+            "type": "integer",
+            "title": "Group",
+            "description": "Crew id or category id (per `group_by`)."
+          },
+          "p50_minutes": {
+            "type": "number",
+            "title": "P50 Minutes"
+          },
+          "p90_minutes": {
+            "type": "number",
+            "title": "P90 Minutes"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group",
+          "p50_minutes",
+          "p90_minutes",
+          "count"
+        ],
+        "title": "TimeRowOut"
+      },
+      "TimeStatsOut": {
+        "properties": {
+          "p50_minutes": {
+            "type": "number",
+            "title": "P50 Minutes"
+          },
+          "p90_minutes": {
+            "type": "number",
+            "title": "P90 Minutes"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "p50_minutes",
+          "p90_minutes",
+          "count"
+        ],
+        "title": "TimeStatsOut"
+      },
       "TriageIn": {
         "properties": {
           "severity": {
@@ -3653,6 +5730,59 @@
         ],
         "title": "WorkOrderStatus"
       },
+      "ZoneIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Trimmed."
+          },
+          "boundary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Boundary",
+            "description": "GeoJSON Polygon with exactly one closed ring of 4-500 [lng, lat] positions; must be valid (no self-intersection) with an area > 0, else `422 INVALID_GEOMETRY`.",
+            "examples": [
+              {
+                "coordinates": [
+                  [
+                    [
+                      31.2,
+                      30.0
+                    ],
+                    [
+                      31.21,
+                      30.0
+                    ],
+                    [
+                      31.21,
+                      30.01
+                    ],
+                    [
+                      31.2,
+                      30.01
+                    ],
+                    [
+                      31.2,
+                      30.0
+                    ]
+                  ]
+                ],
+                "type": "Polygon"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "boundary"
+        ],
+        "title": "ZoneIn"
+      },
       "ZoneOut": {
         "properties": {
           "id": {
@@ -3679,6 +5809,80 @@
           "boundary"
         ],
         "title": "ZoneOut"
+      },
+      "ZonePatchIn": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1,
+                "description": "Trimmed."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "boundary": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object",
+                "description": "GeoJSON Polygon with exactly one closed ring of 4-500 [lng, lat] positions; must be valid (no self-intersection) with an area > 0, else `422 INVALID_GEOMETRY`.",
+                "examples": [
+                  {
+                    "coordinates": [
+                      [
+                        [
+                          31.2,
+                          30.0
+                        ],
+                        [
+                          31.21,
+                          30.0
+                        ],
+                        [
+                          31.21,
+                          30.01
+                        ],
+                        [
+                          31.2,
+                          30.01
+                        ],
+                        [
+                          31.2,
+                          30.0
+                        ]
+                      ]
+                    ],
+                    "type": "Polygon"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boundary"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ZonePatchIn"
       }
     },
     "securitySchemes": {

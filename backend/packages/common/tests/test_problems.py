@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Annotated
+
 import pytest
+from fastapi import APIRouter, FastAPI, Path
 from fastapi.testclient import TestClient
 
 from citypulse_common.problems import (
@@ -10,6 +13,7 @@ from citypulse_common.problems import (
     Problem,
     ProblemException,
     field_path,
+    install_problem_handlers,
     problem_responses,
     problem_type,
 )
@@ -85,6 +89,50 @@ def test_unhandled_exception_is_500_without_internals(client: TestClient) -> Non
     assert "hunter2" not in resp.text
     assert "Traceback" not in resp.text
     assert "RuntimeError" not in resp.text
+
+
+def _secret_path_app() -> TestClient:
+    app = FastAPI()
+    install_problem_handlers(app)
+    router = APIRouter()
+
+    @router.delete("/me/devices/{fcm_token}")
+    async def forget(fcm_token: Annotated[str, Path(max_length=20)], mode: str = "") -> None:
+        if mode == "boom":
+            raise RuntimeError("down")
+        raise ProblemException(code="NOT_FOUND", status=404)
+
+    @router.get("/tickets/{ticket_id}")
+    async def ticket(ticket_id: str) -> None:
+        raise ProblemException(code="TICKET_NOT_FOUND", status=404)
+
+    app.include_router(router, prefix="/api/identity")
+    return TestClient(app, raise_server_exceptions=False)
+
+
+@pytest.mark.parametrize(
+    ("token", "query", "status"),
+    [("device-secret", "", 404), ("device-secret", "?mode=boom", 500), ("x" * 40, "", 422)],
+    ids=["problem-exception", "unhandled-500", "validation-422"],
+)
+def test_instance_hides_a_secret_path_parameter(token: str, query: str, status: int) -> None:
+    resp = _secret_path_app().delete(f"/api/identity/me/devices/{token}{query}")
+    assert resp.status_code == status
+    assert resp.json()["instance"] == "/api/identity/me/devices/{fcm_token}"
+    assert token not in resp.text
+
+
+def test_instance_keeps_the_real_path_of_other_routes() -> None:
+    client = _secret_path_app()
+    assert client.get("/api/identity/tickets/42").json()["instance"] == "/api/identity/tickets/42"
+    assert client.get("/api/identity/nope").json()["instance"] == "/api/identity/nope"
+
+
+def test_instance_hides_the_token_when_the_method_is_wrong() -> None:
+    """405 is raised by the router before it enters the route, so no route is in the scope."""
+    resp = _secret_path_app().get("/api/identity/me/devices/device-secret")
+    assert resp.status_code == 405
+    assert "device-secret" not in resp.text
 
 
 def test_extension_cannot_overwrite_reserved_member() -> None:

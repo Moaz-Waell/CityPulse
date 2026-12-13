@@ -1,4 +1,4 @@
-# CityPulse Design System (v1.4 — 2026-12-10: Phase 5 as-built rows, Phase 6 analytics/admin components; v1.3 — 2026-12-08: Phase 4 as-built rows, Phase 5 crew/feedback components; v1.2 — 2026-12-07: Phase 4 SOS/call components, overlay layers)
+# CityPulse Design System (v1.5 — 2026-12-13: Phase 6 as-built notes; v1.4 — 2026-12-10: Phase 5 as-built rows, Phase 6 analytics/admin components; v1.3 — 2026-12-08: Phase 4 as-built rows, Phase 5 crew/feedback components; v1.2 — 2026-12-07: Phase 4 SOS/call components, overlay layers)
 
 > **Repo path:** `docs/design/DESIGN_SYSTEM.md` · **Tokens (source of truth):** `frontend/design-tokens/design-tokens.json`
 > Shared by the **Flutter mobile app** (Citizen + Field Crew) and the **React web console** (Dispatcher + Manager).
@@ -141,7 +141,7 @@ Rules: sentence case everywhere (no ALL CAPS except "SOS" and "P1–P3"). Arabic
 
 ## 5. Layout, spacing, shape
 
-- **Spacing scale (4-pt):** 0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80. Nothing else.
+- **Spacing scale (4-pt):** 0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80. Nothing else. Only the token spacing steps exist in the web build: Tailwind sizes outside them (`h-96`, `w-32`, `w-48`) produce nothing, and arbitrary values (`w-[…]`) are rejected by the guard test. Use token steps, fractions, `w-full`, `max-w-dialog` or `aspect-*`. The guard test does not catch unknown sizes such as `h-96`, so check the layout in the browser (P6-02).
 - **Mobile:** screen padding 16; gap between cards 12; section gap 24; bottom safe-area respected.
 - **Web console:** 8-column header grid; side rail 320; dense table row 40 (32 for live alert queue); min width 1280 for dispatcher console, analytics responsive from 1024.
 - **Radius:** `xs 4` badges/chips · `sm 6` inputs, table cells · `md 10` buttons, cards · `lg 16` bottom sheets, dialogs · `full` avatars, SOS panic button.
@@ -173,7 +173,7 @@ Rules: sentence case everywhere (no ALL CAPS except "SOS" and "P1–P3"). Arabic
 | **CpKpiTile** (web) | Label (caption, muted), value (display, tnum), delta vs previous period (success/warning text, never red). Phase 6: value "—" while loading or when the API returns `overall: null`; unit after the value in `caption` ("min", "★"). |
 | **CpBarChart** (web, Phase 6) | Horizontal bars in plain SVG/CSS (no chart library): one row per crew or category, label start-aligned (RTL-safe), bar = p50 in `primary`, a thin tick = p90 in `text-muted`, value + unit at the bar end in tnum ("42.5 min"). Category bars use the category colours of §7. Max 20 rows, then "Show all". Empty → `CpEmptyState` "No resolved repairs in this period". |
 | **CpPolygonEditor** (web, Phase 6) | Map editor for zone boundaries on `CpMapContainer`: click adds a vertex, drag moves one, "Undo", "Close shape", "Clear", plus "Paste GeoJSON". Vertex handles 12 px `primary` circles; outline 2 px `primary`; fill `primary` at 12 % opacity; a self-crossing shape shows the outline in `warning` with "The edges cross. Move a point." Keyboard: Backspace = undo, Esc = cancel the dialog. |
-| **CpDataTable** (web) | Sticky header, 40 px rows, zebra off, hover `surfaceSunken`, selected `primarySubtle`, sortable columns with icon. |
+| **CpDataTable** (web) | Sticky header, 40 px rows, zebra off, hover `surfaceSunken`, selected `primarySubtle`, sortable columns with icon. In drawers, long names wrap (`flex-wrap`, `break-words`) next to badges; never `truncate` a person's name (P6-06). |
 | **CpEmptyState / CpErrorState** | Icon (48), one-line title, one-line help, one action. Error state shows the problem+json `title` and a "Try again" if `retryable: true`. |
 | **CpToast / Snackbar** | Bottom (mobile) / bottom-end (web), 4 s, max one at a time; emergency toasts never auto-dismiss. |
 | **CpSosStatus** (mobile, Phase 4) | Full-screen after sending: status badge (§3.2), short timeline (Received → Acknowledged → Unit dispatched → On scene), "Help is on the way. Keep this screen open.", tracking indicator (GPS on / reconnecting), **Cancel** (secondary, only RECEIVED/ACKNOWLEDGED, confirm dialog), **Record 10 s voice note** (once). Never hides the call sheet. |
@@ -189,7 +189,7 @@ Rules: sentence case everywhere (no ALL CAPS except "SOS" and "P1–P3"). Arabic
 - **Basemaps (ADR-012):** OpenFreeMap `liberty` style rendered with MapLibre (web `maplibre-gl` via `react-map-gl/maplibre`; mobile `maplibre_gl`). No token. The dark console uses the same style until an OpenFreeMap dark style is chosen (one-line change in `shared/map/maplibre.ts`). Keep the "© OpenStreetMap contributors" attribution visible. No satellite.
 - **Heatmap (FR-14):** ramp `#FEF4E6 → #FDB022 → #F79009 → #B54708 → #7A2E0E` (amber/brown, deliberately **not red**).
 - **Category colours (charts):** Roads `#2563B0` · Street lighting `#F79009` · Water & sewage `#0E7C86` · Waste `#6927DA` · Parks `#1E7F4F`.
-- Charts: no 3-D, no pie charts (use bars), axis labels in `caption`, gridlines `border`, always show units (minutes, count, stars).
+- Charts: no 3-D, no pie charts (use bars), axis labels in `caption`, gridlines `border`, always show units (minutes, count, stars). As built P6-02: KPI tiles and bars in plain SVG/CSS, amber heatmap ramp, units shown.
 - **Analytics page (Phase 6):** KPI row (4 × `CpKpiTile`) → heatmap (left, 2/3 width) with a category filter and a legend of the ramp ("fewer → more open defects") → response-time `CpBarChart` with a Crew / Category switch → crew-ratings `CpDataTable` (crew, speed ★, quality ★, ratings). Period chips 7 / 30 / 90 days. A caption under the page title: "Figures update every 5 minutes."
 
 ## 8. Copy & voice

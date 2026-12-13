@@ -2,7 +2,7 @@
 import type { Category, CrewOut, DisputeItem, DisputePage, DisputePhoto } from '../api/disputesApi'
 
 export const categories: Category[] = [
-  { id: 1, code: 'ROADS_PAVEMENT', name: 'Roads & Pavement', department_id: 1, sla_hours: 72 },
+  { id: 1, code: 'ROADS_PAVEMENT', name: 'Roads & Pavement', department_id: 1, sla_hours: 72, sort_order: 1, is_active: true },
 ]
 
 export const crews: CrewOut[] = [{ id: 1, name: 'Downtown Roads Crew', zone_id: 1, department_id: 1, is_active: true }]

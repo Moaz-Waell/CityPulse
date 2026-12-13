@@ -5,7 +5,7 @@ SHELL := bash
 .DEFAULT_GOAL := help
 S := infra/scripts
 
-.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration load-qa52
+.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration load-qa52 e2e resilience dlq-list dlq-replay contract security
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -75,3 +75,24 @@ test-integration: ## Cross-boundary tests (testcontainers; needs Docker)
 
 load-qa52: ## QA 5.2 k6 spike + faults + 0-lost check: make load-qa52 ARGS="--duration 2m --faults 20,40,70,90"
 	bash tests/load/run-qa52.sh $(ARGS)
+
+# The stack must be up (make up). Evidence: docs/m3/qa/e2e/.
+e2e: ## End-to-end flows E1-E4 through the gateway (running stack)
+	cd backend && CP_BASE_URL="$${CP_BASE_URL:-http://localhost:8080}" uv run pytest tests/e2e -q -m e2e
+
+# Starts with infra/scripts/reset.sh, which asks before it deletes the local data.
+resilience: ## Fault runs F1-F4 on a fresh stack: DELETES local data (asks first), about 20 min
+	bash tests/resilience/run_resilience.sh
+
+dlq-list: ## Dead letters of a stream, no payload: make dlq-list s=civic.intake
+	docker compose exec -T worker python -m worker.dlq_cli list $(s)
+
+dlq-replay: ## Dead letters back to the stream: make dlq-replay s=civic.intake [id=<id>]
+	docker compose exec -T worker python -m worker.dlq_cli replay $(s) $(if $(id),--id $(id),)
+
+contract: ## SAD route table vs OpenAPI + role matrix over every route (no Docker)
+	cd backend && uv run pytest tests/contract tests/security -q
+
+# The stack must be up (make up); best right after make reset. Evidence: docs/m3/qa/qa53/.
+security: ## QA 5.3 live checks: storage, logs, database dump, gateway errors (running stack)
+	cd backend && CP_BASE_URL="$${CP_BASE_URL:-http://localhost:8080}" uv run pytest -c pyproject.toml --rootdir . ../tests/security/qa53_live.py -q -m live

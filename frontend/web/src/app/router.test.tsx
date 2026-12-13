@@ -200,3 +200,69 @@ describe('guards and session end', () => {
     expect(router.state.location.pathname).toBe('/triage')
   })
 })
+
+describe('admin routes (P6-03)', () => {
+  it('MANAGER: /admin redirects to /admin/departments inside the admin layout', async () => {
+    signedIn('MANAGER')
+    fetchMock.mockImplementation(async (input) =>
+      String(input) === '/api/civic/departments'
+        ? json([{ id: 1, code: 'ROADS', name: 'Roads', is_active: true, created_at: '2026-12-01T08:00:00Z' }])
+        : json([]),
+    )
+    const router = renderAt('/admin')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/departments'))
+    expect(screen.getByRole('heading', { level: 1, name: 'Administration' })).toBeInTheDocument()
+    const sub = screen.getByRole('navigation', { name: 'Administration sections' })
+    expect(within(sub).getByRole('link', { name: 'Departments' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('cell', { name: 'Roads' })).toBeInTheDocument()
+  })
+
+  it.each(['/admin', '/admin/zones'])('DISPATCHER opening %s gets the same guard: sent to /dispatcher', (path) => {
+    signedIn('DISPATCHER')
+    const router = renderAt(path)
+    expect(router.state.location.pathname).toBe('/dispatcher')
+  })
+
+  it.each(['/admin', '/admin/zones'])('signed out, %s goes to /login', (path) => {
+    const router = renderAt(path)
+    expect(router.state.location.pathname).toBe('/login')
+  })
+})
+
+describe('crews, staff and set-password routes (P6-06)', () => {
+  it.each([
+    ['/admin/crews', 'Crews'],
+    ['/admin/staff', 'Staff'],
+  ])('MANAGER opens %s inside the admin layout with its sub-navigation tab marked', async (path, tab) => {
+    signedIn('MANAGER')
+    fetchMock.mockImplementation(async (input) =>
+      String(input).startsWith('/api/identity/staff') ? json({ items: [], next_cursor: null }) : json([]),
+    )
+    const router = renderAt(path)
+    expect(router.state.location.pathname).toBe(path)
+    const sub = screen.getByRole('navigation', { name: 'Administration sections' })
+    expect(within(sub).getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('heading', { level: 2, name: tab === 'Crews' ? 'Crews' : 'Staff accounts' })).toBeInTheDocument()
+  })
+
+  it.each(['DISPATCHER', 'WORKER', 'CITIZEN'] as const)('%s opening /admin/crews is turned away', (role) => {
+    signedIn(role)
+    const router = renderAt('/admin/crews')
+    expect(router.state.location.pathname).not.toBe('/admin/crews')
+  })
+
+  it('signed out, /admin/staff goes to /login', () => {
+    const router = renderAt('/admin/staff')
+    expect(router.state.location.pathname).toBe('/login')
+  })
+
+  it('/set-password is reachable signed out and the login page links to it', async () => {
+    const router = renderAt('/login')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('link', { name: 'Set or forgot your password?' }))
+    expect(router.state.location.pathname).toBe('/set-password')
+    expect(screen.getByRole('heading', { level: 1, name: 'Set or reset your password' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Phone number')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /English|العربية/ })).not.toBeInTheDocument()
+  })
+})

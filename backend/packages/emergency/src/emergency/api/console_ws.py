@@ -1,9 +1,11 @@
 """Dispatcher Feed Hub: ``/ws/emergency/console`` (SAD Table 3.5 / 4.7, architecture §19.8) and
 the 5 s signal-lost sweep (D6-9).
 
-After first-frame auth the caller must be a DISPATCHER or MANAGER (else close ``4403``). There is
-no ``ready`` frame (SAD has none; the console calls ``GET /active`` first). The socket then gets
-every ``console`` frame of ``emergency:dispatch`` (or only those whose ``console_to`` is this user).
+After first-frame auth the caller must be a DISPATCHER or MANAGER (else close ``4403``). While this
+process is not subscribed to ``emergency:dispatch``, it closes the socket with ``1013`` (P6-07).
+There is no ``ready`` frame (SAD has none; the console calls ``GET /active`` first). The socket then
+gets every ``console`` frame of ``emergency:dispatch`` (or only those whose ``console_to`` is this
+user).
 Console ``call.*`` frames → ``CallSignalling.console_frame(alert_id=frame.id, …)``; P4-03 owns the
 sender checks. SDP and ICE candidates are never logged.
 
@@ -22,7 +24,13 @@ import time
 
 from fastapi import APIRouter, FastAPI, WebSocket
 
-from emergency.api.ws_auth import CLOSE_FORBIDDEN, CONSOLE_ROLES, authenticate, close
+from emergency.api.ws_auth import (
+    CLOSE_FORBIDDEN,
+    CLOSE_TRY_AGAIN,
+    CONSOLE_ROLES,
+    authenticate,
+    close,
+)
 from emergency.api.ws_hub import CONSOLE, WsHub, log_closed, serve
 from emergency.config import Settings
 from emergency.domain.frames import CallFrame, InboundFrame, parse_console
@@ -48,6 +56,10 @@ async def console_socket(websocket: WebSocket) -> None:
         await close(websocket, CLOSE_FORBIDDEN, channel=CONSOLE)
         return
     hub: WsHub = state.ws_hub
+    if not hub.feed_is_up:
+        await close(websocket, CLOSE_TRY_AGAIN, channel=CONSOLE)
+        return
+    # No await from the check above to hub.add(): a loss in between would miss this socket.
     user_id = str(principal.sub)
     conn = hub.connection(websocket, channel=CONSOLE, user_id=user_id)
     hub.add(conn)

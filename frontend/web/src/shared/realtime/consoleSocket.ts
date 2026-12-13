@@ -10,6 +10,8 @@ import { logger } from '@/shared/lib/logger'
  * - Close codes: 4401 → refresh the tokens once, then reconnect (a second 4401 before any open
  *   stops); 4403 → stop (role not allowed); everything else (1001, 1013, 4408, 1006 …) →
  *   reconnect with exponential back-off + jitter. 1013 is "busy", never a logout.
+ * - The server accepts the socket before it can refuse it (1013 after auth while its dispatch feed
+ *   is down), so "open" is not success yet: the back-off starts over only after `STABLE_OPEN_MS`.
  * - There is no `ready` frame on this channel: `onOpen` subscribers reload `GET /active`.
  * - Answers `ping` with `pong`. Token never goes in the URL (D6-5) and is never logged; frames
  *   are never logged either (call frames carry SDP / ICE candidates).
@@ -107,6 +109,9 @@ export function backoffDelay(attempt: number, initialMs: number, maxMs: number, 
   return Math.round(exp / 2 + (random() * exp) / 2)
 }
 
+/** A socket open this long was really accepted: the next reconnect starts at the first back-off step. */
+export const STABLE_OPEN_MS = 5000
+
 export class ConsoleSocket {
   private ws: WebSocket | null = null
   private readonly handlers = new Map<ServerFrameType, Set<(frame: ServerFrame) => void>>()
@@ -114,6 +119,7 @@ export class ConsoleSocket {
   private attempt = 0
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private openTimer: ReturnType<typeof setTimeout> | null = null
+  private stableTimer: ReturnType<typeof setTimeout> | null = null
   private stopped = true
   /** True after a 4401-triggered refresh until a socket opens again (prevents a refresh loop). */
   private refreshedSinceOpen = false
@@ -212,7 +218,9 @@ export class ConsoleSocket {
         return
       }
       ws.send(JSON.stringify({ type: 'auth', token: current }))
-      this.attempt = 0
+      this.stableTimer = setTimeout(() => {
+        this.attempt = 0
+      }, STABLE_OPEN_MS)
       this.setState('open')
       this.openHandlers.forEach((h) => h())
     }
@@ -287,8 +295,10 @@ export class ConsoleSocket {
   private clearTimers(): void {
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
     if (this.openTimer) clearTimeout(this.openTimer)
+    if (this.stableTimer) clearTimeout(this.stableTimer)
     this.reconnectTimer = null
     this.openTimer = null
+    this.stableTimer = null
   }
 
   private setState(state: ConnectionState): void {

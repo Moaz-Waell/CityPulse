@@ -44,6 +44,7 @@ src = [
     "packages/worker/src",
     "scripts",
     "tests/support",
+    "tests/contract",
 ]
 
 [tool.ruff.lint]
@@ -116,12 +117,15 @@ ignore_missing_imports = true
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 testpaths = ["packages", "tests"]
-pythonpath = ["tests/support"]  # shared test harness (pg_harness)
+# shared test harness (pg_harness) and the SAD route table (sad_routes)
+pythonpath = ["tests/support", "tests/contract"]
 addopts = "--import-mode=importlib"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 norecursedirs = [".venv", "spike", "*.egg-info"]
 markers = [
     "integration: cross-boundary tests (testcontainers; need Docker)",
+    "e2e: black-box flows through the gateway; skipped unless CP_BASE_URL is set (make e2e)",
+    "live: QA 5.3 checks on the running stack; skipped unless CP_BASE_URL is set (make security)",
     "cv: needs the worker's `cv` extra + digit model (run inside the worker cv-test image)",
 ]

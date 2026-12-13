@@ -16,14 +16,20 @@ from civic.domain.receipts import Receipt
 
 @dataclass(frozen=True, slots=True)
 class Category:
-    """An active report category (``civic.categories``)."""
+    """A report category (``civic.categories``).
+
+    ``sort_order`` and ``is_active`` have defaults: cached JSON written before P6-01
+    (``civic:categories``, ``civic:categories:last_good``) has no ``is_active`` key and must still
+    decode. The catalog of active categories always carries ``is_active = True``.
+    """
 
     id: int
     code: str
     name: str
     department_id: int
     sla_hours: int
-    sort_order: int
+    sort_order: int = 0
+    is_active: bool = True
 
 
 class NearbyFinder(Protocol):

@@ -3,7 +3,8 @@
 #
 # Writes every Docker secret file into infra/secrets/ (gitignored). Idempotent: a file that
 # already exists is kept unless --force is given. fcm-service-account.json is NEVER overwritten
-# (not even with --force) because it may be the real Firebase key.
+# (not even with --force) because it may be the real Firebase key. minio_kms_secret_key is never
+# overwritten either: without the old key every encrypted object in kyc-private is unreadable.
 # Needs: openssl (Git for Windows ships one). Windows without bash: infra/scripts/gen-keys.ps1.
 # Values are never printed. SECRETS_DIR overrides the target folder (tests use a temp folder).
 # If `docker compose up` ran before this script, Docker created a DIRECTORY at every missing secret
@@ -28,7 +29,8 @@ kept=0
 # Every file compose.yaml mounts as a secret
 SECRETS=(jwt_private.pem jwt_public.pem aes_key hmac_key postgres_admin_password
          identity_svc_password civic_svc_password emergency_svc_password emergency_archive_password
-         redis_password minio_root_password minio_root_user fcm-service-account.json)
+         redis_password minio_root_password minio_root_user minio_kms_secret_key
+         fcm-service-account.json)
 
 # clear_dir <file>: a directory at a secret path (Docker creates one for a missing bind source) is
 # removed if empty; a non-empty one is an error, never deleted.
@@ -112,6 +114,14 @@ done
 
 # MinIO root user (not a password, but kept with the secrets)
 if want minio_root_user; then write minio_root_user "citypulse-$(openssl rand -hex 4)"; fi
+
+# MinIO static KMS key for SSE-S3 (P6-04 R5): "<key name>:<base64 of 32 bytes>". Never overwritten.
+if [ -s "$DIR/minio_kms_secret_key" ] && [ -f "$DIR/minio_kms_secret_key" ]; then
+  echo "  kept     minio_kms_secret_key (never overwritten)"
+  kept=$((kept + 1))
+else
+  write minio_kms_secret_key "minio-kms:$(openssl rand -base64 32)"
+fi
 
 # FCM service account: empty placeholder only if missing; never overwritten
 clear_dir fcm-service-account.json

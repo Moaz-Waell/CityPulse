@@ -1,3 +1,4 @@
-// Public API of the `admin-config` feature. Other layers import from this file only.
-// Screens and hooks are added by the Phase 1–7 tasks.
-export {}
+// Public API of the `admin-config` feature (P6-03). Other layers import from this file only.
+export { CategoriesTable } from './ui/CategoriesTable'
+export { DepartmentsTable } from './ui/DepartmentsTable'
+export { ZonesTable } from './ui/ZonesTable'

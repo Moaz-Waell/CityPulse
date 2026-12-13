@@ -1,0 +1,177 @@
+{
+  "scenario": "F3",
+  "run": "20261212T234138Z",
+  "title": "Redis restart",
+  "stimulus": "`docker compose restart redis` while `POST /tickets` is sent every 0.2 s and a dispatcher console is connected",
+  "passed": false,
+  "checks": [
+    {
+      "expected": "POST /tickets during the restart answers 503, nothing else fails",
+      "measured": "0 x 503 [], 20 x 202, 0 other []",
+      "passed": false
+    },
+    {
+      "expected": "every 503 within 1 s",
+      "measured": "no 503 seen",
+      "passed": false
+    },
+    {
+      "expected": "every probe answered 202 ends ACCEPTED/MERGED (redelivery included)",
+      "measured": "20/20, the last one at most 87.4 s after Redis is back",
+      "passed": true
+    },
+    {
+      "expected": "a new report is ACCEPTED \u2264 30 s after Redis is back",
+      "measured": "ACCEPTED, 1.8 s",
+      "passed": true
+    },
+    {
+      "expected": "the console gets alert.new \u2264 30 s after Redis is back",
+      "measured": "2.1 s; before it 0 SOS answered 503 and 1 answered 201 but never reached the console",
+      "passed": true
+    },
+    {
+      "expected": "console socket",
+      "measured": "never closed: the server subscribes to Redis again by itself",
+      "passed": null
+    },
+    {
+      "expected": "`docker compose restart redis` took",
+      "measured": "0.9 s",
+      "passed": null
+    }
+  ],
+  "data": {
+    "restart_at_s": 1.64,
+    "back_at_s": 2.49,
+    "probes": [
+      {
+        "at_s": 0.73,
+        "status": 202,
+        "code": null,
+        "ms": 54.3
+      },
+      {
+        "at_s": 0.94,
+        "status": 202,
+        "code": null,
+        "ms": 49.1
+      },
+      {
+        "at_s": 1.14,
+        "status": 202,
+        "code": null,
+        "ms": 45.7
+      },
+      {
+        "at_s": 1.35,
+        "status": 202,
+        "code": null,
+        "ms": 48.0
+      },
+      {
+        "at_s": 1.55,
+        "status": 202,
+        "code": null,
+        "ms": 51.5
+      },
+      {
+        "at_s": 1.75,
+        "status": 202,
+        "code": null,
+        "ms": 46.8
+      },
+      {
+        "at_s": 1.96,
+        "status": 202,
+        "code": null,
+        "ms": 49.3
+      },
+      {
+        "at_s": 2.16,
+        "status": 202,
+        "code": null,
+        "ms": 2148.6
+      },
+      {
+        "at_s": 2.36,
+        "status": 202,
+        "code": null,
+        "ms": 2109.0
+      },
+      {
+        "at_s": 2.57,
+        "status": 202,
+        "code": null,
+        "ms": 46.1
+      },
+      {
+        "at_s": 2.77,
+        "status": 202,
+        "code": null,
+        "ms": 48.7
+      },
+      {
+        "at_s": 2.98,
+        "status": 202,
+        "code": null,
+        "ms": 49.1
+      },
+      {
+        "at_s": 3.18,
+        "status": 202,
+        "code": null,
+        "ms": 46.5
+      },
+      {
+        "at_s": 3.39,
+        "status": 202,
+        "code": null,
+        "ms": 53.3
+      },
+      {
+        "at_s": 3.59,
+        "status": 202,
+        "code": null,
+        "ms": 49.4
+      },
+      {
+        "at_s": 3.8,
+        "status": 202,
+        "code": null,
+        "ms": 50.7
+      },
+      {
+        "at_s": 4.0,
+        "status": 202,
+        "code": null,
+        "ms": 54.7
+      },
+      {
+        "at_s": 4.21,
+        "status": 202,
+        "code": null,
+        "ms": 49.4
+      },
+      {
+        "at_s": 4.41,
+        "status": 202,
+        "code": null,
+        "ms": 4.0
+      },
+      {
+        "at_s": 4.62,
+        "status": 202,
+        "code": null,
+        "ms": 5.2
+      }
+    ],
+    "console_closes": [],
+    "console_opens": 1,
+    "alert_after_restart": {
+      "heard_s": 2.1,
+      "refused": 0,
+      "unseen": 1
+    }
+  }
+}

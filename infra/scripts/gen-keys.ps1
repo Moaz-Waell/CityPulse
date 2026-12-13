@@ -3,7 +3,8 @@
 # Windows PowerShell 5.1 works too if openssl is on PATH (e.g. Git for Windows).
 #
 # Idempotent: existing files are kept unless -Force. fcm-service-account.json is NEVER
-# overwritten. Values are never printed. Files are UTF-8 without BOM, no trailing newline
+# overwritten, and neither is minio_kms_secret_key: without the old key every encrypted object in
+# kyc-private is unreadable. Values are never printed. Files are UTF-8 without BOM, no trailing newline
 # (PEM files end with a single LF), exactly like the bash version.
 # $env:SECRETS_DIR overrides the target folder (tests use a temp folder). If `docker compose up` ran
 # before this script, Docker created a DIRECTORY at every missing secret path: an empty one is
@@ -29,7 +30,8 @@ if (-not $UseDotNetPem -and -not $OpenSsl) {
 # Every file compose.yaml mounts as a secret
 $Secrets = @('jwt_private.pem', 'jwt_public.pem', 'aes_key', 'hmac_key', 'postgres_admin_password',
     'identity_svc_password', 'civic_svc_password', 'emergency_svc_password', 'emergency_archive_password',
-    'redis_password', 'minio_root_password', 'minio_root_user', 'fcm-service-account.json')
+    'redis_password', 'minio_root_password', 'minio_root_user', 'minio_kms_secret_key',
+    'fcm-service-account.json')
 
 # A directory at a secret path (Docker creates one for a missing bind source) is removed if empty;
 # a non-empty one is an error, never deleted.
@@ -149,6 +151,14 @@ foreach ($f in 'postgres_admin_password', 'identity_svc_password', 'civic_svc_pa
 }
 
 if (Test-Want 'minio_root_user') { Write-Secret 'minio_root_user' ("citypulse-" + (Get-RandomHex 4)) }
+
+# MinIO static KMS key for SSE-S3 (P6-04 R5): "<key name>:<base64 of 32 bytes>". Never overwritten.
+if (Test-SecretFile 'minio_kms_secret_key') {
+    Write-Host '  kept     minio_kms_secret_key (never overwritten)'
+    $script:Kept++
+} else {
+    Write-Secret 'minio_kms_secret_key' ('minio-kms:' + [Convert]::ToBase64String((Get-RandomBytes 32)))
+}
 
 # FCM service account: placeholder only if missing; never overwritten
 $fcm = Join-Path $Dir 'fcm-service-account.json'
