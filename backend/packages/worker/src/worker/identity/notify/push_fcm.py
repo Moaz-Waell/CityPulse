@@ -7,9 +7,10 @@
 * One message per device token from ``DeviceTokenRepository.list_for_user``: ``notification
   {title, body}``, ``data {template, deep_link, …params}``, Android priority ``high``. ``send`` is
   blocking, so it runs in a thread, under the 5 s timeout / retry / breaker policy.
-* ``UnregisteredError``, ``SenderIdMismatchError``, ``NotFoundError`` and ``InvalidArgumentError``
-  mean the token is dead → ``delete_token`` and continue with the next one (SAD Table 4.11).
-  Other FCM errors are transient. Zero tokens → nothing to send (acked).
+* ``UnregisteredError``, ``SenderIdMismatchError`` and ``NotFoundError`` mean the token is dead →
+  ``delete_token`` and continue with the next one (SAD Table 4.11). Other FCM errors are transient,
+  ``InvalidArgumentError`` included: FCM also raises it for a malformed message (P6-04 R7).
+  Zero tokens → nothing to send (acked).
 
 Tokens, titles, bodies and data are never logged; errors are logged by class name only.
 """
@@ -38,9 +39,7 @@ logger = logging.getLogger("worker.identity.notify")
 
 APP_NAME = "citypulse-notify"
 #: Error class names (anywhere in the exception's MRO) that mean "this token is dead".
-DEAD_TOKEN_ERRORS = frozenset(
-    {"UnregisteredError", "SenderIdMismatchError", "NotFoundError", "InvalidArgumentError"}
-)
+DEAD_TOKEN_ERRORS = frozenset({"UnregisteredError", "SenderIdMismatchError", "NotFoundError"})
 
 
 class DeviceTokens(Protocol):

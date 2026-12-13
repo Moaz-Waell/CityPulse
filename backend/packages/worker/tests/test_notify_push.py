@@ -36,6 +36,9 @@ class NotFoundError(FirebaseError): ...
 class UnregisteredError(NotFoundError): ...
 
 
+class SenderIdMismatchError(FirebaseError): ...
+
+
 class InvalidArgumentError(FirebaseError): ...
 
 
@@ -118,7 +121,7 @@ async def test_one_message_per_token_with_notification_data_and_high_priority(
     assert tokens.deleted == []
 
 
-@pytest.mark.parametrize("error", [UnregisteredError(), NotFoundError(), InvalidArgumentError()])
+@pytest.mark.parametrize("error", [UnregisteredError(), NotFoundError(), SenderIdMismatchError()])
 async def test_dead_token_is_deleted_and_the_others_still_get_it(
     fx: Any, service_account: Path, error: Exception
 ) -> None:
@@ -127,6 +130,16 @@ async def test_dead_token_is_deleted_and_the_others_still_get_it(
     await sender(tokens, service_account, messaging).send(MESSAGE)
     assert tokens.deleted == ["tok-dead"]
     assert [m.token for m in messaging.sent] == ["tok-live"]
+
+
+async def test_invalid_argument_never_deletes_the_token(fx: Any, service_account: Path) -> None:
+    """FCM raises it for a malformed *message* too: one bad payload must not delete every token of
+    the user (P6-04 R7). It takes the retry path like any other FCM error."""
+    messaging = FakeMessaging({"tok": [InvalidArgumentError()] * 4})
+    tokens = fx.Tokens({USER: ["tok"]})
+    with pytest.raises(TransientError):
+        await sender(tokens, service_account, messaging).send(MESSAGE)
+    assert tokens.deleted == []
 
 
 async def test_zero_tokens_sends_nothing(fx: Any, service_account: Path) -> None:
