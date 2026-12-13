@@ -1,0 +1,41 @@
+{
+  "run": "20261213T001829Z",
+  "base_url": "http://localhost:8080",
+  "tests": [
+    {
+      "test": "tests/e2e/test_e1_repair_loop.py::test_e1_repair_loop_ends_in_a_rating_on_the_dashboard",
+      "outcome": "passed",
+      "flow": "E1 repair loop",
+      "intake_202_ms": 50.1,
+      "receipt_accepted_s": 0.26,
+      "distance_at_80_m": 80.0,
+      "crew_1_ratings": "0 -> 1",
+      "total_s": 1.7
+    },
+    {
+      "test": "tests/e2e/test_e2_dispute.py::test_e2_accepted_dispute_reopens_and_is_reassigned",
+      "outcome": "passed",
+      "flow": "E2 dispute",
+      "receipt_accepted_s": 0.26,
+      "photos_loaded": "3/3 (200)",
+      "total_s": 1.2
+    },
+    {
+      "test": "tests/e2e/test_e3_sos.py::test_e3_sos_reaches_the_console_and_the_archive",
+      "outcome": "passed",
+      "flow": "E3 SOS",
+      "sos_201_ms": 19.5,
+      "alert_new_ms": 19.7,
+      "tracker_close": 4000,
+      "archive_after_close_s": 0.09
+    },
+    {
+      "test": "tests/e2e/test_e4_live_config.py::test_e4_new_category_is_usable_without_a_restart",
+      "outcome": "passed",
+      "flow": "E4 live config",
+      "category_visible_s": 56.5,
+      "receipt": "ACCEPTED",
+      "receipt_accepted_s": 0.26
+    }
+  ]
+}

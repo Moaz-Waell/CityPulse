@@ -123,5 +123,6 @@ asyncio_default_fixture_loop_scope = "function"
 norecursedirs = [".venv", "spike", "*.egg-info"]
 markers = [
     "integration: cross-boundary tests (testcontainers; need Docker)",
+    "e2e: black-box flows through the gateway; skipped unless CP_BASE_URL is set (make e2e)",
     "cv: needs the worker's `cv` extra + digit model (run inside the worker cv-test image)",
 ]
