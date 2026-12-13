@@ -5,7 +5,7 @@ SHELL := bash
 .DEFAULT_GOAL := help
 S := infra/scripts
 
-.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration load-qa52 e2e resilience dlq-list dlq-replay
+.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration load-qa52 e2e resilience dlq-list dlq-replay contract security
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -89,3 +89,10 @@ dlq-list: ## Dead letters of a stream, no payload: make dlq-list s=civic.intake
 
 dlq-replay: ## Dead letters back to the stream: make dlq-replay s=civic.intake [id=<id>]
 	docker compose exec -T worker python -m worker.dlq_cli replay $(s) $(if $(id),--id $(id),)
+
+contract: ## SAD route table vs OpenAPI + role matrix over every route (no Docker)
+	cd backend && uv run pytest tests/contract tests/security -q
+
+# The stack must be up (make up); best right after make reset. Evidence: docs/m3/qa/qa53/.
+security: ## QA 5.3 live checks: storage, logs, database dump, gateway errors (running stack)
+	cd backend && CP_BASE_URL="$${CP_BASE_URL:-http://localhost:8080}" uv run pytest -c pyproject.toml --rootdir . ../tests/security/qa53_live.py -q -m live
