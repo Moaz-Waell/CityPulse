@@ -17,14 +17,6 @@ from starlette.websockets import WebSocketDisconnect
 from emergency.adapters.realtime import pubsub
 
 
-# ``raises=TimeoutError``: only "no frame and no close" is the known bug. A broken set-up raises
-# AssertionError and fails the test. Strict: the fix turns this red until the marker is removed.
-@pytest.mark.xfail(
-    strict=True,
-    raises=TimeoutError,
-    reason="P4-02: an SOS sent while the dispatch subscriber reconnects is never shown live "
-    "(P6-05 report §6)",
-)
 def test_sos_during_a_subscriber_gap_still_reaches_the_console(
     ws_env: Callable[..., Any],
     monkeypatch: pytest.MonkeyPatch,

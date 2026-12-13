@@ -173,6 +173,35 @@ describe('ConsoleSocket', () => {
     expect(FakeSocket.instances).toHaveLength(2)
   })
 
+  /** Opens the newest socket, lets `openMs` pass, closes it with 1013 and returns the wait before the next one. */
+  function waitAfterRefusal(openMs: number): number {
+    const ws = FakeSocket.instances.at(-1)!
+    const count = FakeSocket.instances.length
+    ws.serverOpen()
+    vi.advanceTimersByTime(openMs)
+    ws.serverClose(1013)
+    let waited = 0
+    while (FakeSocket.instances.length === count && waited < 60_000) {
+      vi.advanceTimersByTime(100)
+      waited += 100
+    }
+    return waited
+  }
+
+  it('repeated 1013 refusals right after the open back off up to the cap and never give up', () => {
+    make().connect()
+    const waits = Array.from({ length: 9 }, () => waitAfterRefusal(50))
+    expect(waits).toEqual([500, 1000, 2000, 4000, 8000, 16_000, 30_000, 30_000, 30_000])
+  })
+
+  it('the back-off starts over only after the socket stayed open for 5 s', () => {
+    make().connect()
+    expect(waitAfterRefusal(50)).toBe(500)
+    expect(waitAfterRefusal(50)).toBe(1000)
+    expect(waitAfterRefusal(4900)).toBe(2000)
+    expect(waitAfterRefusal(5000)).toBe(500)
+  })
+
   it('runs onOpen after every (re)connect so the page reloads GET /active', () => {
     const s = make()
     const onOpen = vi.fn()

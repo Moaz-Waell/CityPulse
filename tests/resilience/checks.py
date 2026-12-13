@@ -16,6 +16,7 @@ import argparse
 import json
 import math
 import os
+import random
 import re
 import subprocess
 import sys
@@ -27,6 +28,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
+
+from websockets.exceptions import ConnectionClosed, WebSocketException
+from websockets.sync.client import connect
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
@@ -392,6 +396,109 @@ def _alert_new(console: Socket, alert_id: str, *, timeout_s: float) -> FrameAt |
     return console.wait_for(lambda frame: frame.is_new_alert(alert_id), timeout_s=timeout_s)
 
 
+# ---------------------------------------------------------------- the console as it is built
+class LiveConsole(Socket):
+    """The web console's live client (``consoleSocket.ts`` + ``useEmergencyLive.ts``, P6-07).
+
+    After every close it reconnects with back-off (0.5 s doubling to 30 s, jitter; it starts over
+    only after a socket stayed open 5 s). After every open it reads ``GET /active``, again and
+    again while that fails and the socket is open. ``seen`` holds each alert id once, with the
+    time and the source (``feed`` | ``active``) that showed it first: an alert that is not in it
+    is not on the dispatcher's screen."""
+
+    BACKOFF_S, BACKOFF_MAX_S, STABLE_OPEN_S, READ_WAIT_MAX_S = 0.5, 30.0, 5.0, 30.0
+
+    def __init__(self, stack: StackClient, who: str) -> None:
+        url = stack.base_url.replace("http", "ws", 1) + "/ws/emergency/console"
+        super().__init__(url, lambda: stack.token(who), reconnect=True)
+        self._stack = stack
+        self._who = who
+        self.seen: dict[str, tuple[float, str]] = {}
+        self.active_reads: list[int] = []  # status of every GET /active, 0 = no answer
+
+    def __enter__(self) -> LiveConsole:
+        self.start()
+        if self.wait_for_read(timeout_s=10) is False:
+            self.stop()
+            raise StackError(f"the console did not load ({self.closes}, {self.active_reads})")
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.stop()
+
+    def wait_for_read(self, *, timeout_s: float) -> bool:
+        with self._changed:
+            return self._changed.wait_for(lambda: 200 in self.active_reads, timeout=timeout_s)
+
+    def wait_seen(self, alert_id: str, *, timeout_s: float) -> tuple[float, str] | None:
+        with self._changed:
+            self._changed.wait_for(lambda: alert_id in self.seen, timeout=timeout_s)
+            return self.seen.get(alert_id)
+
+    def _run(self) -> None:
+        attempt = 0
+        while not self._stopping.is_set():
+            code: int | None = None
+            opened_at: float | None = None
+            try:
+                with connect(self._url, open_timeout=5, close_timeout=2) as ws:
+                    self._ws = ws
+                    ws.send(json.dumps({"type": "auth", "token": self._token()}))
+                    opened_at = time.perf_counter()
+                    self._mark(opened=True)
+                    threading.Thread(
+                        target=self._read_active, args=(len(self.opens),), daemon=True
+                    ).start()
+                    self._read(ws)
+                    code = ws.close_code
+            except OSError, TimeoutError, WebSocketException, StackError:
+                pass  # not connected, or the handshake was refused: code stays None
+            self._mark(opened=False, code=code)
+            if opened_at and time.perf_counter() - opened_at >= self.STABLE_OPEN_S:
+                attempt = 0
+            step = min(self.BACKOFF_MAX_S, self.BACKOFF_S * 2**attempt)
+            attempt += 1
+            if self._stopping.wait(step / 2 + random.random() * step / 2):  # noqa: S311 - jitter
+                return
+
+    def _read(self, ws: Any) -> None:
+        while True:
+            try:
+                text = ws.recv()
+                frame = FrameAt(time.perf_counter(), json.loads(text))
+                if frame.type == "ping":
+                    ws.send(json.dumps({"type": "pong"}))
+                    continue
+            except ConnectionClosed:
+                return
+            with self._changed:
+                self.frames.append(frame)
+                if frame.type == "alert.new":
+                    self.seen.setdefault(frame.data["alert"]["id"], (frame.at, "feed"))
+                self._changed.notify_all()
+
+    def _read_active(self, opening: int) -> None:
+        """``GET /active`` for the ``opening``-th socket, retried while that socket is open."""
+        attempt = 0
+        while self.connected and len(self.opens) == opening and not self._stopping.is_set():
+            try:
+                reply = self._stack.call(self._who, "GET", f"{EMERGENCY}/active", ok=None)
+                status, retry_after = reply.status, float(reply.retry_after or 0)
+            except StackError:
+                status, retry_after = 0, 0.0
+            with self._changed:
+                self.active_reads.append(status)
+                if status == 200:
+                    now = time.perf_counter()
+                    for item in reply.body:
+                        self.seen.setdefault(item["alert"]["id"], (now, "active"))
+                self._changed.notify_all()
+            if status == 200:
+                return
+            self._stopping.wait(min(self.READ_WAIT_MAX_S, max(2.0**attempt, retry_after)))
+            attempt += 1
+
+
 # ---------------------------------------------------------------- F3 Redis restart
 F3_PROBE_EVERY_S = 0.2
 F3_LIMIT_S = 30
@@ -465,8 +572,20 @@ def f3(stack: StackClient, sync: Sync) -> int:
             )
 
         def new_alerts(back: float) -> dict[str, Any]:
-            """SOS after SOS (each cancelled) until the console hears one."""
-            refused = unseen = 0
+            """SOS after SOS (each cancelled) until the feed delivers one. An SOS the console got
+            only from ``GET /active`` is on the screen too; one in neither place is unseen."""
+            refused = unseen = from_active = 0
+            shows: list[dict[str, Any]] = []
+
+            def report(heard: float | None) -> dict[str, Any]:
+                return {
+                    "heard_s": heard,
+                    "refused": refused,
+                    "unseen": unseen,
+                    "from_active": from_active,
+                    "shows": shows,
+                }
+
             while time.perf_counter() - back < F3_LIMIT_S * 3:
                 sos = stack.sos("ali", ok=None)
                 if sos.reply.status != 201:
@@ -474,16 +593,25 @@ def f3(stack: StackClient, sync: Sync) -> int:
                     time.sleep(0.5)
                     continue
                 alert_id = sos.reply.body["emergency_id"]
-                frame = _alert_new(console, alert_id, timeout_s=2)
+                shown = console.wait_seen(alert_id, timeout_s=F3_LIMIT_S)
                 cancel_until_done(alert_id)
-                if frame is not None:
-                    heard = round(frame.at - back, 1)
-                    return {"heard_s": heard, "refused": refused, "unseen": unseen}
-                unseen += 1
-            return {"heard_s": None, "refused": refused, "unseen": unseen}
+                shows.append(
+                    {
+                        "sent_after_back_s": round(sos.sent_at - back, 2),
+                        "shown_after_ms": shown and round((shown[0] - sos.sent_at) * 1000, 1),
+                        "source": shown and shown[1],
+                    }
+                )
+                if shown is None:
+                    unseen += 1
+                elif shown[1] == "active":
+                    from_active += 1
+                else:
+                    return report(round(shown[0] - back, 1))
+            return report(None)
 
         with (
-            stack.console("dina", reconnect=True) as console,
+            LiveConsole(stack, "dina") as console,
             ThreadPoolExecutor(max_workers=64) as pool,
         ):
             try:
@@ -504,6 +632,7 @@ def f3(stack: StackClient, sync: Sync) -> int:
                 {"after_back_s": round(at - back, 2), "code": code} for at, code in console.closes
             ]
             opens = len(console.opens)
+            active_reads = list(console.active_reads)
 
         probes.sort(key=lambda row: row["at_s"])
         queued = [p.pop("receipt_id") for p in probes if "receipt_id" in p]
@@ -523,6 +652,7 @@ def f3(stack: StackClient, sync: Sync) -> int:
             "probes": probes,
             "console_closes": closes,
             "console_opens": opens,
+            "console_active_reads": active_reads,
             "alert_after_restart": alert,
         }
         codes = sorted({str(p["code"]) for p in refused})
@@ -556,15 +686,19 @@ def f3(stack: StackClient, sync: Sync) -> int:
             alert["heard_s"] is not None and alert["heard_s"] <= F3_LIMIT_S,
         )
         result.note(
-            "SOS answered 201 after the restart whose alert.new never reached the open console "
-            "(known bug: emergency/tests/ws/test_ws_redis_gap.py)",
+            "SOS accepted but not shown live: answered 201 after the restart, in neither the feed "
+            f"nor GET /active of the console within {F3_LIMIT_S} s (P6-07)",
             str(alert["unseen"]),
+        )
+        result.note(
+            "SOS the console got from GET /active after a reconnect instead of the feed",
+            str(alert["from_active"]),
         )
         result.note(
             "console socket",
             f"closed {[c['code'] for c in closes]}, connected {opens} time(s)"
             if closes
-            else "never closed: the server subscribes to Redis again by itself",
+            else "never closed",
         )
         result.note("`docker compose restart redis` took", f"{round(back - down, 1)} s")
 

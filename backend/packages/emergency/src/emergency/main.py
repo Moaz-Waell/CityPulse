@@ -54,7 +54,7 @@ BACKGROUND_TASKS: list[Callable[[FastAPI], Awaitable[None]]] = []
 async def dispatch_listener(app: FastAPI) -> None:
     """P4-02: the ``emergency:dispatch`` subscriber feeding the WebSocket hub (§19.7)."""
     hub: WsHub = app.state.ws_hub
-    await listen_dispatch(app.state.settings, hub.deliver)
+    await listen_dispatch(app.state.settings, hub.deliver, on_up=hub.feed_up, on_down=hub.feed_lost)
 
 
 BACKGROUND_TASKS.append(dispatch_listener)  # P4-02

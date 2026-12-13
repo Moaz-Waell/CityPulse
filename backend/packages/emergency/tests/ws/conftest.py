@@ -211,10 +211,13 @@ class WsEnv:
                 return exc.code, frames
 
     def subscribed(self, timeout: float = 3.0) -> None:
+        """Redis counts the subscriber before the listener has read the reply, and a console that
+        connects in between is refused (P6-07): wait for both."""
+        hub = self.app.state.ws_hub
         deadline = time.monotonic() + timeout
         while True:
             counts: Any = self.redis.pubsub_numsub("emergency:dispatch")
-            if counts and counts[0][1] >= 1:
+            if counts and counts[0][1] >= 1 and hub.feed_is_up:
                 return
             assert time.monotonic() < deadline, "dispatch listener did not subscribe"
             time.sleep(0.02)
