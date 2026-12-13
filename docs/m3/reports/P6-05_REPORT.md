@@ -6,7 +6,7 @@
 | Member | Shahd Osama |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | `feat/P6-05-e2e-resilience` @ `8f776d2` (last code commit; only report commits follow) |
-| PR | not opened yet |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/67 |
 | Rebased on `origin/dev` at | `dabc7e5` (already the tip of `dev`; includes P6-01, P6-02, P6-03, P6-06) |
 | Overall status | ⚠️ Complete with open issues: F3 fails its 1 s bound (§6 #1) and one product bug was found (§6 #2) |
 
@@ -41,7 +41,7 @@
 | AC2 `make e2e` on a fresh `make reset` stack, E4 ≤ 65 s | ✅ | 4 passed; E4 56.5 s; `docs/m3/qa/e2e/results.md` |
 | AC3 `make resilience` F1–F4 run, numbers committed | ⚠️ | All four ran and are committed; **F3 FAIL** (1 s bound), kept as measured |
 | AC4 both R5 tests 20/20 with the stack up | ✅ | Final version: `second_intake 20/20  fifty_reads 20/20` (§4). An earlier version failed 2 of 120 runs: §5 #3 |
-| AC5 PR CI green, report written | ⏳ pending | §4 |
+| AC5 PR CI green, report written | ✅ | §4 |
 
 ## 4. Verification commands — real results
 ```text
@@ -83,7 +83,10 @@ $ make dlq-list s=civic.intake        exit 0
 2 dead letter(s) in civic.intake.dlq
 ```
 
-**PR CI:** pending, filled after the push
+**PR CI** (PR #67, on `5333931`): `backend` ✅ (4m2s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. The third-party "Graphify" checks were skipped. The commit after it changes only this report.
+```text
+backend job: 2159 passed, 5 skipped, 75 deselected, 1 xfailed in 130.96s · 75 passed in 40.12s
+```
 
 ### 4b. Live verification by proxy
 Not needed: every live run above was made on Shahd's laptop.
