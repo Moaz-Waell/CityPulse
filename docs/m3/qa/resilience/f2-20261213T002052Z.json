@@ -1,0 +1,91 @@
+{
+  "scenario": "F2",
+  "run": "20261213T002052Z",
+  "title": "PostgreSQL paused during SOS (QA 5.1)",
+  "stimulus": "`docker compose pause postgres` for 20 s; 10 panic SOS in that window (Sara, Nour, Ali in turn, each cancelled after its alert.new: one active alert per citizen)",
+  "passed": true,
+  "checks": [
+    {
+      "expected": "all 10 sent inside the 20 s pause",
+      "measured": "13.6 s",
+      "passed": true
+    },
+    {
+      "expected": "10 x 201",
+      "measured": "10 x 201",
+      "passed": true
+    },
+    {
+      "expected": "SOS 201 p95 < 500 ms",
+      "measured": "59.7 ms",
+      "passed": true
+    },
+    {
+      "expected": "alert.new on the console for each, < 1 s",
+      "measured": "10/10, slowest 59.8 ms",
+      "passed": true
+    },
+    {
+      "expected": "10 archive rows \u2264 60 s after unpause",
+      "measured": "10 rows after 0.3 s",
+      "passed": true
+    },
+    {
+      "expected": "cancel during the pause, slowest",
+      "measured": "52.8 ms",
+      "passed": null
+    }
+  ],
+  "data": {
+    "sos_status": [
+      201,
+      201,
+      201,
+      201,
+      201,
+      201,
+      201,
+      201,
+      201,
+      201
+    ],
+    "sos_ms": [
+      59.7,
+      49.5,
+      53.0,
+      53.2,
+      49.8,
+      58.3,
+      49.8,
+      49.7,
+      49.2,
+      54.4
+    ],
+    "alert_new_ms": [
+      59.8,
+      49.7,
+      52.2,
+      52.5,
+      50.0,
+      57.5,
+      49.0,
+      49.9,
+      49.4,
+      54.6
+    ],
+    "cancel_ms": [
+      52.8,
+      46.6,
+      47.6,
+      47.6,
+      47.6,
+      46.7,
+      46.5,
+      45.4,
+      49.0,
+      46.2
+    ],
+    "sending_s": 13.6,
+    "archive_s": 0.3
+  }
+}
