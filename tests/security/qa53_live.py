@@ -348,7 +348,7 @@ def test_dump_holds_no_national_id(flow: Flow, record: Any) -> None:
         f"WHERE id = '{flow.kyc_record_id}'",
     )
     stored = len(blob) // 2
-    # The stored number is this card's number, so "0 matches" below is about the right digits.
+    # The stored value decrypts to the digits searched below: "0 matches" is about the right ones.
     stdin = f"{flow.kyc_record_id}\n{blob}\n{card}\n"
     same = stored > 0 and (
         compose("exec", "-T", "worker", "python", "-c", _SAME_NUMBER, stdin=stdin).strip() == "1"
@@ -368,7 +368,7 @@ def test_dump_holds_no_national_id(flow: Flow, record: Any) -> None:
         "`pg_dump identity_db`: no National ID digits; `national_id_encrypted` is ciphertext",
         kyc=flow.kyc_status,
         ciphertext_bytes=stored,
-        decrypts_to_the_card_number=same,
+        decrypts_to_the_number_searched=same,
         plaintext_matches=matches,
         ascii_digit_rows=ascii_digits,
     )
@@ -541,7 +541,22 @@ def test_gateway_429_says_when_to_retry(stack: StackClient, record: Any) -> None
     assert header is not None
 
 
-def test_gateway_answers_for_a_stopped_service(stack: StackClient, record: Any) -> None:
+@pytest.mark.xfail(strict=True, reason="P0-01: gateway problem bodies have no trace_id (report §6)")
+def test_gateway_problem_names_the_trace(stack: StackClient, record: Any) -> None:
+    answer = httpx.get(f"{stack.base_url}/api/nope")
+    found = "trace_id" in answer.json()
+    record(
+        "Gateway",
+        "problem bodies of the gateway carry `trace_id` (SAD §4.7)",
+        in_body=found,
+        in_x_request_id_header="X-Request-ID" in answer.headers,
+    )
+    assert found
+
+
+@pytest.fixture(scope="module")
+def civic_stopped(stack: StackClient) -> tuple[httpx.Response, bool]:
+    """The answer while ``civic`` is stopped, and whether it came back. Keep its tests last."""
     url = f"{stack.base_url}{CIVIC}/categories"
     compose("stop", "civic")
     try:
@@ -549,12 +564,29 @@ def test_gateway_answers_for_a_stopped_service(stack: StackClient, record: Any) 
     finally:
         compose("start", "civic")
         back = poll(lambda: httpx.get(url, timeout=30).status_code == 401, timeout_s=90, every_s=1)
+    return answer, back
+
+
+def test_gateway_answers_for_a_stopped_service(
+    civic_stopped: tuple[httpx.Response, bool], record: Any
+) -> None:
+    answer, back = civic_stopped
+    code = answer.json()["code"]
     record(
         "Gateway",
         "`docker compose stop civic`",
         status=answer.status_code,
-        code=answer.json()["code"],
+        code=code,
         civic_back=back,
     )
     _assert_problem(answer, (502, 503), "SERVICE_UNAVAILABLE")
     assert back
+
+
+@pytest.mark.xfail(strict=True, reason="P0-01: the gateway sends no Retry-After on 503 (report §6)")
+def test_gateway_503_says_when_to_retry(
+    civic_stopped: tuple[httpx.Response, bool], record: Any
+) -> None:
+    header = civic_stopped[0].headers.get("Retry-After")
+    record("Gateway", "503 carries `Retry-After` (SAD Table 4.9)", retry_after=header or "missing")
+    assert header is not None

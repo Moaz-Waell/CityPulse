@@ -31,9 +31,29 @@ these in the gitignored `local/kyc-demo/` (real ID cards never enter this folder
 - `selfie.jpeg`: a selfie of the person on the demo card
 - `national_id.txt`: the 14 ASCII digits of that demo card (or set `CP_DEMO_NATIONAL_ID`)
 
-The digits are read at run time and never printed or recorded. The worker confirms that they are the
-number it encrypted, so a wrong file fails instead of passing. At the end Ali is re-seeded to
-`UNVERIFIED`. Without these files the two checks are reported as **NOT EXERCISED**, never as passed.
+`make_demo_card.py` draws a random number and never prints it. To get the file without showing the
+number, submit the card once as Ali (run `make security`: the National ID check reports NOT EXERCISED,
+but the record is stored), then let the worker decrypt it straight into the file:
+
+```bash
+docker compose exec -T postgres psql -U postgres -d identity_db -XAtc \
+  "SELECT id, encode(national_id_encrypted, 'hex') FROM kyc_records
+   WHERE national_id_encrypted IS NOT NULL ORDER BY submitted_at DESC LIMIT 1" | tr '|' '\n' |
+MSYS_NO_PATHCONV=1 docker compose exec -T worker python -c "
+import sys
+from uuid import UUID
+from citypulse_common.settings import BaseServiceSettings
+from worker.identity.kyc.vault import Vault
+record, blob = sys.stdin.read().split()
+vault = Vault.from_settings(BaseServiceSettings())
+sys.stdout.write(vault.decrypt(bytes.fromhex(blob), kyc_record_id=UUID(record)).decode())" \
+  > local/kyc-demo/national_id.txt
+```
+
+The digits are read at run time and never printed or recorded. Each run checks inside the worker that
+the new ciphertext decrypts to the digits in the file, so the dump is searched for the right number and
+a stale file fails instead of passing. At the end Ali is re-seeded to `UNVERIFIED`. Without these files
+the checks are reported as **NOT EXERCISED**, never as passed.
 
 ## Evidence
 
