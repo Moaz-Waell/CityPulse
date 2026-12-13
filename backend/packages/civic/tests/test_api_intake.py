@@ -321,7 +321,9 @@ async def test_redis_down_second_intake_is_fast_and_leaves_no_future(
     finally:
         loop.set_debug(previous_debug)
         loop.set_exception_handler(previous_handler)
-    assert elapsed[1] < 0.1, f"second 503 took {elapsed[1]:.3f} s"
+    # Touching Redis costs at least its 0.5 s connect timeout where a closed port is not refused at
+    # once (Windows). Without Redis: 0.03 s, up to 0.14 s on a fully loaded laptop (P6-05 R5).
+    assert elapsed[1] < 0.2, f"second 503 took {elapsed[1]:.3f} s"
     messages = [str(c.get("message")) for c in contexts] + [r.getMessage() for r in caplog.records]
     assert not [m for m in messages if "never retrieved" in m], messages
 

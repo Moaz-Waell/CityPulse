@@ -1,0 +1,278 @@
+{
+  "scenario": "F3",
+  "run": "20261213T002116Z",
+  "title": "Redis restart",
+  "stimulus": "`docker compose restart redis` while `POST /tickets` is sent every 0.2 s and a dispatcher console is connected",
+  "passed": false,
+  "checks": [
+    {
+      "expected": "POST /tickets during the restart answers 503, nothing else fails",
+      "measured": "20 x 503 ['INTAKE_UNAVAILABLE'], 16 x 202, 0 other []",
+      "passed": true
+    },
+    {
+      "expected": "every 503 within 1 s",
+      "measured": "first 2150.8 ms, slowest 2150.8 ms; 2 of 20 over 1 s, the others \u2264 54.3 ms",
+      "passed": false
+    },
+    {
+      "expected": "every probe answered 202 ends ACCEPTED/MERGED (redelivery included)",
+      "measured": "16/16, the last one at most 5.6 s after Redis is back",
+      "passed": true
+    },
+    {
+      "expected": "a new report is ACCEPTED \u2264 30 s after Redis is back",
+      "measured": "ACCEPTED, 1.6 s",
+      "passed": true
+    },
+    {
+      "expected": "the console gets alert.new \u2264 30 s after Redis is back",
+      "measured": "5.5 s; before it 10 SOS answered 503",
+      "passed": true
+    },
+    {
+      "expected": "SOS answered 201 after the restart whose alert.new never reached the open console (known bug: emergency/tests/ws/test_ws_redis_gap.py)",
+      "measured": "0",
+      "passed": null
+    },
+    {
+      "expected": "console socket",
+      "measured": "never closed: the server subscribes to Redis again by itself",
+      "passed": null
+    },
+    {
+      "expected": "`docker compose restart redis` took",
+      "measured": "0.9 s",
+      "passed": null
+    }
+  ],
+  "data": {
+    "restart_at_s": 1.68,
+    "back_at_s": 2.59,
+    "probes": [
+      {
+        "at_s": 0.72,
+        "status": 202,
+        "code": null,
+        "ms": 48.9
+      },
+      {
+        "at_s": 0.94,
+        "status": 202,
+        "code": null,
+        "ms": 50.8
+      },
+      {
+        "at_s": 1.14,
+        "status": 202,
+        "code": null,
+        "ms": 48.7
+      },
+      {
+        "at_s": 1.35,
+        "status": 202,
+        "code": null,
+        "ms": 47.5
+      },
+      {
+        "at_s": 1.55,
+        "status": 202,
+        "code": null,
+        "ms": 45.5
+      },
+      {
+        "at_s": 1.76,
+        "status": 202,
+        "code": null,
+        "ms": 52.5
+      },
+      {
+        "at_s": 1.96,
+        "status": 202,
+        "code": null,
+        "ms": 50.9
+      },
+      {
+        "at_s": 2.16,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 2150.8
+      },
+      {
+        "at_s": 2.37,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 2113.0
+      },
+      {
+        "at_s": 2.57,
+        "status": 202,
+        "code": null,
+        "ms": 117.9
+      },
+      {
+        "at_s": 2.77,
+        "status": 202,
+        "code": null,
+        "ms": 5.1
+      },
+      {
+        "at_s": 2.98,
+        "status": 202,
+        "code": null,
+        "ms": 50.3
+      },
+      {
+        "at_s": 3.18,
+        "status": 202,
+        "code": null,
+        "ms": 49.7
+      },
+      {
+        "at_s": 3.39,
+        "status": 202,
+        "code": null,
+        "ms": 52.5
+      },
+      {
+        "at_s": 3.59,
+        "status": 202,
+        "code": null,
+        "ms": 47.2
+      },
+      {
+        "at_s": 3.8,
+        "status": 202,
+        "code": null,
+        "ms": 48.9
+      },
+      {
+        "at_s": 4.01,
+        "status": 202,
+        "code": null,
+        "ms": 47.0
+      },
+      {
+        "at_s": 4.21,
+        "status": 202,
+        "code": null,
+        "ms": 48.7
+      },
+      {
+        "at_s": 4.41,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 8.4
+      },
+      {
+        "at_s": 4.62,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 48.7
+      },
+      {
+        "at_s": 4.82,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 49.0
+      },
+      {
+        "at_s": 5.03,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 48.7
+      },
+      {
+        "at_s": 5.23,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 54.3
+      },
+      {
+        "at_s": 5.44,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 46.4
+      },
+      {
+        "at_s": 5.64,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 45.9
+      },
+      {
+        "at_s": 5.85,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 47.6
+      },
+      {
+        "at_s": 6.05,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 52.1
+      },
+      {
+        "at_s": 6.26,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 49.4
+      },
+      {
+        "at_s": 6.46,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 48.6
+      },
+      {
+        "at_s": 6.67,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 45.8
+      },
+      {
+        "at_s": 6.88,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 48.7
+      },
+      {
+        "at_s": 7.08,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 46.0
+      },
+      {
+        "at_s": 7.29,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 45.3
+      },
+      {
+        "at_s": 7.49,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 45.1
+      },
+      {
+        "at_s": 7.7,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 48.3
+      },
+      {
+        "at_s": 7.9,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 46.9
+      }
+    ],
+    "console_closes": [],
+    "console_opens": 1,
+    "alert_after_restart": {
+      "heard_s": 5.5,
+      "refused": 10,
+      "unseen": 0
+    }
+  }
+}
