@@ -5,7 +5,7 @@
 | Task | P6-05 — End-to-end suite through the gateway, resilience fault runs, flaky timing tests |
 | Member | Shahd Osama |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | `feat/P6-05-e2e-resilience` @ `cdc6782` |
+| Branch | `feat/P6-05-e2e-resilience` @ `8f776d2` (last code commit; only report commits follow) |
 | PR | not opened yet |
 | Rebased on `origin/dev` at | `dabc7e5` (already the tip of `dev`; includes P6-01, P6-02, P6-03, P6-06) |
 | Overall status | ⚠️ Complete with open issues: F3 fails its 1 s bound (§6 #1) and one product bug was found (§6 #2) |
@@ -40,7 +40,7 @@
 | AC1 static + suites green, e2e skipped without `CP_BASE_URL` | ✅ | §4 |
 | AC2 `make e2e` on a fresh `make reset` stack, E4 ≤ 65 s | ✅ | 4 passed; E4 56.5 s; `docs/m3/qa/e2e/results.md` |
 | AC3 `make resilience` F1–F4 run, numbers committed | ⚠️ | All four ran and are committed; **F3 FAIL** (1 s bound), kept as measured |
-| AC4 both R5 tests 20/20 with the stack up | ✅ | `second_intake 20/20  fifty_reads 20/20` |
+| AC4 both R5 tests 20/20 with the stack up | ✅ | Final version: `second_intake 20/20  fifty_reads 20/20` (§4). An earlier version failed 2 of 120 runs: §5 #3 |
 | AC5 PR CI green, report written | ⏳ pending | §4 |
 
 ## 4. Verification commands — real results
@@ -52,13 +52,16 @@ Success: no issues found in 338 source files
 Contracts: 9 kept, 0 broken.
 
 $ uv run pytest packages -q
-2159 passed, 1 skipped, 1 xfailed in 203.63s (0:03:23)
+2159 passed, 1 skipped, 1 xfailed in 214.81s (0:03:34)
 
 $ uv run pytest tests/integration -q
-75 passed in 60.47s (0:01:00)
+75 passed in 56.39s
 
 $ uv run pytest tests/e2e -q          (no CP_BASE_URL)
 4 skipped in 0.03s
+
+$ R5 loop: each of the two tests 20 times, each run in its own pytest process, 8 containers up
+second_intake 20/20  fifty_reads 20/20
 
 $ printf 'reset\n' | make reset       exit 0
 $ make smoke                          exit 0, "smoke: done"
@@ -89,10 +92,11 @@ Not needed: every live run above was made on Shahd's laptop.
 | # | Problem | Root cause | Fix |
 |---|---|---|---|
 | 1 | Second-intake test over its 0.1 s bound (18/20) | Machine load only: 0.025–0.117 s with the stack up, up to 0.138 s with all cores busy. Touching Redis would cost ≥ 0.5 s | Bound 0.2 s. Without the product's Redis memo the test still fails (2.05 s) |
-| 2 | Fifty-reads test failed under load | Not the 0.8 s bound: the normal read after the thaw used the 0.3 s product timeout while about 50 held connections reached PostgreSQL at once (0.52–0.84 s loaded) | The two reads that must succeed get 1.0 s; `worst < 0.8` unchanged. If timed-out reads are not stopped, the test still fails |
-| 3 | First `make reset` failed | `ghcr.io` and GitHub were unreachable from the first network | Repeated after a network change. The runs stamped `20261212T23…` used a fresh stack (volumes wiped) with images built earlier, whose Python sources were compared with the branch (no difference); the runs stamped `20261213T00…` used the exact commands |
-| 4 | Own F3 check "every `202` ends ACCEPTED/MERGED" first failed at 30 s | An entry whose handler loses Redis is redelivered after 60 s idle plus the 30 s reclaim pass | That extra check (not in the task) waits 120 s |
-| 5 | The new `xfail` test was flaky (2 of 10, then 1 of 20) | The Redis subscriber count can flicker while the dead connection is torn down | It waits for the listener's own "lost redis" log line; 40 of 40 `xfailed` |
+| 2 | Fifty-reads test failed under load | Not the 0.8 s bound: the normal read after the thaw used the 0.3 s product timeout while about 50 held connections reached PostgreSQL at once (0.52–0.84 s loaded) | The two reads that must succeed get 1.0 s: the slowest loaded read measured was 0.84 s, so a tighter bound leaves almost no margin |
+| 3 | With that fix the fifty-reads test still failed 2 of 120 runs (loops of 20, 20, 40 and 40). The one failure with a log: one timed-out read took 1.819 s against the 0.8 s bound | The product's own timers cap a read at about 0.82 s, so the event loop must have stood still for about 1 s. **What stopped it is not proven:** 80 instrumented runs showed no stall (worst 0.348 s) | The 0.8 s bound stays, with no tolerance on the **first** read and at most one slower read among the other 49. Measured with the stop logic broken on purpose: only the first read gets slow (2.31 s, the others ≤ 0.32 s), and the test fails on it |
+| 4 | First `make reset` failed | `ghcr.io` and GitHub were unreachable from the first network | Repeated after a network change. The runs stamped `20261212T23…` used a fresh stack (volumes wiped) with images built earlier, whose Python sources were compared with the branch (no difference); the runs stamped `20261213T00…` used the exact commands |
+| 5 | Own F3 check "every `202` ends ACCEPTED/MERGED" first failed at 30 s | An entry whose handler loses Redis is redelivered after 60 s idle plus the 30 s reclaim pass | That extra check (not in the task) waits 120 s |
+| 6 | The new `xfail` test was flaky (2 of 10, then 1 of 20) | The Redis subscriber count can flicker while the dead connection is torn down | It waits for the listener's own "lost redis" log line; 40 of 40 `xfailed` |
 
 ## 6. Unresolved issues / known limitations
 | # | Issue | Impact | Suggested next step |
@@ -102,7 +106,7 @@ Not needed: every live run above was made on Shahd's laptop.
 | 3 | The task expects the console socket to reconnect after `1013`/close; it never closes on a Redis restart | Same cause as #2. F3 checks "`alert.new` arrives again" instead (5.5 s after Redis is back) | Covered by the first fix in #2 |
 | 4 | SOS kept answering `503` for about 5 s after Redis was back (10 in the official run) | The app shows the direct-dial screen and retries | For P4-01/P4-02: confirm the memo time is intended |
 | 5 | A malformed entry goes to the DLQ on delivery 1 (`PermanentError`), so the task's F4 example would never give 5 deliveries | None: correct behaviour | F4 uses `category_id = 2^70`, which parses and then fails in the database on every delivery |
-| 6 | Under full CPU load one timed-out read took 18.7 s once; not reproduced | Test only; suspected event-loop stall, not proven | Watch for it in CI |
+| 6 | Rare stalls in the fifty-reads test, cause unknown: one read of 1.819 s, and one of 18.7 s under full CPU load | The test is slightly looser than before: one slow read among the last 49 no longer fails it | Reviewer: accept or reject that tolerance (§5 #3). If a run fails on the **first** read, treat it as a product problem (P3-06) |
 | 7 | F1's killed worker held no entry, so F1 does not exercise the 60–90 s redelivery path | F1 proves 0 lost, not slow redelivery. F4 and the trial F3 run do show redelivery | None |
 
 ## 7. Manual human steps needed
