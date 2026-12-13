@@ -13,6 +13,11 @@ queue holds at most ``max_queue`` (100) frames; a socket that falls that far beh
 ``1013`` (queue dropped) instead of slowing the hub. After the writer **sent** ``call.incoming`` on
 a track socket, the hub calls ``CallSignalling.delivered(alert_id, call_id)`` once per call.
 
+The hub also knows whether this process is subscribed to ``emergency:dispatch`` (P6-07). It starts
+``down``. When the feed is lost, every console socket is closed with ``1013``: whatever is published
+until the next subscribe never reaches this process, so a console must reconnect and re-read
+``GET /active``. Track sockets stay open.
+
 :func:`serve` is the per-socket loop shared by both channels: reader (16 KB limit → ``1009``;
 malformed or unknown frames dropped and counted, > 20 in a minute → ``1008``; ``pong`` resets the
 missed-ping count), pinger (``{"type":"ping"}`` every 20 s, 3 unanswered → ``1001``) and writer.
@@ -57,6 +62,7 @@ MAX_MISSED_PINGS = 3
 #: How long a socket may take to flush its queue and close after a close was requested.
 CLOSE_FLUSH_S = 5.0
 _DELIVERED_MEMORY = 1024
+FEED_LOST_REASON = "dispatch feed lost"
 
 PING_TEXT = json.dumps({"type": "ping"})
 
@@ -75,6 +81,7 @@ class _Out:
 @dataclass(frozen=True, slots=True)
 class _Close:
     code: int
+    reason: str | None = None
 
 
 class Conn:
@@ -123,7 +130,7 @@ class Conn:
     def offer_frame(self, frame: Frame) -> bool:
         return self.offer(dumps(frame), str(frame.get("type", "")))
 
-    def request_close(self, code: int, *, flush: bool = True) -> None:
+    def request_close(self, code: int, *, flush: bool = True, reason: str | None = None) -> None:
         """Queue a close marker: queued frames go first (``flush``) or are dropped."""
         if self.closing is not None:
             return
@@ -131,7 +138,7 @@ class Conn:
         if not flush:
             while not self._queue.empty():
                 self._queue.get_nowait()
-        self._queue.put_nowait(_Close(code))
+        self._queue.put_nowait(_Close(code, reason))
 
     def bad_frame(self, now: float) -> bool:
         """Count a malformed/unknown frame. ``True`` when the socket must close (``1008``)."""
@@ -147,7 +154,10 @@ class Conn:
             item = await self._queue.get()
             if isinstance(item, _Close):
                 with contextlib.suppress(Exception):
-                    await self.ws.close(item.code)
+                    if item.reason is None:
+                        await self.ws.close(item.code)
+                    else:
+                        await self.ws.close(item.code, item.reason)
                 self.close_code = item.code
                 return
             try:
@@ -172,6 +182,7 @@ class WsHub:
         self.consoles: dict[str, set[Conn]] = {}
         self.tracks: dict[str, set[Conn]] = {}
         self._delivered: OrderedDict[tuple[str, str], None] = OrderedDict()
+        self._feed_up = False
 
     # ------------------------------------------------------------------ registry
     def connection(
@@ -203,6 +214,28 @@ class WsHub:
             members.discard(conn)
             if not members:
                 group.pop(key, None)
+
+    # ------------------------------------------------------------------ feed state (P6-07)
+    @property
+    def feed_is_up(self) -> bool:
+        """Is this process subscribed to ``emergency:dispatch``?"""
+        return self._feed_up
+
+    def feed_up(self) -> None:
+        self._feed_up = True
+
+    def feed_lost(self) -> None:
+        """Closes the consoles on the first call after :meth:`feed_up`; later calls do nothing."""
+        if not self._feed_up:
+            return
+        self._feed_up = False
+        self.close_consoles(CLOSE_TRY_AGAIN, FEED_LOST_REASON)
+
+    def close_consoles(self, code: int, reason: str) -> None:
+        conns = [conn for members in self.consoles.values() for conn in members]
+        for conn in conns:
+            conn.request_close(code, reason=reason)
+        log.warning("consoles closed", extra={"close_code": code, "sockets": len(conns)})
 
     # ------------------------------------------------------------------ fan-out (§19.7)
     async def deliver(self, message: DispatchMessage) -> None:

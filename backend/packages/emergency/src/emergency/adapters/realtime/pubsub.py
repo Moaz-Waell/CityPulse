@@ -8,7 +8,10 @@ The connection has no socket timeout; liveness comes from ``health_check_interva
 waits at most :data:`READ_WAIT_S`, and a read after the interval first sends a ``PING``, so a
 dead TCP connection is noticed within about twice :data:`HEALTH_CHECK_S`. Any Redis error → close,
 wait (back-off 0.5 s doubling to 10 s), reconnect and subscribe again. Messages published while
-disconnected are lost (Pub/Sub has no replay); consoles re-read ``GET /active`` on reconnect.
+disconnected are lost (Pub/Sub has no replay), so the listener reports its state (P6-07):
+``on_up`` when Redis confirmed the ``SUBSCRIBE``, ``on_down`` as soon as the connection fails. The
+Feed Hub closes the consoles on ``on_down``; they reconnect and re-read ``GET /active``. redis-py
+must never reconnect by itself (no retries): it would subscribe again and hide the gap.
 
 Each parsed :class:`~emergency.domain.dispatch.DispatchMessage` goes to ``handler`` (the Feed Hub's
 ``deliver``, wired in ``emergency.main``). A message that does not parse is dropped and logged
@@ -23,6 +26,8 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from redis.asyncio import Redis
+from redis.asyncio.retry import Retry
+from redis.backoff import NoBackoff
 from redis.exceptions import RedisError
 
 from emergency.adapters.realtime import keys
@@ -37,26 +42,35 @@ BACKOFF_START_S = 0.5
 BACKOFF_MAX_S = 10.0
 
 Handler = Callable[[DispatchMessage], Awaitable[None]]
+OnChange = Callable[[], None]
+
+
+def _ignore() -> None: ...
 
 
 def create_pubsub_redis(settings: Settings) -> Redis:
-    """A separate client for the subscriber: connect timeout 2 s, **no** socket timeout."""
+    """The subscriber's own client: connect timeout 2 s, **no** socket timeout, no retries."""
     return Redis.from_url(
         settings.redis_url(),
         decode_responses=True,
         socket_connect_timeout=2.0,
         socket_timeout=None,
         health_check_interval=HEALTH_CHECK_S,
+        retry=Retry(NoBackoff(), 0),
     )
 
 
-async def _pump(client: Redis, handler: Handler, on_subscribed: Callable[[], None]) -> None:
-    async with client.pubsub(ignore_subscribe_messages=True) as pubsub:
-        await pubsub.subscribe(keys.DISPATCH_CHANNEL)
-        on_subscribed()
+async def _pump(client: Redis, handler: Handler, on_subscribed: OnChange) -> None:
+    async with client.pubsub() as pubsub:
+        await pubsub.subscribe(keys.DISPATCH_CHANNEL)  # only sends it; the reply is a message
         while True:
             message: Any = await pubsub.get_message(timeout=READ_WAIT_S)
-            if message is None or message.get("type") != "message":
+            if message is None:
+                continue
+            if message.get("type") == "subscribe":
+                on_subscribed()
+                continue
+            if message.get("type") != "message":
                 continue
             try:
                 parsed = DispatchMessage.from_json(message["data"])
@@ -76,8 +90,12 @@ async def listen_dispatch(
     handler: Handler,
     *,
     client_factory: Callable[[Settings], Redis] = create_pubsub_redis,
+    on_up: OnChange = _ignore,
+    on_down: OnChange = _ignore,
 ) -> None:
-    """Subscribe forever (until cancelled), reconnecting with back-off."""
+    """Subscribe forever (until cancelled), reconnecting with back-off.
+
+    ``on_down`` runs after **every** failed attempt, also when the listener itself crashes."""
     backoff = BACKOFF_START_S
     failures = 0
 
@@ -88,6 +106,7 @@ async def listen_dispatch(
         else:
             log.info("dispatch subscriber started")
         backoff, failures = BACKOFF_START_S, 0
+        on_up()
 
     while True:
         client = client_factory(settings)
@@ -95,7 +114,10 @@ async def listen_dispatch(
             await _pump(client, handler, subscribed)
         except asyncio.CancelledError:
             raise
-        except (RedisError, OSError) as exc:
+        except Exception as exc:
+            on_down()
+            if not isinstance(exc, (RedisError, OSError)):
+                raise
             failures += 1
             if failures == 1:
                 log.warning(
