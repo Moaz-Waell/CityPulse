@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | Date (UTC) | 2026-12-14, 14:05–14:28 |
-| Commit | `a1fbcbb` (no uncommitted code change in any run) |
+| Commit | `a1fbcbb` for every JSON and CSV file here (no uncommitted code change in any run). The graphs were redrawn from these files later; only their labels changed |
 | Laptop | Backup demo laptop: Intel i7-1265U, 32 GB RAM, Windows 11 Pro |
 | Docker | Engine 29.10.1, Compose 5.8.1, limits 4 CPU / 7.8 GiB |
 | Stack | `docker compose up` defaults (local providers), one worker |
@@ -52,7 +52,7 @@ Four evidence runs were started and all four are reported here and in [`runs.md`
 | `step_failed` (upload steps) | 0 | 0 | 0 | 0 | 0 | yes |
 | Drain: last receipt final − k6 end | – | −0.4 s | −0.4 s | −0.2 s | −0.1 s | – |
 
-A negative drain means the backlog was already gone when k6 stopped.
+**A drain of 0 s or less** means the queue was already empty when the load stopped: the worker finished the last receipt before k6's last requests and its shutdown were over, so there was no backlog left to drain. The value is the time of the last final receipt minus the time k6 ended; it is not a negative duration of work.
 
 More detail (no targets):
 
@@ -100,6 +100,7 @@ The two window rows come from k6's per-request output, which is not committed; t
 | | | | Intake availability | ≥ 99.9 % | 100 % in each run | yes |
 | | | | Intake p95 | < 500 ms | 305 ms in each run (baseline 7 ms) | yes |
 | | | | Duplicate open tickets within 30 m | 0 | 0 | yes |
+| | | | Drain after the load | – | ≤ 0 s (queue empty when the load stopped) | – |
 
 Quote all three runs; they agree within 1 ms on p95. Graphs: `qa52-latency-run1.png` and `qa52-throughput-run1.png` side by side, then `qa52-runs.png`.
 
@@ -111,7 +112,7 @@ Quote all three runs; they agree within 1 ms on p95. Graphs: `qa52-latency-run1.
 | S2: intake availability | 100 | % |
 | S2: intake p95 during the PostgreSQL pause / baseline | 307.3–308.0 / 7.3 | ms |
 | S2: intake p95 while the worker is down | 5.4–5.9 | ms |
-| S2: drain after the load ends | −0.4 to −0.2 | s |
+| S2: drain after the load ends | ≤ 0 (queue empty when the load stopped; measured −0.4 to −0.2) | s |
 | S2: longest wait of a report in the queue | 69.5 | s |
 
 - **Sensitivity point:** the 300 ms limit of the category read sets the intake latency during a database outage.
