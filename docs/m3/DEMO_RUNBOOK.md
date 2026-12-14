@@ -16,7 +16,8 @@ Commands are for **Git Bash** in the repository root unless a step says otherwis
 | Crew phone, or the emulator | the crew presenter | Debug build of the app: Omar |
 | SMS gateway phone (Android, SIM with an SMS bundle) | Moaz | "SMS Gateway for Android" app; sends the OTP codes. Keep it on a charger with the app open |
 
-- **Recommended network: the hotspot of the demo phone**, with a strong password that only the team knows. The laptop and every other phone join it. Nobody else can reach the stack, and devices can talk to each other; university Wi-Fi often blocks that. Keep the hotspot phone on a charger, with mobile data on (map tiles, push and SMS gateway need the internet).
+- **Recommended network: a hotspot from a phone that does not run the app**, best the SMS gateway phone, with a strong password that only the team knows. The laptop and every other phone join it. Nobody else can reach the stack, and devices can talk to each other; university Wi-Fi often blocks that. Keep the hotspot phone on a charger, with mobile data on (map tiles, push and the SMS gateway need the internet).
+- **Never use the citizen phone as the hotspot.** Everything works except the call: Android lets the app use only the mobile data connection, not its own hotspot, so the laptop and the phone find no direct path and the call ends as "Call failed" after about 15 s (seen twice in the rehearsal of 14 Dec 2026).
 - The WebRTC call needs the laptop and the phone on the same network, even when the phone is also on USB.
 - **The laptop's IP address changes with the network.** On every new network repeat T-1 h step 2: `STORAGE_PUBLIC_ENDPOINT` in `.env`, the address in the app's `demo.json`, then `make demo` and a new app build.
 - Use the dispatcher console **on the demo laptop, at `http://localhost:8080`**. A browser gives the microphone only to `localhost` or HTTPS, so a console opened at `http://<LAN IP>:8080` cannot call.
@@ -133,9 +134,9 @@ First look, always: `make ps`, then `make logs s=<service>`.
 | A container is unhealthy or restarts | `make ps`, `make logs s=<service>` | `docker compose -f compose.yaml -f compose.demo.yaml up -d <service>`. Still bad after a minute: `make demo`. Still bad: section 7 |
 | "password authentication failed" for a database login | The volume is from another set of keys (another checkout, or regenerated secrets) | Bring back the old `infra/secrets/`, or section 5 reset |
 | MinIO does not start; services wait for it | `docker compose logs minio` says `minio_kms_secret_key is missing or empty` | `make keys`, then `make demo` |
-| OTP SMS does not arrive | Gateway phone: app online? SIM has credit? `make logs s=worker`: `sms` warnings? | Reopen the gateway app and request a new code. Otherwise use a seeded account, which needs no OTP |
+| OTP SMS does not arrive | Gateway phone: app online? SIM has credit? `make logs s=worker`: `sms sent` means the gateway took the message | Reopen the gateway app and request a new code after 60 s. Otherwise read the code from the worker log (below). Or use a seeded account, which needs no OTP |
 | Push does not arrive | Permission (T-1 h step 6). `make logs s=worker`: `push rejected by fcm`, or push disabled? Real service account file in place? Signed in on this phone? | Grant the permission; sign out and in again (registers the device). On stage: pull to refresh, the app shows the new state without the push |
-| The call rings but has no sound, or fails | Phone and laptop on the same Wi-Fi? Console opened at `localhost`? Microphone allowed on both? | Put both on one hotspot and call again. `WEBRTC_ICE_SERVERS` (`.env`) must be a JSON list; after a change, `make demo`. On stage: go on without the call; the alert flow does not depend on it |
+| The call rings but has no sound, or ends as "Call failed" | Is the citizen phone the hotspot? Phone and laptop on the same network? Console opened at `localhost`? Microphone allowed on both? | Put both on the hotspot of another phone and call again. `WEBRTC_ICE_SERVERS` (`.env`) must be a JSON list; after a change, `make demo`. On stage: go on without the call; the alert flow does not depend on it |
 | The call does not ring | The app must show the SOS status screen with a live connection | Reopen the app (it re-attaches to the active alert) and call again |
 | The console shows no new alert | Top bar: connected? | A socket closed with `1013` reconnects by itself (0.5 s, growing to 30 s) and reloads the active alerts. Last resort: reload the page |
 | The app cannot reach the laptop | Phone browser: `http://<LAN IP>:8080/healthz` | USB or emulator: `make android-ports`. Wi-Fi: same network, firewall, unchanged LAN IP (T-1 h step 2) |
@@ -143,6 +144,18 @@ First look, always: `make ps`, then `make logs s=<service>`.
 | "Too many requests" (`429`) | Many logins or OTP requests from one network | Wait for the time in `Retry-After` (login 6 s, OTP 20 s, otherwise 1 s), then try **once** |
 | `503 Service unavailable` | `make ps`: the service behind that address is down | As the first row. The app retries by itself after `Retry-After` |
 | SOS answers "unavailable" for a few seconds | Redis was restarted | Wait 5 s and send again. The app shows the direct-dial numbers meanwhile, by design |
+
+**OTP codes from the worker log.** `make demo` hides the codes, so restart only the worker with two settings changed. Everything else (push, data, consumers) stays the same; it takes about 10 seconds. Tested in the rehearsal of 14 Dec 2026.
+
+```bash
+docker compose -f compose.yaml -f compose.demo.yaml -f - up -d --no-deps worker <<'YAML'
+services: {worker: {environment: {APP_ENV: local, SMS_PROVIDER: console}}}
+YAML
+# request a new code in the app, then (not on the projector):
+docker compose logs --no-log-prefix --since 2m worker | grep "OTP for"
+# back to real SMS:
+docker compose -f compose.yaml -f compose.demo.yaml up -d --no-deps worker
+```
 
 ## 7. Switching to the backup laptop
 
