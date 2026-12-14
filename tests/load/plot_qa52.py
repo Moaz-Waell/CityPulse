@@ -153,6 +153,10 @@ def subtitle(run: dict[str, Any]) -> str:
     )
 
 
+def commits(runs: list[dict[str, Any]]) -> str:
+    return ", ".join(sorted({str(r["run"]["commit"]) for r in runs}))
+
+
 def fault_bands(ax: Axes, events: dict[str, dict[str, str]]) -> None:
     if "kill" in events:
         down = float(events["kill"]["start_s"]), float(events["start"]["end_s"])
@@ -217,7 +221,7 @@ def queue_to_final(runs: list[dict[str, Any]], out: Path) -> None:
     runs = [r for r in runs if (r["verifier"] or {}).get("queued_to_final_s")]
     fig, ax = new_figure(
         "QA 5.2: time from 202 (QUEUED) to the final receipt",
-        "Quantiles over all receipts of a run, from the verifier (it keeps no per-receipt times)",
+        f"Quantiles over all receipts of a run, from the verifier. Commit {commits(runs)}",
     )
     names = {"med": "median", "p95": "p95", "p99": "p99", "max": "slowest"}
     for i, (key, name) in enumerate(names.items()):
@@ -237,7 +241,8 @@ def side_by_side(runs: list[dict[str, Any]], out: Path) -> None:
     fig, axes = new_figure(
         "QA 5.2: the runs side by side",
         f"{runs[0]['run']['rate_per_min']} reports/min for {runs[0]['run']['duration']}. "
-        "Blue: worker killed, then PostgreSQL paused. Grey: no faults",
+        "Blue: worker killed, then PostgreSQL paused. Grey: no faults. "
+        f"Commit {commits(runs)}",
         columns=5,
     )
     fig.subplots_adjust(wspace=0.38, left=0.05, right=0.985, top=0.78)
@@ -246,7 +251,7 @@ def side_by_side(runs: list[dict[str, Any]], out: Path) -> None:
     panels: list[tuple[str, list[float], str]] = [
         ("Reports accepted (202)", [r["verifier"]["sent"] for r in runs], "%d"),
         ("Lost reports", [r["verifier"]["lost"] for r in runs], "%d"),
-        ("Intake availability (%)", [r["summary"]["availability_pct"] for r in runs], "%.2f"),
+        ("Intake availability (%)", [r["summary"]["availability_pct"] for r in runs], "%g"),
         ("Intake p95 (ms)", [r["summary"]["intake_latency_ms"]["p95"] for r in runs], "%.0f"),
         ("Drain after k6 (s)", [r["verifier"]["drain_s"] for r in runs], "%.1f"),
     ]
