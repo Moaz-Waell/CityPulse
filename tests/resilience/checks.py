@@ -136,6 +136,24 @@ class Sync:
             raise StackError(f"run_resilience.sh did not signal {name}")
 
 
+def commit() -> str:
+    """The commit the run was made from; a dirty tree (docs aside) is named as such."""
+
+    def git(*args: str) -> str:
+        done = subprocess.run(  # noqa: S603 - fixed arguments
+            ["git", *args],  # noqa: S607
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=30,
+        )
+        return done.stdout.strip()
+
+    dirty = git("status", "--porcelain", "--", ".", ":!docs")
+    return git("rev-parse", "--short", "HEAD") + (" + uncommitted changes" if dirty else "")
+
+
 class Result:
     """Checks + numbers of one scenario, saved even when the scenario crashes."""
 
@@ -166,6 +184,7 @@ class Result:
         body = {
             "scenario": self.scenario,
             "run": self.run,
+            "commit": commit(),
             "title": self.title,
             "stimulus": self.stimulus,
             "passed": self.passed,
@@ -531,13 +550,14 @@ class LiveConsole(Socket):
             attempt += 1
 
 
-# ---------------------------------------------------------------- F3 Redis restart
+# ---------------------------------------------------------------- F3 Redis outage
 F3_PROBE_EVERY_S = 0.2
 F3_LIMIT_S = 30
 F3_CODES = {"INTAKE_UNAVAILABLE", "SERVICE_UNAVAILABLE"}
 #: architecture.md §18 (D-M3-34): the bound changes when the first 503 has been answered.
 F3_BEFORE_LIMIT_MS = 4000
 F3_AFTER_LIMIT_MS = 1000
+F3_NOT_OBSERVED = "stimulus not observed: no 503 during the Redis outage"
 
 
 def f3_bounds(probes: list[dict[str, Any]]) -> dict[str, Any]:
@@ -575,9 +595,9 @@ def f3_bounds(probes: list[dict[str, Any]]) -> dict[str, Any]:
 def f3(stack: StackClient, sync: Sync) -> int:
     result = Result(
         "F3",
-        "Redis restart",
-        "`docker compose restart redis` while `POST /tickets` is sent every 0.2 s and a "
-        "dispatcher console is connected",
+        "Redis outage",
+        "`docker compose stop redis`, 5 s later `docker compose start redis`, while "
+        "`POST /tickets` is sent every 0.2 s and a dispatcher console is connected",
     )
 
     def body() -> None:
@@ -684,9 +704,9 @@ def f3(stack: StackClient, sync: Sync) -> int:
             try:
                 prober = pool.submit(keep_probing)
                 sync.signal("f3.ready")
-                sync.wait("f3.restarting")
+                sync.wait("f3.stopping")
                 down = time.perf_counter()
-                sync.wait("f3.restarted")
+                sync.wait("f3.started")
                 back = time.perf_counter()
                 alerting = pool.submit(new_alerts, back)
                 recovered_s, state = new_report(back)
@@ -714,8 +734,10 @@ def f3(stack: StackClient, sync: Sync) -> int:
         bounds = f3_bounds(probes)
         before, after = bounds["before"], bounds["after"]
         result.data = {
-            "restart_at_s": round(down - origin, 2),
-            "back_at_s": round(back - origin, 2),
+            "redis_stop_requested_at_s": sync.since("f3.stopping", origin),
+            "redis_stopped_at_s": sync.since("f3.stopped", origin),
+            "redis_start_requested_at_s": sync.since("f3.starting", origin),
+            "redis_started_at_s": sync.since("f3.started", origin),
             "bounds": bounds,
             "probes": probes,
             "console_closes": closes,
@@ -725,18 +747,19 @@ def f3(stack: StackClient, sync: Sync) -> int:
         }
         codes = sorted({str(p["code"]) for p in refused})
         result.check(
-            "POST /tickets during the restart answers 503, nothing else fails",
-            f"{len(refused)} x 503 {codes}, {len(queued)} x 202, "
+            "POST /tickets during the outage answers 503, nothing else fails",
+            ("" if refused else f"{F3_NOT_OBSERVED}; ")
+            + f"{len(refused)} x 503 {codes}, {len(queued)} x 202, "
             f"{len(other)} other {sorted({str(p['code']) for p in other})}",
             bool(refused) and not other and set(codes) <= F3_CODES,
         )
         result.check(
             "first 503 / requests sent before it (that one included): slowest ≤ 4 s",
             f"first 503 {bounds['first_503_at_s'] - round(down - origin, 2):.2f} s after the "
-            f"restart began; slowest {before['slowest_ms']} ms, {before['over_1_s']} of "
+            f"stop was requested; slowest {before['slowest_ms']} ms, {before['over_1_s']} of "
             f"{before['sent']} over 1 s"
             if refused
-            else f"no 503 seen; slowest {before['slowest_ms']} ms",
+            else f"{F3_NOT_OBSERVED}; slowest {before['slowest_ms']} ms",
             bool(refused) and before["slowest_ms"] <= F3_BEFORE_LIMIT_MS,
         )
         by_status = "; ".join(
@@ -751,7 +774,7 @@ def f3(stack: StackClient, sync: Sync) -> int:
             f"slowest {after['slowest_ms']} ms, {after['within_limit']} of {after['sent']} in time "
             f"({by_status})"
             if refused
-            else "no 503 seen",
+            else F3_NOT_OBSERVED,
             bool(after["sent"]) and after["within_limit"] == after["sent"],
         )
         result.check(
@@ -770,7 +793,7 @@ def f3(stack: StackClient, sync: Sync) -> int:
             alert["heard_s"] is not None and alert["heard_s"] <= F3_LIMIT_S,
         )
         result.note(
-            "SOS accepted but not shown live: answered 201 after the restart, in neither the feed "
+            "SOS accepted but not shown live: answered 201 after the start, in neither the feed "
             f"nor GET /active of the console within {F3_LIMIT_S} s (P6-07)",
             str(alert["unseen"]),
         )
@@ -784,7 +807,13 @@ def f3(stack: StackClient, sync: Sync) -> int:
             if closes
             else "never closed",
         )
-        result.note("`docker compose restart redis` took", f"{round(back - down, 1)} s")
+        times = result.data
+        result.note(
+            "Redis: stop requested / stopped / start requested / started",
+            f"0 / {times['redis_stopped_at_s'] - times['redis_stop_requested_at_s']:.1f} / "
+            f"{times['redis_start_requested_at_s'] - times['redis_stop_requested_at_s']:.1f} / "
+            f"{times['redis_started_at_s'] - times['redis_stop_requested_at_s']:.1f} s",
+        )
 
     return run_guarded(result, body)
 
@@ -972,12 +1001,15 @@ def write_report() -> int:
         "Written by `tests/resilience/checks.py report`. Each table is the latest run of that "
         "scenario; every run keeps its raw JSON file here.",
         "",
-        "| Scenario | Result | All runs (UTC) |",
-        "|---|---|---|",
+        "| Scenario | Result | Commit of the latest run | All runs (UTC) |",
+        "|---|---|---|---|",
     ]
     for name in sorted(latest):
         verdict = "PASS" if latest[name]["passed"] else "**FAIL**"
-        lines.append(f"| {name} {latest[name]['title']} | {verdict} | {', '.join(runs[name])} |")
+        source = latest[name].get("commit", "not recorded")
+        lines.append(
+            f"| {name} {latest[name]['title']} | {verdict} | {source} | {', '.join(runs[name])} |"
+        )
     marks = {True: "PASS", False: "**FAIL**", None: "note"}
     for name in sorted(latest):
         body = latest[name]

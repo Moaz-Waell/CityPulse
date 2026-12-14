@@ -38,7 +38,8 @@ EVIDENCE = ROOT / "docs" / "m3" / "qa" / "resilience"
 
 
 def subtitle(body: dict[str, Any], text: str) -> str:
-    return f"{text} (run {body['run']}, {'PASS' if body['passed'] else 'FAIL'})"
+    source = f"commit {body['commit']}, " if "commit" in body else ""
+    return f"{text} (run {body['run']}, {source}{'PASS' if body['passed'] else 'FAIL'})"
 
 
 def running_count(times: list[float], until: float) -> tuple[list[float], list[int]]:
@@ -120,12 +121,13 @@ def f2(body: dict[str, Any], out: Path) -> None:
 
 def f3(body: dict[str, Any], out: Path) -> None:
     data = body["data"]
-    down, back, probes = data["restart_at_s"], data["back_at_s"], data["probes"]
+    probes = data["probes"]
+    down, back = data["redis_stop_requested_at_s"], data["redis_started_at_s"]
     fig, ax = new_figure(
-        "F3: what POST /tickets answers while Redis restarts",
+        "F3: what POST /tickets answers during a Redis outage",
         subtitle(body, "one report every 0.2 s, shown at its send time"),
     )
-    band(ax, down, back, "Redis restarts", WORKER_BAND)
+    band(ax, down, back, "Redis stopped", WORKER_BAND)
     groups = (("202", AQUA, "o"), ("503", ORANGE, "s"), ("other", FAIL, "X"))
     for name, colour, marker in groups:
         points = [
@@ -228,7 +230,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Resilience graphs")
     parser.add_argument("--dir", type=Path, default=EVIDENCE, help="folder with the raw files")
     folder = parser.parse_args().dir
-    needs = {"f1": "timeline", "f2": "alerts", "f3": "probes", "f4": "replay_deliveries"}
+    needs = {
+        "f1": "timeline",
+        "f2": "alerts",
+        "f3": "redis_started_at_s",
+        "f4": "replay_deliveries",
+    }
     for draw in (f1, f2, f3, f4):
         name = draw.__name__
         files = sorted(folder.glob(f"{name}-*.json"))
