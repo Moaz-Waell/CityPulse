@@ -118,7 +118,7 @@ Guard without a running worker:
 | 3 | The guard checks the worker only. During the runbook's OTP fallback the worker runs as `local`/`console` while the rest is the demo stack, so the targets are allowed | No SMS, but test data in the demo stack | Switch the worker back before anything else |
 | 4 | **The first `make security` run failed (8 passed, 7 errors)** because `.env` had `STORAGE_PUBLIC_ENDPOINT` set to the LAN address for the demo. Both runs are in `docs/m3/qa/qa53/`: `qa53-20261214T223508Z.json` (failed), `qa53-20261214T223629Z.json` (15 passed) | Every test target that uploads or opens a photo fails in the same way after a demo | Runbook section 5 says to switch it back; §9 |
 | 5 | A `$` in the password is expanded by Compose, which may print a part of it in a warning | Wrong or partly visible password | Runbook forbids `$` |
-| 6 | The SMS Gateway app shows a message of 2 December 2026, 12:31 AM, older than this task. Its recipient's number ends in 68 (read in the app by Moaz) | One OTP text, no account access | None; the guards of this task prevent a repeat through the test targets |
+| 6 | The SMS Gateway app shows a message of 2 December 2026, 12:31 AM, older than this task. Dec 2 recipient not checked | One OTP text, no account access | None; the guards of this task prevent a repeat through the test targets |
 
 ## 7. Manual human steps needed
 - [ ] Shahd: review and merge.
@@ -149,6 +149,7 @@ Guard without a running worker:
 | **The test number is not the protection; the guard is.** Every `+2010…` number has the format of a real mobile number, so the spare one could belong to somebody | The documented placeholder ranges cannot be proven unassigned. The old number was also inside the manifest's range | `infra/seed/README.md` |
 | P7-04: check that the Playwright config reads `SEED_USER_PASSWORD` from the shell, and give `e2e-web` the `require-local-stack` prerequisite and `$(WITH_SEED_PASSWORD)` | Not visible from this branch | `Makefile`, `frontend/web` |
 | The test targets force `STORAGE_PUBLIC_ENDPOINT=http://localhost:9000` for their own runs, or the runbook line added here ("set it back after the demo") stays the rule. Forcing it in the target alone is not enough: the running services sign the URLs, so the stack must start with it too | §6 #4 | `Makefile`, `DEMO_RUNBOOK.md` |
+| **Open issue: leftover load-test users.** `load-citizens` users keep the public default password and survive `make demo` on reused data, so anyone on the network could sign in as one of them (citizen role). The push security review of this PR reported it too (MEDIUM, "Default credentials / incomplete security gate", `compose.demo.yaml`). Proposed fix (M4 debt or a later task): `make demo` refuses when load users exist, or `load-citizens` uses a random password | The new checks cover the seeded accounts only. The mitigation today is the runbook's wipe step: `docker compose down -v` before `make demo` | `identity.cli`, `Makefile`, `tests/load`, architecture §22.3 |
 | Call `require-local-stack.sh` inside the load and resilience scripts too | §6 #2 | `tests/load`, `tests/resilience` |
 | `CLAUDE.md` §8 and §9: the six targets refuse the demo stack; `make demo` needs a private seed password | New rules | `CLAUDE.md`, ADR-013 |
 
