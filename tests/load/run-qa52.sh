@@ -2,13 +2,19 @@
 # QA 5.2 run (P3-05 R4): k6 civic spike + fault injection + 0-lost verifier.
 #
 #   bash tests/load/run-qa52.sh [--rate N] [--duration 5m] [--no-faults] [--faults K,S,P,U]
+#                               [--timeseries] [--evidence]
 #
 # Faults (seconds after k6 starts; env FAULT_KILL_AT / FAULT_START_AT / FAULT_PAUSE_AT /
 # FAULT_UNPAUSE_AT or --faults): SIGKILL the worker, start it again, pause PostgreSQL, unpause it.
 # Defaults 60,90,150,170 fit the 5-minute evidence run (P7-02). Every fault must happen before
 # the run ends, so a 2-minute dry run needs a shorter timeline, e.g. --faults 20,40,70,90.
 #
-# Other env: BASE_URL, SEED_USER_PASSWORD, DRAIN_TIMEOUT_S (600), SKIP_SMOKE=1.
+# --timeseries keeps k6's per-request output (out/…-series.csv.gz) and aggregates it to 5 s buckets.
+# --evidence copies the verdict, summary and verifier numbers (and the aggregated series) to
+# docs/m3/qa/qa52/, for a failed run too, and adds a row to runs.md there (P7-02).
+#
+# Other env: BASE_URL, SEED_USER_PASSWORD, DRAIN_TIMEOUT_S (600), SKIP_SMOKE=1, CP_LAPTOP (name for
+# the evidence header, optional), QA52_EVIDENCE_DIR (docs/m3/qa/qa52).
 # Works in Git Bash (Windows) and on Linux. Output goes to tests/load/out/ (gitignored); tokens,
 # presigned URLs and phone numbers are redacted from the k6 log.
 set -euo pipefail
@@ -25,8 +31,11 @@ KILL_AT="${FAULT_KILL_AT:-60}"
 START_AT="${FAULT_START_AT:-90}"
 PAUSE_AT="${FAULT_PAUSE_AT:-150}"
 UNPAUSE_AT="${FAULT_UNPAUSE_AT:-170}"
+TIMESERIES=0
+EVIDENCE=0
+EVIDENCE_DIR="${QA52_EVIDENCE_DIR:-docs/m3/qa/qa52}"
 
-usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -34,6 +43,8 @@ while [[ $# -gt 0 ]]; do
     --duration) DURATION="$2"; shift 2 ;;
     --no-faults) FAULTS=0; shift ;;
     --faults) IFS=, read -r KILL_AT START_AT PAUSE_AT UNPAUSE_AT <<<"$2"; shift 2 ;;
+    --timeseries) TIMESERIES=1; shift ;;
+    --evidence) EVIDENCE=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -67,6 +78,9 @@ fi
 # ---------------------------------------------------------------- preflight
 command -v k6 >/dev/null 2>&1 || die "k6 not found (Windows: winget install k6 --source winget; Linux: https://grafana.com/docs/k6/latest/set-up/install-k6/)"
 command -v docker >/dev/null 2>&1 || die "docker not found"
+if [[ "$TIMESERIES" == 1 || "$EVIDENCE" == 1 ]]; then
+  command -v uv >/dev/null 2>&1 || die "uv not found (needed by --timeseries and --evidence)"
+fi
 log "k6: $(k6 version | head -n 1)"
 if [[ "${SKIP_SMOKE:-0}" != 1 ]]; then
   log "stack health (smoke)"
@@ -80,6 +94,8 @@ K6_LOG="$OUT/qa52-$STAMP-$MODE_TAG-k6.txt"
 VERIFY_LOG="$OUT/qa52-$STAMP-$MODE_TAG-verify.txt"
 RUN_LOG="$OUT/qa52-$STAMP-$MODE_TAG-run.txt"
 SUMMARY="$OUT/qa52-summary.json"
+SERIES="$OUT/qa52-$STAMP-$MODE_TAG-series.csv.gz"
+EVENTS="$OUT/qa52-$STAMP-$MODE_TAG-events.csv"   # epoch ms: k6 start/end and every fault command
 rm -f "$SUMMARY"
 exec > >(tee -a "$RUN_LOG") 2>&1   # the whole run, fault timeline included
 
@@ -96,10 +112,39 @@ log "QA 5.2 start: ${RATE}/min for ${DURATION} ($([[ "$FAULTS" == 1 ]] && echo "
 # Redact anything secret-looking before it reaches the terminal or the log file.
 redact() { sed -E -u 's/(Bearer )[A-Za-z0-9._-]+/\1<redacted>/g; s/(X-Amz-[A-Za-z-]+=)[^&" ]+/\1<redacted>/g; s/https?:\/\/[^" ]*\?[^" ]*/<url-redacted>/g; s/\+?20(1[0-9]{9})/<phone>/g'; }
 
+now_ms() { date +%s%3N; }
+event() { echo "$1,$2,$3,$4,$5" >>"$EVENTS"; }   # event, planned second, start ms, end ms, ok
+
+# The raw series must never hold a presigned URL: k6's `url` and `error` tags are left out.
+K6_ARGS=(--quiet)
+if [[ "$TIMESERIES" == 1 ]]; then
+  export K6_CSV_TIME_FORMAT=unix_milli
+  K6_ARGS+=(--out "csv=out/$(basename "$SERIES")"
+    --system-tags "proto,subproto,status,method,name,group,check,error_code,tls_version,scenario,service,expected_response")
+fi
+
+# Series + evidence files. Needs VERDICT_TEXT; everything else may be missing after a failed run.
+write_evidence() {
+  [[ "$TIMESERIES" == 1 || "$EVIDENCE" == 1 ]] || return 0
+  local dir="$OUT" args=()
+  [[ "$EVIDENCE" == 0 ]] || dir="$EVIDENCE_DIR"
+  if [[ "$TIMESERIES" == 1 ]]; then
+    uv run --no-project python "$LOAD/qa52_series.py" series --series "$SERIES" --events "$EVENTS" \
+      --out-dir "$dir" --run "qa52-$STAMP-$MODE_TAG" || log "WARN the series was not aggregated"
+  fi
+  if [[ "$EVIDENCE" == 1 ]]; then
+    [[ "$FAULTS" == 0 ]] || args+=(--faults "$KILL_AT,$START_AT,$PAUSE_AT,$UNPAUSE_AT")
+    uv run --no-project python "$LOAD/qa52_series.py" evidence --out-dir "$dir" \
+      --run "qa52-$STAMP-$MODE_TAG" --rate "$RATE" --duration "$DURATION" --summary "$SUMMARY" \
+      --verify "$VERIFY_LOG" --verdict "$VERDICT_TEXT" "${args[@]}" || log "WARN no evidence file written"
+  fi
+}
+
+event k6_start 0 "$(now_ms)" "" 1
 (
   cd "$LOAD"
   SPIKE_RATE="$RATE" DURATION="$DURATION" SUMMARY_PATH="out/qa52-summary.json" \
-    k6 run --quiet qa-5-2-civic-spike.js 2>&1 | redact | tee "$K6_LOG"
+    k6 run "${K6_ARGS[@]}" qa-5-2-civic-spike.js 2>&1 | redact | tee "$K6_LOG"
   exit "${PIPESTATUS[0]}"
 ) &
 K6_PID=$!
@@ -117,27 +162,45 @@ trap restore EXIT
 if [[ "$FAULTS" == 1 ]]; then
   T0=$SECONDS
   at() { local wait=$(( $1 - (SECONDS - T0) )); (( wait > 0 )) && sleep "$wait"; return 0; }
-  at "$KILL_AT";    log "FAULT +${KILL_AT}s: SIGKILL worker";     docker compose kill -s KILL worker >/dev/null 2>&1 || log "WARN kill failed"
-  at "$START_AT";   log "FAULT +${START_AT}s: start worker";      start_worker || log "WARN worker start failed"
-  at "$PAUSE_AT";   log "FAULT +${PAUSE_AT}s: pause postgres";    docker compose pause postgres >/dev/null 2>&1 || log "WARN pause failed"
-  at "$UNPAUSE_AT"; log "FAULT +${UNPAUSE_AT}s: unpause postgres"; docker compose unpause postgres >/dev/null 2>&1 || log "WARN unpause failed"
+  fault() {   # <event> <planned second> <text> <command...>
+    local name="$1" when="$2" text="$3" begin ok=1
+    shift 3
+    at "$when"
+    begin="$(now_ms)"
+    log "FAULT +${when}s: $text"
+    "$@" >/dev/null 2>&1 || { ok=0; log "WARN $text failed"; }
+    event "$name" "$when" "$begin" "$(now_ms)" "$ok"
+  }
+  fault kill "$KILL_AT" "SIGKILL worker" docker compose kill -s KILL worker
+  fault start "$START_AT" "start worker" start_worker
+  fault pause "$PAUSE_AT" "pause postgres" docker compose pause postgres
+  fault unpause "$UNPAUSE_AT" "unpause postgres" docker compose unpause postgres
 fi
 
 K6_RC=0
 wait "$K6_PID" || K6_RC=$?
+event k6_end "" "$(now_ms)" "" 1
 K6_END="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 RUN_END="$(date -u -d '+5 seconds' +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u +%Y-%m-%dT%H:%M:%SZ)"
 log "k6 finished (exit $K6_RC)"
 restore
 
-[[ -s "$SUMMARY" ]] || { echo "QA 5.2: FAIL — k6 wrote no summary (exit $K6_RC)"; exit 1; }
+[[ -s "$SUMMARY" ]] || {
+  VERDICT_TEXT="QA 5.2: FAIL — k6 wrote no summary (exit $K6_RC)"
+  echo "$VERDICT_TEXT"
+  write_evidence
+  exit 1
+}
 json_num() { tr -d '\r\n ' <"$SUMMARY" | grep -o "\"$1\":[^,}]*" | head -n 1 | cut -d: -f2- | tr -d '"'; }
 EXPECTED_202="$(json_num intake_202)"
 REPORTER_ID="$(json_num reporter_id)"
 AVAILABILITY="$(json_num availability_pct)"
 STEP_FAILED="$(json_num step_failed)"
-[[ "$EXPECTED_202" =~ ^[0-9]+$ ]] || die "intake_202 missing from the k6 summary"
-[[ "$REPORTER_ID" =~ ^[0-9a-f-]{36}$ ]] || die "reporter_id missing from the k6 summary"
+if [[ ! "$EXPECTED_202" =~ ^[0-9]+$ || ! "$REPORTER_ID" =~ ^[0-9a-f-]{36}$ ]]; then
+  VERDICT_TEXT="QA 5.2: FAIL — intake_202 or reporter_id missing from the k6 summary (k6 exit $K6_RC)"
+  write_evidence
+  die "intake_202 or reporter_id missing from the k6 summary"
+fi
 
 log "verifier (drain timeout ${DRAIN_TIMEOUT_S:-600} s)"
 VERIFY_RC=0
@@ -151,5 +214,7 @@ if [[ "$K6_RC" == 0 && "$VERIFY_RC" == 0 && -n "$LINE" ]]; then VERDICT=PASS; el
 FINAL_LINE="QA 5.2: $VERDICT — sent=$(field sent) final=$(field final) lost=$(field lost) extra=$(field extra) failed=$(field failed) queued_left=$(field queued_left) dup_tickets=$(field dup_tickets) step_failed=${STEP_FAILED} availability=${AVAILABILITY}% drain_s=$(field drain_s) (k6 exit $K6_RC, verifier exit $VERIFY_RC)"
 echo "$FINAL_LINE" | tee -a "$VERIFY_LOG"
 cp "$SUMMARY" "$OUT/qa52-$STAMP-$MODE_TAG-summary.json"
+VERDICT_TEXT="$FINAL_LINE"
+write_evidence
 log "logs: $(basename "$RUN_LOG"), $(basename "$K6_LOG"), $(basename "$VERIFY_LOG") in tests/load/out/"
 [[ "$VERDICT" == PASS ]]
