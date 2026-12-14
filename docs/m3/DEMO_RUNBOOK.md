@@ -16,7 +16,9 @@ Commands are for **Git Bash** in the repository root unless a step says otherwis
 | Crew phone, or the emulator | the crew presenter | Debug build of the app: Omar |
 | SMS gateway phone (Android, SIM with an SMS bundle) | Moaz | "SMS Gateway for Android" app; sends the OTP codes. Keep it on a charger with the app open |
 
-- Every phone and the laptop join the **same Wi-Fi** (a phone hotspot is safer than a campus network, which often blocks device-to-device traffic). The WebRTC call needs this even for a phone on USB.
+- **Recommended network: the hotspot of the demo phone**, with a strong password that only the team knows. The laptop and every other phone join it. Nobody else can reach the stack, and devices can talk to each other; university Wi-Fi often blocks that. Keep the hotspot phone on a charger, with mobile data on (map tiles, push and SMS gateway need the internet).
+- The WebRTC call needs the laptop and the phone on the same network, even when the phone is also on USB.
+- **The laptop's IP address changes with the network.** On every new network repeat T-1 h step 2: `STORAGE_PUBLIC_ENDPOINT` in `.env`, the address in the app's `demo.json`, then `make demo` and a new app build.
 - Use the dispatcher console **on the demo laptop, at `http://localhost:8080`**. A browser gives the microphone only to `localhost` or HTTPS, so a console opened at `http://<LAN IP>:8080` cannot call.
 
 ## 2. Checklists
@@ -57,7 +59,7 @@ Commands are for **Git Bash** in the repository root unless a step says otherwis
 ### T-1 h
 
 1. Laptop on the charger; sleep, screen lock and Windows Update restarts off; Docker Desktop running; nothing heavy open.
-2. LAN IP: `ipconfig | grep IPv4`. **If it changed**, update `STORAGE_PUBLIC_ENDPOINT` in `.env` and `local/demo.json`, then repeat steps 4 and 5 of T-24 h.
+2. LAN IP: `ipconfig`, the IPv4 address under "Wi-Fi" (ignore VirtualBox, WSL and other virtual adapters). **If it changed**, update `STORAGE_PUBLIC_ENDPOINT` in `.env` and `local/demo.json`, then repeat steps 4 and 5 of T-24 h.
 3. Fresh data, if wanted (section 5), then `make demo` and `make smoke`. Smoke must end with `smoke: done`.
 4. Phones on USB or the emulator: `make android-ports`. Repeat after every reconnect or emulator restart.
 5. **Test OTP SMS:** in the app choose sign-up with a team member's own number. The SMS arrives within about 30 s. (Limit: 5 codes per phone per hour, and 3 requests a minute from one network.)
