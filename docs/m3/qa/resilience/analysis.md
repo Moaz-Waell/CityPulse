@@ -1,24 +1,29 @@
-# Fault injection F1–F4: analysis (P7-02)
+# Fault injection F1–F4: analysis (P7-02, updated by P7-07)
 
-The numbers are from the full `make resilience` run of 2026-12-14, 14:52–15:02 UTC, on a fresh stack. Tables: [`results.md`](results.md) (generated).
+The numbers are from the full `make resilience` run of 2026-12-14, 17:06–17:17 UTC, on a fresh stack, after the civic fix of P7-07. Tables: [`results.md`](results.md) (generated).
 
-**Result: F1, F2 and F4 PASS. F3 FAILS one row:** requests sent before the first `503` took up to 4.15 s; the limit is 4 s. Every request after the first `503` answered within 58 ms, nothing accepted was lost and the system recovered. The run was not repeated to get a pass.
+**Result: F1, F2, F3 and F4 PASS.** F3 had failed in P7-02 and found a real defect in civic: intake failed too slowly when Redis was gone. P7-07 fixed the code; the F3 test and its limits are unchanged. This is the only full run made with the fix.
 
 | | |
 |---|---|
-| Commit | `e0ea6c4` (also in each raw JSON file and on each graph) |
-| Command | `printf 'reset\n' \| make resilience` (exit 2) |
+| Commit | `7950c4d` (also in each raw JSON file and on each graph) |
+| Command | `printf 'reset\n' \| make resilience` (exit 0) |
 | Laptop | Backup demo laptop: Intel i7-1265U, 32 GB RAM, Windows 11 Pro |
 | Docker | Engine 29.10.1, Compose 5.8.1, limits 4 CPU / 7.8 GiB, `docker compose up` defaults |
 | Graphs | `uv run --with matplotlib python tests/resilience/plot_resilience.py` |
 
-An earlier full run of the same day (files stamped `20261214T1429`–`1434`, commit `a1fbcbb`) used the old F3 stimulus. F1, F2 and F4 passed there too; its F3 failed because no `503` occurred (see F3). Files from before P7-02 do not name their commit.
+Two earlier full runs of the same day stay in this folder. F1, F2 and F4 passed in both; F3 failed in both:
+
+- files `20261214T1429`–`1434`, commit `a1fbcbb`: old F3 stimulus, no `503` occurred;
+- files `20261214T1452`–`1457`, commit `e0ea6c4`: F3 as it is now, before the civic fix (see F3).
+
+Files from before P7-02 do not name their commit.
 
 ## F1 — Worker crash: PASS
 
 - **Stimulus:** `SIGKILL` the worker after 20 of 50 reports, start it again 10 s later.
 - **Expected:** every report ends `ACCEPTED` or `MERGED`, drained within 120 s of the restart.
-- **Measured:** 50 × `202` (p95 52.9 ms), 0 lost, 45 tickets + 5 merges, drained 2.4 s after the restart.
+- **Measured:** 50 × `202` (p95 54.0 ms), 0 lost, 45 tickets + 5 merges, drained 2.4 s after the restart.
 - **Why:** queue-based load levelling (ADR-002, ADR-003). The API needs only Redis; the worker acknowledges after the commit.
 - **Limit:** the killed worker held no entry, so the 60–90 s redelivery path did not run here. F4 shows redelivery.
 - **Graph:** [`f1-drain.png`](graphs/f1-drain.png)
@@ -27,28 +32,45 @@ An earlier full run of the same day (files stamped `20261214T1429`–`1434`, com
 
 - **Stimulus:** pause PostgreSQL for 20 s and send 10 SOS.
 - **Expected:** `201` with p95 < 500 ms, `alert.new` < 1 s, archive complete within 60 s.
-- **Measured:** 10 × `201`, p95 58.7 ms (with 10 values this is the slowest one); 10 of 10 alerts on the console, slowest 59.0 ms; 10 archive rows 0.2 s after the unpause.
+- **Measured:** 10 × `201`, p95 58.5 ms (with 10 values this is the slowest one); 10 of 10 alerts on the console, slowest 58.7 ms; 10 archive rows 0.3 s after the unpause.
 - **Why:** the emergency service keeps live state in Redis and never writes PostgreSQL (D4-6); the worker archives it later from `emergency.archive`. An SOS never waits for the database.
 - **Graph:** [`f2-sos-during-pause.png`](graphs/f2-sos-during-pause.png)
 
-## F3 — Redis outage: FAIL (first answers 4.15 s, limit 4 s)
+## F3 — Redis outage: PASS (FAIL before the fix)
 
 - **Stimulus:** stop Redis, start it again 5 s later, while one report is sent every 0.2 s.
 - **Expected:** requests sent before the first `503` answer within 4 s, every request after it within 1 s, nothing hangs, nothing accepted is lost, recovery within 30 s.
 
-| Row | Measured | Limit | Result |
+| Row | Limit | Before: P7-02, `e0ea6c4` | After: P7-07, `7950c4d` |
 |---|---|---|---|
-| First `503` | 4.63 s after the stop was requested | – | – |
-| Requests sent before it, slowest | **4,153.5 ms** (19 of 28 over 4 s) | 4 s | **FAIL** |
-| Requests sent after it, in time | 44 of 44, slowest 57.7 ms (`503`: 42 of 42; `202`: 2 of 2) | 1 s | PASS |
-| Accepted reports that became final | 9 of 9 | all | PASS |
-| New report `ACCEPTED` after Redis is back | 7.7 s | 30 s | PASS |
-| `alert.new` on the console after Redis is back | 7.4 s | 30 s | PASS |
+| Run | | `f3-20261214T145328Z` **FAIL** | `f3-20261214T170730Z` PASS |
+| First `503`, after the stop was requested | – | 4.63 s | 1.64 s |
+| Requests sent before it, slowest | 4 s | **4,153.5 ms** (19 of 28 over 4 s) | 2,122.1 ms (0 of 13 over 4 s) |
+| Requests sent after it, in time | 1 s | 44 of 44, slowest 57.7 ms | 52 of 52, slowest 61.3 ms (`503`: 24 of 24; `202`: 28 of 28) |
+| Accepted reports that became final | all | 9 of 9 | 35 of 35 |
+| First probe answered `202`, sent after Redis was started | – | 7.36 s | 0.31 s |
+| New report `ACCEPTED` after Redis was started | 30 s | 7.7 s | 1.6 s |
+| `alert.new` on the console after Redis was started | 30 s | 7.4 s | 5.9 s |
 
-- **Measured outage:** stop requested at 0 s, stopped at 0.6 s, start requested at 5.6 s, started at 6.1 s. Redis's own log: gone at 14:53:30.486, ready at 14:53:36.225 (5.7 s).
-- **Cause of the FAIL:** civic tries Redis twice, with a connect timeout of 2 s each (`redis_connect_timeout_s` 2.0, `redis_retries` 1). With the container stopped, each try ran into the full timeout. Two timeouts plus the short pause between them and the normal request time add up to 4.11–4.15 s. The 4 s limit leaves no room for that pause, so a request that runs into both timeouts misses it by 0.1–0.15 s.
-- **Why the `503`s went on after the restart:** every failed request renews the 5 s "Redis is down" memo. The slow requests kept failing until 2.3 s after Redis was started, so intake refused reports until about 7.2 s after the start.
-- **SOS:** the emergency service answered 11 SOS with `503` after the start; the first one accepted was sent 6.5 s after it.
+**Before.** Two defects in civic:
+
+1. It tried Redis twice with a connect timeout of 2 s each (DNS included). Two timeouts plus the pause between them are just over 4 s.
+2. Each slow failure renewed the 5 s "Redis is down" memo, so intake went on refusing for about 7 s after Redis was back. When the memo ran out, ordinary requests tested Redis again and could wait for it.
+
+**The fix (P7-07).** The connect timeout is 1 s, still with one retry. Requests never test Redis while it is marked down. One background `PING` does: the first 5 s after the first failure, the next ones 1 s after each failed one. Failures of old requests no longer count.
+
+**After.** The slowest request met two timeouts of 1 s and the pause: 2.12 s. Measured outage: stop requested at 0 s, stopped at 0.7 s, start requested at 5.8 s, started at 6.4 s. From the logs:
+
+| Time (UTC) | Event |
+|---|---|
+| 17:07:33.211 | Redis gone |
+| 17:07:34.380 | civic marks Redis down |
+| 17:07:39.129 | Redis ready (outage 5.9 s) |
+| 17:07:39.390 | civic: "redis is back", 0.26 s after Redis was ready |
+
+**What this run does not show.** The first background `PING` came just after Redis was ready and succeeded, so no second one was needed. The 1 s repeat is covered by unit tests only. With Redis still down a `PING` fails after up to 0.5 s and the next starts 1 s later, so intake should be back about 1.5 s after Redis at the latest. A short outage is different: the first `PING` waits for the end of the 5 s memo.
+
+- **SOS:** the emergency service answered 10 SOS with `503` after the start. Its own 5 s memo was not changed, so `alert.new` recovered after 5.9 s.
 - **Graph:** [`f3-redis-restart.png`](graphs/f3-redis-restart.png)
 
 ### Why the stimulus changed
@@ -57,7 +79,7 @@ Until P7-02, F3 used `docker compose restart redis`. Its gap (about 0.6 s in the
 
 ### What a trial run showed in addition
 
-One trial of the new script, before its commit and outside the repository (not evidence), failed the *other* limit. Redis refused connections at once there, so the first `503` came after 0.44 s and the first limit held. But the 5 s memo ran out while Redis was still starting: four requests tried Redis again, waited up to 2.15 s and got `202`. So 62 of 66 requests after the first `503` were in time (`503`: 24 of 24, `202`: 38 of 42). Which limit breaks depends on how quickly the connection attempt fails. The committed run shows only the first case.
+One trial of the new script, before its commit and outside the repository (not evidence), failed the *other* limit. Redis refused connections at once there, so the first `503` came after 0.44 s and the first limit held. But the 5 s memo ran out while Redis was still starting: four requests tried Redis again, waited up to 2.15 s and got `202`. So 62 of 66 requests after the first `503` were in time (`503`: 24 of 24, `202`: 38 of 42). Which limit breaks depends on how quickly the connection attempt fails. The P7-02 run shows only the first case. P7-07 removes both: requests no longer test Redis when the memo runs out (unit tests; in the run above 52 of 52 were in time).
 
 ### The F3 limits
 
@@ -67,7 +89,7 @@ Architecture §18 (D-M3-34) accepts up to 4 s for requests sent before civic kno
 
 - **Stimulus:** one `civic.intake` entry that parses and then fails in the database on every delivery.
 - **Expected:** in `.dlq` after 5 deliveries; `make dlq-list` and `make dlq-replay` work; the replayed entry ends in `.dlq` again.
-- **Measured:** dead-lettered after 5 deliveries, 246.3 s after planting; after the replay 5 deliveries again, 267.4 s. A malformed entry went to the DLQ on delivery 1.
+- **Measured:** dead-lettered after 5 deliveries, 269.5 s after planting; after the replay 5 deliveries again, 268.8 s. A malformed entry went to the DLQ on delivery 1.
 - **Why:** at-least-once delivery with `XAUTOCLAIM` and a dead-letter stream (ADR-002, ADR-003): a bad message is set aside and kept for replay.
 - **Graph:** [`f4-dlq.png`](graphs/f4-dlq.png) (the count is read about once a second, so the first point is later than the first delivery)
 
@@ -76,9 +98,11 @@ Architecture §18 (D-M3-34) accepts up to 4 s for requests sent before civic kno
 | Fault | Stimulus | Target | Result | Pass |
 |---|---|---|---|---|
 | F1 Worker crash | `SIGKILL` during 50 reports, restart after 10 s | 0 lost, drain ≤ 120 s | 0 lost, drained in 2.4 s | yes |
-| F2 PostgreSQL pause | 20 s pause, 10 SOS | SOS p95 < 500 ms, `alert.new` < 1 s, archive ≤ 60 s | 58.7 ms, slowest 59.0 ms, 0.2 s | yes |
-| F3 Redis outage | Redis stopped for 5 s, one report per 0.2 s | before the first `503` ≤ 4 s, later answers ≤ 1 s, 0 lost, recovery ≤ 30 s | before: slowest 4.15 s; after: 44 of 44 in time, slowest 58 ms; 0 lost; recovery 7.7 s (report) / 7.4 s (alert) | **no** (4.15 s > 4 s) |
-| F4 Poison message | Entry that fails on every delivery | DLQ after 5 deliveries, replay works | 5 deliveries, 246.3 s; replay 5 deliveries, 267.4 s | yes |
+| F2 PostgreSQL pause | 20 s pause, 10 SOS | SOS p95 < 500 ms, `alert.new` < 1 s, archive ≤ 60 s | 58.5 ms, slowest 58.7 ms, 0.3 s | yes |
+| F3 Redis outage | Redis stopped for 5 s, one report per 0.2 s | before the first `503` ≤ 4 s, later answers ≤ 1 s, 0 lost, recovery ≤ 30 s | before: slowest 2.12 s; after: 52 of 52 in time, slowest 61 ms; 0 lost; recovery 1.6 s (report) / 5.9 s (alert) | yes |
+| F4 Poison message | Entry that fails on every delivery | DLQ after 5 deliveries, replay works | 5 deliveries, 269.5 s; replay 5 deliveries, 268.8 s | yes |
+
+F3 passes after a fix. The first run at `e0ea6c4` failed (4.15 s before the first `503`, limit 4 s); say so in the PDF.
 
 Graphs: `f1-drain.png`, `f2-sos-during-pause.png`, `f3-redis-restart.png`, `f4-dlq.png`.
 
@@ -86,14 +110,18 @@ Graphs: `f1-drain.png`, `f2-sos-during-pause.png`, `f3-redis-restart.png`, `f4-d
 
 | Number | Value | Unit |
 |---|---|---|
-| S3: SOS `201` p95 with PostgreSQL paused (F2) | 58.7 | ms |
-| S3: slowest `alert.new` with PostgreSQL paused (F2) | 59.0 | ms |
-| S3: archive catch-up after the unpause (F2) | 0.2 | s |
-| Redis: first `503` after the stop was requested (F3) | 4.63 | s |
-| Redis: slowest answer before / after the first `503` (F3) | 4.15 / 0.058 | s |
-| Redis: recovery, new report `ACCEPTED` / `alert.new` (F3) | 7.7 / 7.4 | s |
+| S3: SOS `201` p95 with PostgreSQL paused (F2) | 58.5 | ms |
+| S3: slowest `alert.new` with PostgreSQL paused (F2) | 58.7 | ms |
+| S3: archive catch-up after the unpause (F2) | 0.3 | s |
+| Redis: first `503` after the stop was requested (F3), before / after the fix | 4.63 / 1.64 | s |
+| Redis: slowest answer before the first `503` (F3), before / after the fix | 4.15 / 2.12 | s |
+| Redis: slowest answer after the first `503` (F3), before / after the fix | 0.058 / 0.061 | s |
+| Redis: recovery, new report `ACCEPTED` (F3), before / after the fix | 7.7 / 1.6 | s |
+| Redis: recovery, `alert.new` (F3) | 5.9 | s |
 | DLQ: deliveries before parking, first time / after replay (F4) | 5 / 5 | deliveries |
-| DLQ: time until parked, first time / after replay (F4) | 246.3 / 267.4 | s |
+| DLQ: time until parked, first time / after replay (F4) | 269.5 / 268.8 | s |
 
-- **Risk:** Redis is a single point for both intakes. After an outage of about 6 s, SOS intake stayed refused for up to 6.5 s more and civic intake for about 7 s more. The app shows the direct-dial screen in that time.
-- **Sensitivity point:** civic's 2 s connect timeout × 2 tries sets how long the first requests hang when Redis is gone; the 5 s memo sets how long intake stays refused after Redis is back.
+- **The story:** F3 found a real fail-slow defect that unit tests and a short Redis restart had not shown. The limit was kept, the product was fixed and the same test verified the fix: slowest answer 4.15 s → 2.12 s, reports accepted again 7.7 s → 1.6 s after Redis was back.
+- **Tactics:** timeout, retry once, circuit breaker with a background ping/echo.
+- **Risk:** Redis is a single point for both intakes. SOS intake stayed refused for about 5.9 s after Redis was back, because the emergency service keeps its own 5 s memo. The app shows the direct-dial screen in that time.
+- **Sensitivity point:** civic's 1 s connect timeout × 2 tries sets how long the first requests hang when Redis is gone; the 5 s memo sets the shortest refusal, even for a shorter outage.

@@ -13,7 +13,7 @@ from typing import Any
 from fastapi import FastAPI
 from redis.asyncio import Redis
 from redis.asyncio.retry import Retry
-from redis.backoff import ExponentialBackoff
+from redis.backoff import ExponentialBackoff, NoBackoff
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from citypulse_common.auth import KeySource, jwks_lifespan, set_key_source
@@ -128,8 +128,9 @@ class CivicServices:
 
 def create_redis(settings: Settings) -> Redis:
     """Fail fast: short timeouts and one retry (redis-py 8 retries 10 times by default), so a
-    stopped Redis gives ``503 INTAKE_UNAVAILABLE`` in seconds, not a hanging request. DNS is
-    resolved in the executor so a timed-out connect leaves no unread future (P3-06)."""
+    stopped Redis gives ``503 INTAKE_UNAVAILABLE`` in about 2 s (2 tries x 1 s), not a hanging
+    request. DNS is resolved in the executor so a timed-out connect leaves no unread future
+    (P3-06)."""
     return Redis.from_url(
         settings.redis_url(),
         connection_class=ExecutorResolvedConnection,
@@ -138,6 +139,21 @@ def create_redis(settings: Settings) -> Redis:
         socket_connect_timeout=settings.redis_connect_timeout_s,
         retry=Retry(ExponentialBackoff(cap=0.2, base=0.05), settings.redis_retries),
     )
+
+
+async def ping_redis(settings: Settings) -> None:
+    """The probe of :class:`RedisHealth`: one ``PING`` on a connection of its own, no retry."""
+    client = Redis.from_url(
+        settings.redis_url(),
+        connection_class=ExecutorResolvedConnection,
+        socket_timeout=settings.redis_probe_timeout_s,
+        socket_connect_timeout=settings.redis_probe_timeout_s,
+        retry=Retry(NoBackoff(), 0),
+    )
+    try:
+        await client.ping()
+    finally:
+        await client.aclose()
 
 
 async def build_services(
@@ -155,7 +171,11 @@ async def build_services(
     )
     cache = redis or create_redis(settings)
     # One "Redis down" memo shared by the intake script and the category cache (P3-06).
-    redis_health = RedisHealth(settings.redis_down_memo_s)
+    redis_health = RedisHealth(
+        settings.redis_down_memo_s,
+        probe=lambda: ping_redis(settings),  # P7-07: no request tests a stopped Redis
+        probe_every_s=settings.redis_probe_every_s,
+    )
     queue = RedisIntakeQueue(cache, health=redis_health)
     await queue.load()
     admin_config = SqlAdminConfig(db)  # P6-01
@@ -178,6 +198,7 @@ async def build_services(
     feedback_uow = SqlUnitOfWork(db, SqlFeedbackTx)
 
     async def close() -> None:
+        await redis_health.aclose()  # first: the probe must not outlive the clients
         if owned_redis:
             await cache.aclose()
         if owned_engine:

@@ -1,0 +1,7 @@
+event,planned_s,start_s,end_s,ok
+k6_start,0,0.0,,1
+kill,60,60.07,60.65,1
+start,90,89.71,90.38,1
+pause,100,99.44,99.86,1
+unpause,170,169.91,170.36,1
+k6_end,,300.98,,1
