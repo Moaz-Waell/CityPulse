@@ -77,7 +77,7 @@ $ grep -rnE '<AC5 pattern>' docs/m3/qa/qa53 docs/m3/DEMO_RUNBOOK.md docs/m3/repo
 CLEAN
 ```
 
-**PR CI:** on `61cda50` (all code commits): `backend` ✅ (5 min 34 s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. `web`, `mobile` and `tokens` did not run (no files of theirs changed). The outside app Graphify was skipped. The last push adds only this report.
+**PR CI:** on `61cda50` (all code commits): `backend` ✅ (5 min 34 s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. `web`, `mobile` and `tokens` did not run (no files of theirs changed). The outside app Graphify was skipped. Again on `97a3a2f` (report commits only): `backend` ✅ (5 min 36 s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. The last push adds only this line.
 
 ### 4b. Live checks on the demo stack (15 December 2026, Moaz's laptop)
 All local data was deleted first (`docker compose down -v`), so no old SMS job could be sent.
