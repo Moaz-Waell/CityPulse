@@ -910,16 +910,88 @@ Phase 6 merged to `dev` as P6-01 (#62, live-check docs #63) → P6-03 (#64) → 
 ### 21.6 Phase 6 follow-ups
 | # | Item | Source | Taken by |
 |---|---|---|---|
-| 1 | Console login converts Arabic-Indic / Persian digits (today `401`); one shared `shared/lib/digits.ts` used by login, admin-staff, set-password | P6-06 §6 #2 | P7 polish |
-| 2 | Gateway `Retry-After` on `429` / `503` and `trace_id` in Nginx problem bodies; remove the 3 xfails | P6-04 | P7 polish |
-| 3 | Six operations document FastAPI's default `422` instead of problem+json (runtime already correct or unreachable); fix the OpenAPI docs, remove the xfails | P6-04 | P7 polish |
-| 4 | `tests/resilience` F3 bound → §18 rule: requests sent before civic detects Redis is down may take up to 4 s to answer `503 INTAKE_UNAVAILABLE`; once the first `503` is returned, every later request answers within 1 s. Nothing may hang. The P7 script measures the 1 s bound after the first `503` and records the slow requests before it | D-M3-34 | P7 polish |
-| 5 | Civic map page `h-96` (0 px below `xl`) and its table showing API category names instead of `categoryLabel` | P6-02 review | P7 polish (before the demo) |
-| 6 | Console `ready` frame to close the `GET /active` registration window | P6-07 §9 | P7 candidate / M4 risk |
-| 7 | Track sockets follow the feed-loss rule (citizen app can miss a status frame in the gap) | P6-07 §6 | P7 candidate |
+| 1 | Console login converts Arabic-Indic / Persian digits (today `401`); one shared `shared/lib/digits.ts` used by login, admin-staff, set-password | P6-06 §6 #2 | **P7-04** |
+| 2 | Gateway `Retry-After` on `429` / `503` and `trace_id` in Nginx problem bodies; remove the 3 xfails | P6-04 | **P7-01** |
+| 3 | Six operations document FastAPI's default `422` instead of problem+json (runtime already correct or unreachable); fix the OpenAPI docs, remove the xfails | P6-04 | **P7-01** |
+| 4 | `tests/resilience` F3 bound → §18 rule: requests sent before civic detects Redis is down may take up to 4 s to answer `503 INTAKE_UNAVAILABLE`; once the first `503` is returned, every later request answers within 1 s. Nothing may hang. The P7 script measures the 1 s bound after the first `503` and records the slow requests before it | D-M3-34 | **P7-02** |
+| 5 | Civic map page `h-96` (0 px below `xl`) and its table showing API category names instead of `categoryLabel` | P6-02 review | **P7-04** (before the demo) |
+| 6 | Console `ready` frame to close the `GET /active` registration window | P6-07 §9 | M4 debt + risk (D-M3-35: no protocol change after the freeze) |
+| 7 | Track sockets follow the feed-loss rule (citizen app can miss a status frame in the gap) | P6-07 §6 | M4 debt + risk (D-M3-35) |
 | 8 | Move the copied admin helpers (`ActiveSwitch`, `ConfirmDialog`, `FormBits`) to `shared/ui` | P6-06 | M4 debt |
-| 9 | `make help` hides targets with digits (`e2e`) | P6-05 §10 | P7 polish |
+| 9 | `make help` hides targets with digits (`e2e`) | P6-05 §10 | **P7-01** |
 | 10 | English zone / crew / department names in the Arabic console; duplicate open-disputes request | P6-02 review | M4 debt |
-| 11 | OpenFreeMap tile gaps | P6-02 review | P7-01 runbook |
+| 11 | OpenFreeMap tile gaps | P6-02 review | **P7-01** runbook |
 | 12 | Per-service MinIO users; `otp_attempts` phone retention | P6-04 | M4 debt |
 | 13 | Four unexplained one-off failures in one full P6-04 run (named in its report); reopen if any recurs | P6-04 §5 | watch |
+
+---
+
+## 22. Phase 7 evidence & release contract (kickoff, 2026-12-14 — D-M3-35)
+
+Phase 7 turns the built system into M3 evidence and a release. **No new table, column, enum, endpoint, state, error code, stream or WebSocket frame.** Product code changes only for the polish items in §22.9. Test tooling, scripts, docs and one local-only identity CLI subcommand (§22.3) are added.
+
+### 22.1 Team and order
+Only **Moaz** and **Shahd** take Phase 7 tasks (D-M3-35). Two lanes run in parallel, one task at a time per laptop:
+
+| Lane | Laptop | Order | Reviewer of the lane's PRs |
+|---|---|---|---|
+| Moaz | demo laptop (Windows 11, 32 GB) + the Mac for P7-06 | P7-01 → P7-03 → P7-06 (optional) | Shahd |
+| Shahd | backup demo laptop (Windows 11, 32 GB, `citypulse_pixel`) | P7-02 → P7-04 → P7-05 | Moaz |
+
+Merge order on `dev`: P7-01 and P7-02 in any order → P7-04 (after P7-01: regenerated API types) → P7-03 → P7-05 last → P7-06 when the Mac is free.
+
+### 22.2 Evidence contract (every QA task)
+- **Folder per scenario:** `docs/m3/qa/<folder>/` — `qa51/`, `qa52/`, `resilience/` (exists), `qa53/` (exists), `qa54/`, `qa55/`, `web-e2e/`, `mobile-e2e/`, `clean-clone/`, `ios/`. Each holds `results.md` (written by the agent), `runs.md` when a script generates the per-run tables (the existing generated `resilience/results.md` and `qa53/results.md` stay; their analysis goes in `analysis.md`), one raw JSON per run (`<scenario>-<UTC stamp>.json`), small aggregated CSVs, and `graphs/*.png`. The index `docs/m3/qa/README.md` is written by P7-05.
+- **`results.md` layout:** (1) run header — date and time (UTC), `git rev-parse --short HEAD`, laptop (CPU, RAM, OS), Docker Desktop CPU/RAM limits, stack mode (`docker compose up` defaults or `make demo`), exact command, tool versions (k6, Playwright, Flutter); (2) the scenario in the six M1 parts (source, stimulus, artifact, environment, response, response measure, from SAD Tables 3.7, 3.8 and 6.1); (3) method; (4) results table `Measure | Target | Measured | Pass`; (5) graphs with one-line captions; (6) interpretation — what the numbers show, which tactic/ADR explains them, limits and threats to validity; (7) **"For the M3 PDF"** — a ready table (scenario, method, stimulus, measure, target, result, pass) and the graph file names; (8) **"For M4 (ATAM)"** — the numbers the ATAM draft waits for (§7 of the draft: SOS p95, `alert.new` p95, QA 5.2 lost/availability, time-to-visible, restarts, first-try rate, analytics p95, time-to-healthy), each with its unit.
+- **Graphs** are generated by a committed script from committed data (never drawn by hand or edited): PNG, 1600 × 900, title, axis labels with units, the target drawn as a labelled line, fault windows as shaded bands, colour-blind-safe colours, no 3D or pie charts. Scripts run with `uv run --with matplotlib python <script>` so no lockfile changes.
+- **Never in evidence:** tokens, phone numbers, presigned URLs, stream payloads, National ID numbers, face photos, real names of test users (QA 5.4 uses P1..Pn). Scripts redact before writing; reviewers grep for `+20`, `eyJ`, `X-Amz-` before merging.
+- **Repeat rule:** a measured claim comes from ≥ 3 runs (QA 5.4: ≥ 5 sessions) unless the task says otherwise; report every run, failed ones included, and say which run the PDF quotes.
+
+### 22.3 QA 5.1 — SOS receipt and console alert (P7-01)
+- **Tool:** k6 sends `POST /api/emergency/sos` (panic `UNCLASSIFIED`, < 10 KB, fresh `Idempotency-Key`) through the gateway at a constant arrival rate, then `POST /{id}/cancel` after ~2 s so each citizen has one active alert at a time. A console listener (Python, reusing `backend/tests/e2e/client.py`) keeps **two** dispatcher sockets (Dina, Karim) open and records `alert.new` arrival per alert id. A verifier joins both on `emergency_id`. Same host, wall clock in ms.
+- **Load users:** `python -m identity.cli load-citizens --count N` upserts CITIZEN / `UNVERIFIED` users with ids `7c1a0000-0000-4000-9000-<12 hex>` and phones `+2010900<5 digits>`, password = `SEED_USER_PASSWORD`. It refuses to run when `APP_ENV=demo`, is never part of the seed manifest, and the users disappear with `make reset`. k6 logs them in during setup within the gateway login limit (10/min, burst 5).
+- **Runs:** **R1 normal** — 2 SOS/s for 3 min with 20 load citizens, nothing else running; **R2 busy** — the same while `make load-qa52 ARGS="--rate 300 --duration 5m --no-faults"` runs (shows ADR-001: civic load does not slow SOS). Three runs each.
+- **Measures:** SOS `201` p50/p95/p99/max (**p95 < 500 ms**); `alert.new` latency per console = frame arrival − SOS send (**p95 < 1 s**); missing alerts (a `201` not seen on a console within 5 s) **= 0**; non-`201` answers (other than a documented `200` re-attach) **= 0**.
+- **Analytics probe (M4 #9):** 30 sequential requests to each of `GET /api/civic/analytics/heatmap`, `/response-times`, `/crew-ratings` as Mona after the runs; p50/p95 per endpoint.
+
+### 22.4 QA 5.2 and fault injection (P7-02)
+- **Official runs:** each from `printf 'reset\n' | make reset`, then `make load-qa52 ARGS="--rate 300 --duration 5m --faults 60,90,100,170"` × 3, plus one `--no-faults` baseline. Pass = the existing verdict (`lost=0`, `failed=0`, `queued_left=0`, `dup_tickets=0`, availability ≥ 99.9 %, k6 thresholds).
+- **Time series:** `run-qa52.sh --timeseries` keeps k6's per-request output in `tests/load/out/` (gitignored) and an aggregator writes 5 s buckets to `docs/m3/qa/qa52/qa52-<stamp>-series.csv` (sent, `202`, non-`202`, intake p50/p95/max).
+- **Graphs:** requests per 5 s and non-`202` count with the four fault times shaded; intake latency p50/p95 per 5 s with the 500 ms line; queued → final time distribution; the three official runs side by side (lost, availability, p95, drain).
+- **Resilience:** `tests/resilience` F3 follows §18 (§21.6 #4): the first `503 INTAKE_UNAVAILABLE` ≤ 4 s, every request after the first `503` ≤ 1 s, nothing hangs; then a full `make resilience` and one graph per scenario.
+
+### 22.5 QA 5.5 and QA 5.4 (P7-03)
+- **QA 5.5 protocol:** `make reset` → `make load-qa52 ARGS="--rate 300 --duration 10m --no-faults"` → at about +60 s a **person** (manager role, stopwatch on screen) uses the console only: department **Park Maintenance** (`PARK_MAINT`), category **Damaged playground equipment** (`PLAYGROUND_DAMAGE`, SLA 72 h) under it, crew **Park Maintenance Crew 1**, member Tarek. An observer script (`make qa55`) polls the API as Mona and as citizen Nour, timestamps when each object appears, sends one report in the new category as soon as Nour's `GET /categories` shows it, and records every container's `RestartCount` and `State.StartedAt` before and after. Nobody runs a `docker compose` command during the exercise except the load. ×2 runs.
+- **QA 5.5 measures:** human time from start to the member added (**< 2 h**); category visible to the citizen after its creation (**≤ 60 s**, D5-2 cache TTL, plus the poll interval); the report in the new category `ACCEPTED`; **container restarts = 0**; intake availability during the exercise ≥ 99.9 % and intake p95 before / during / after.
+- **QA 5.4 protocol:** facilitated sessions (target 8, minimum 5) on the demo stack: each tester signs up with a phone number they are given, reads the OTP from the facilitator (console provider) or receives it from the SMS gateway phone, pins an address, scans their own synthetic demo card (`make_demo_card.py --face`, output only in `local/`, deleted after the session) and takes the blink selfie. Testers are named P1..Pn; consent line read before the session.
+- **QA 5.4 measures (from `identity_db`, read-only, `make qa54-stats`):** sign-up duration = first OTP request → first KYC submission (**< 3 min**), KYC decision time (submission → decision), **first-try rate = first KYC record `VERIFIED` (target ≥ 85 %)**, rejection reasons; plus the facilitator's stopwatch and a 1–7 ease score per tester. Small-sample limits stated in the interpretation.
+
+### 22.6 Web and mobile end-to-end (P7-04, P7-05)
+- **Web:** `@playwright/test` (Chromium) as a web devDependency; specs in `frontend/web/e2e/`, config `frontend/web/playwright.config.ts`, `npm run test:e2e` against the gateway (`http://localhost:8080`, console rebuilt into the gateway image). Not part of Vitest or web CI. One worker, serial. Logins stay within the gateway login limit; the web refresh token lives in `sessionStorage` (§13), which Playwright's `storageState` does not keep. Results and PDF screenshots in `docs/m3/qa/web-e2e/`.
+- **Mobile:** `frontend/mobile/integration_test/` — civic report (Sara) and SOS (Ali) against the live stack on the emulator after `make android-ports`; onboarding on in-process fakes (no live OTP). Run with `flutter test integration_test/<file> -d <emulator> --dart-define-from-file=env/local.json`. Not part of mobile CI (needs an emulator); `flutter analyze` covers the files. Results in `docs/m3/qa/mobile-e2e/`.
+
+### 22.7 Docs, diagrams and runbooks
+- **`README.md` (root, P7-05):** what CityPulse is, architecture summary (containers, styles, tactics with ADR links), quick start (one command), demo credentials (seed accounts and the local `SEED_USER_PASSWORD` default), repository map, how to run every test suite, QA evidence index, design changes (ADR-010..014), team and how contributions are shown (`git shortlog -sne`), known limits.
+- **`docs/m3/CONFORMANCE.md` (P7-05):** every C4 container and Level 3 component (SAD Tables 3.2, 3.4–3.6) → package / module / folder → the rule that guards it (import-linter contract, ESLint boundaries, `tool/check_layers.sh`, CI job, contract test, role matrix); erosion-prevention section; `tests/conformance/check_conformance.py` fails if a listed path or rule file is missing.
+- **Diagrams (P7-05):** `c4-level1-context`, `c4-level2-container`, `c4-level3-emergency`, `c4-level3-identity`, `deployment.mmd`, `seq-ekyc-onboarding.puml`, `seq-sos-live-tracking.puml` updated to ADR-011..014 (no Twilio, Mapbox or cloud VM; WebRTC call with WebSocket signalling, SMS gateway phone, OpenFreeMap + Nominatim, presenter laptop, digit classifier); ERDs refreshed from the migrations; PNGs re-rendered into `docs/diagrams/png/`. Project diagram rules apply (C4 labels, legends, no crossing lines or overlapping labels).
+- **`docs/m3/DEMO_RUNBOOK.md` (P7-01):** set-up and fallbacks. **`docs/m3/DEMO_SCRIPT.md` (P7-04):** the storyline, who clicks what, what to say. They link each other.
+- **ADR files:** `docs/adr/` is protected; P7-05 checks it against §6 and the design-change log and proposes fixes in its report §9; the Phase 7 wrap-up applies them.
+
+### 22.8 Gate G8 and release
+G8 passes when: P7-01..P7-05 are merged (P7-06 optional); `docs/m3/qa/` holds results for QA 5.1, 5.2 (+ F1–F4), 5.3 (re-run after P7-01), 5.4 and 5.5 plus web and mobile E2E; the clean clone worked on both laptops (Moaz with `make demo` in P7-01, Shahd following only the README in P7-05); the Phase 7 wrap-up docs PR is merged. Then `dev` → `main` with a merge commit, tag `m3-phase-7`, and tag **`m3-submission`** on the same commit (only after `git log -1` on `main` shows the merge).
+
+### 22.9 Polish items taken in Phase 7
+| Item | Source | Task |
+|---|---|---|
+| Arabic-Indic / Persian digits on console login, staff, set-password | §21.6 #1 | P7-04 |
+| Gateway `Retry-After` on `429` / `503`, `trace_id` in gateway problem bodies | §21.6 #2 | P7-01 |
+| OpenAPI `422` docs for six operations | §21.6 #3 | P7-01 |
+| `tests/resilience` F3 bound → §18 rule | §21.6 #4 | P7-02 |
+| Civic map height below `xl`, table `categoryLabel` | §21.6 #5 | P7-04 |
+| `make help` shows targets with digits | §21.6 #9 | P7-01 |
+| OpenFreeMap tile gaps, notification permission on the demo device | §21.6 #11, §20.10 #8 | P7-01 runbook |
+| `kyc_status_screen` push filter → `event.isKyc` | §20.10 #2 | P7-05 |
+| OTP "resend allowed at" absolute time | §16 (P2-04 §6 #5) | P7-05 |
+| ERD refresh + `severity DEFAULT 'MEDIUM'` | §14 (P1-01 §8) | P7-05 |
+
+Not taken (M4 debt and risk, D-M3-35): console `ready` frame (§21.6 #6), track sockets on feed loss (§21.6 #7), and every other §19.13 / §20.10 / §21.6 item marked M4 debt.
