@@ -1,0 +1,116 @@
+{
+  "scenario": "F4",
+  "run": "20261214T143445Z",
+  "title": "Poison message \u2192 DLQ \u2192 replay",
+  "stimulus": "`XADD civic.intake` one valid envelope whose `category_id` is 2^70: it parses, then the category lookup raises on every delivery",
+  "passed": true,
+  "checks": [
+    {
+      "expected": "the first failure is retried, not a FAILED receipt",
+      "measured": "receipt after delivery 1: none",
+      "passed": true
+    },
+    {
+      "expected": "in civic.intake.dlq after 5 deliveries",
+      "measured": "deliveries=5, error=DBAPIError, 244.8 s after planting",
+      "passed": true
+    },
+    {
+      "expected": "`make dlq-list` shows its id and no payload",
+      "measured": "id listed: yes, payload: none",
+      "passed": true
+    },
+    {
+      "expected": "`make dlq-replay id=<id>` puts it back",
+      "measured": "new entry 1797258884532-0",
+      "passed": true
+    },
+    {
+      "expected": "the replayed entry fails again and is back in the DLQ",
+      "measured": "deliveries=5, 267.6 s after the replay",
+      "passed": true
+    },
+    {
+      "expected": "a malformed field (text as `category_id`) instead",
+      "measured": "dead-lettered on delivery 1 (PermanentError)",
+      "passed": null
+    }
+  ],
+  "data": {
+    "receipt_after_delivery_1": "none",
+    "malformed": {
+      "id": "1797258640942-0",
+      "type": "civic.report.submitted",
+      "error": "PermanentError",
+      "deliveries": "1",
+      "failed_at": "2026-12-14T14:30:40.942522Z",
+      "source_id": "1797258640935-0"
+    },
+    "entry": "1797258637394-0",
+    "deliveries": [
+      {
+        "delivery": 1,
+        "at_s": 6.2
+      },
+      {
+        "delivery": 2,
+        "at_s": 63.4
+      },
+      {
+        "delivery": 3,
+        "at_s": 123.9
+      },
+      {
+        "delivery": 4,
+        "at_s": 183.3
+      }
+    ],
+    "dead": {
+      "id": "1797258879946-0",
+      "type": "civic.report.submitted",
+      "error": "DBAPIError",
+      "deliveries": "5",
+      "failed_at": "2026-12-14T14:34:39.946433Z",
+      "source_id": "1797258637394-0"
+    },
+    "dead_after_s": 244.8,
+    "dlq_list": [
+      "docker compose exec -T worker python -m worker.dlq_cli list civic.intake",
+      "1797258640942-0  type=civic.report.submitted  error=PermanentError  deliveries=1  failed_at=2026-12-14T14:30:40.942522Z  source_id=1797258640935-0",
+      "1797258879946-0  type=civic.report.submitted  error=DBAPIError  deliveries=5  failed_at=2026-12-14T14:34:39.946433Z  source_id=1797258637394-0",
+      "2 dead letter(s) in civic.intake.dlq"
+    ],
+    "dlq_replay": [
+      "docker compose exec -T worker python -m worker.dlq_cli replay civic.intake --id 1797258879946-0",
+      "1797258879946-0 -> 1797258884532-0",
+      "1 replayed to civic.intake"
+    ],
+    "replay_deliveries": [
+      {
+        "delivery": 1,
+        "at_s": 1.7
+      },
+      {
+        "delivery": 2,
+        "at_s": 86.3
+      },
+      {
+        "delivery": 3,
+        "at_s": 146.9
+      },
+      {
+        "delivery": 4,
+        "at_s": 206.9
+      }
+    ],
+    "replay_dead": {
+      "id": "1797259149977-0",
+      "type": "civic.report.submitted",
+      "error": "DBAPIError",
+      "deliveries": "5",
+      "failed_at": "2026-12-14T14:39:09.977109Z",
+      "source_id": "1797258884532-0"
+    },
+    "replay_s": 267.6
+  }
+}

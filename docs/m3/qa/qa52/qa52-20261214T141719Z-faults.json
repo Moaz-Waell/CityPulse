@@ -1,0 +1,113 @@
+{
+  "run": {
+    "run": "qa52-20261214T141719Z-faults",
+    "started_at": "2026-12-14T14:17:19Z",
+    "mode": "faults",
+    "commit": "a1fbcbb",
+    "uncommitted_code_changes": false,
+    "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+    "docker": "29.10.1, 4 CPU, 8330457088 bytes",
+    "rate_per_min": 300,
+    "duration": "5m",
+    "faults_planned_s": {
+      "kill": 60,
+      "start": 90,
+      "pause": 100,
+      "unpause": 170
+    },
+    "laptop": "backup demo laptop: i7-1265U, 32 GB RAM, Windows 11"
+  },
+  "verdict": "QA 5.2: PASS — sent=1501 final=1501 lost=0 extra=0 failed=0 queued_left=0 dup_tickets=0 step_failed=0 availability=100% drain_s=-0.4 (k6 exit 0, verifier exit 0)",
+  "passed": true,
+  "summary": {
+    "run_start": "2026-12-14T14:17:21.303Z",
+    "run_end": "2026-12-14T14:22:21.590Z",
+    "reporter_id": "7c1a0000-0000-4000-8000-000000000009",
+    "spike_rate_per_min": 300,
+    "duration": "5m",
+    "intake_202": 1501,
+    "intake_non_202": 0,
+    "step_failed": 0,
+    "post_tickets_failed_rate": 0,
+    "availability_pct": 100,
+    "intake_latency_ms": {
+      "med": 4.0479,
+      "p95": 305.4186,
+      "p99": 307.7873,
+      "max": 315.7664
+    },
+    "idem_replay_ok_rate": 1,
+    "idem_replays": 31,
+    "iterations": 1501,
+    "dropped_iterations": 0,
+    "token_refresh_attempts": 0,
+    "thresholds": {
+      "idem_replay_ok": {
+        "rate>0.999": true
+      },
+      "http_req_failed{name:post_tickets}": {
+        "rate<0.001": true
+      },
+      "intake_latency": {
+        "p(95)<500": true
+      },
+      "http_req_failed{name:upload_urls}": {
+        "rate<0.001": true
+      },
+      "http_req_failed{name:put_media}": {
+        "rate<0.001": true
+      }
+    }
+  },
+  "verifier": {
+    "result": "PASS",
+    "sent": 1501,
+    "found": 1501,
+    "final": 1501,
+    "lost": 0,
+    "extra": 0,
+    "failed": 0,
+    "queued_left": 0,
+    "dup_tickets": 0,
+    "xpending": 0,
+    "dlq_delta": 0,
+    "drain_s": -0.4,
+    "queued_to_final_s": {
+      "med": 0.0,
+      "p95": 55.3,
+      "p99": 66.7,
+      "max": 69.5,
+      "receipts_over_5_s": 488
+    },
+    "receipts": {
+      "ACCEPTED": 1202,
+      "MERGED": 299
+    },
+    "tickets_created": 1202,
+    "checks": {
+      "(a) lost == 0": "PASS",
+      "(b) queued_left == 0": "PASS",
+      "(c) failed == 0": "PASS",
+      "(d) receipts -> tickets": "PASS",
+      "(e) dup open tickets within 30 m == 0": "PASS",
+      "(f) xpending == 0 and dlq unchanged": "PASS"
+    }
+  },
+  "verifier_output": [
+    "receipts in window: 1501 (k6 counted 1501 x 202)",
+    "receipts by status: ACCEPTED=1202, MERGED=299",
+    "tickets created in window: 1202",
+    "accepted->ticket mismatches: 0, merged->missing ticket: 0, final without ticket_id: 0",
+    "xpending: 0, dlq: 0 -> 0",
+    "queued -> final: med 0.0 s, p95 55.3 s, p99 66.7 s, max 69.5 s (488 receipts > 5 s)",
+    "drain: last receipt final -0.4 s after k6 end",
+    "  PASS  (a) lost == 0",
+    "  PASS  (b) queued_left == 0",
+    "  PASS  (c) failed == 0",
+    "  PASS  (d) receipts -> tickets",
+    "  PASS  (e) dup open tickets within 30 m == 0",
+    "  PASS  (f) xpending == 0 and dlq unchanged",
+    "VERIFY result=PASS sent=1501 found=1501 final=1501 lost=0 extra=0 failed=0 queued_left=0 dup_tickets=0 xpending=0 dlq_delta=0 drain_s=-0.4",
+    "QA 5.2: PASS — sent=1501 final=1501 lost=0 extra=0 failed=0 queued_left=0 dup_tickets=0 step_failed=0 availability=100% drain_s=-0.4 (k6 exit 0, verifier exit 0)"
+  ]
+}
