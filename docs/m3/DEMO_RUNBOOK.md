@@ -70,6 +70,8 @@ Commands are for **Git Bash** in the repository root unless a step says otherwis
 9. Pre-load the maps (section 3).
 10. Optional, only if a device cannot join the Wi-Fi: `make tunnel` prints a temporary `https://….trycloudflare.com` address. It carries the API, the WebSockets and the console, **not** photo upload or display (storage has its own port), and it has no uptime promise.
 
+    **Before opening a tunnel, set a private `SEED_USER_PASSWORD` in `.env`** and run `make demo` again (the seed job stores it). The default password is in this public repository and would open every seeded account, Mona's manager account included, to anyone who finds the address. `make demo` does not refuse the default. Stop the tunnel right after use.
+
 ### T-10 min
 
 1. `make smoke` → `smoke: done`.
@@ -113,6 +115,7 @@ Password for all seeded accounts: the local `SEED_USER_PASSWORD` default (`compo
 
   (`make reset` deletes the same data but starts the **development** stack; follow it with `make demo`.)
 - Time needed: see [`qa/clean-clone/results.md`](qa/clean-clone/results.md) for a first build. With images already built, see the note there.
+- **After any load test on this laptop** (`make load-qa51` creates up to 20 extra citizens with the published default password) delete the data as above before `make demo`. `load-citizens` refuses to run on a demo stack, but users it made earlier stay in the volume.
 - Keep `infra/secrets/` as it is while the volumes exist: new database passwords do not match an old volume, and without its KMS key MinIO cannot read the stored ID photos.
 
 ## 6. Failure playbook
