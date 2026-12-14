@@ -1,0 +1,145 @@
+{
+  "run": "20261214T223629Z",
+  "base_url": "http://localhost:8080",
+  "checks": [
+    {
+      "outcome": "PASSED",
+      "group": "Flow",
+      "check": "report, triage, SOS to close, OTP request, e-KYC with the local demo card",
+      "sos": "CLOSED",
+      "otp_request": 202,
+      "kyc_uploads": [
+        200,
+        200,
+        200
+      ],
+      "kyc": "VERIFIED"
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Logs",
+      "check": "every pattern finds a planted leak",
+      "patterns": 7,
+      "missed": 0
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Logs",
+      "check": "`docker compose logs` of 14 services",
+      "lines": 318,
+      "leaks": 0,
+      "where": "none",
+      "console_sms_lines": 1,
+      "app_env": "local"
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Database",
+      "check": "`pg_dump identity_db`: phone numbers only in `users.phone_number` and, by design, `otp_attempts.phone_number`",
+      "seeded_in_users": "11/11",
+      "seeded_elsewhere": 0,
+      "columns": [
+        "otp_attempts.phone_number",
+        "users.phone_number"
+      ],
+      "outside_table_data": 0
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Database",
+      "check": "`pg_dump identity_db`: no National ID digits; `national_id_encrypted` is ciphertext",
+      "kyc": "VERIFIED",
+      "ciphertext_bytes": 42,
+      "decrypts_to_the_number_searched": true,
+      "plaintext_matches": 0,
+      "ascii_digit_rows": 0
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Database",
+      "check": "runtime logins cannot `UPDATE` or `DELETE` the 5 insert-only tables",
+      "permission_denied": "10/10",
+      "rows_written_by_the_services": [
+        6,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Storage",
+      "check": "civic photo in `media`",
+      "expires_s": "900",
+      "presigned": "200",
+      "anonymous": "403 AccessDenied: Access Denied.",
+      "one_signature_character_changed": "403 SignatureDoesNotMatch: The request signature we calculated does not match the signature you provided. Check your key and signing method.",
+      "dated_16_min_ago": "403 AccessDenied: Request has expired"
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Storage",
+      "check": "ID card photo in `kyc-private`",
+      "presigned_put": [
+        200,
+        200,
+        200
+      ],
+      "expires_s": [
+        "900"
+      ],
+      "anonymous": "403 AccessDenied: Access Denied.",
+      "mc_stat_sse": "AES256"
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Gateway",
+      "check": "unknown `/api/*` path",
+      "status": 404,
+      "code": "NOT_FOUND"
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Gateway",
+      "check": "SOS with a 20 KB body",
+      "status": 413,
+      "code": "PAYLOAD_TOO_LARGE"
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Gateway",
+      "check": "login burst",
+      "status": 429,
+      "code": "RATE_LIMITED",
+      "after_requests": 7
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Gateway",
+      "check": "429 carries `Retry-After` (SAD Table 4.9)",
+      "retry_after": "6"
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Gateway",
+      "check": "problem bodies of the gateway carry `trace_id` (SAD §4.7)",
+      "in_body": true,
+      "in_x_request_id_header": true
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Gateway",
+      "check": "`docker compose stop civic`",
+      "status": 503,
+      "code": "SERVICE_UNAVAILABLE",
+      "civic_back": true
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Gateway",
+      "check": "503 carries `Retry-After` (SAD Table 4.9)",
+      "retry_after": "5"
+    }
+  ]
+}

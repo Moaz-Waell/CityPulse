@@ -1,0 +1,90 @@
+{
+  "run": "20261214T223508Z",
+  "base_url": "http://localhost:8080",
+  "checks": [
+    {
+      "outcome": "FAILED",
+      "check": "::test_flows_ran"
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Logs",
+      "check": "every pattern finds a planted leak",
+      "patterns": 7,
+      "missed": 0
+    },
+    {
+      "outcome": "FAILED",
+      "check": "::test_logs_hold_no_secret"
+    },
+    {
+      "outcome": "FAILED",
+      "check": "::test_dump_holds_phones_only_where_designed"
+    },
+    {
+      "outcome": "FAILED",
+      "check": "::test_dump_holds_no_national_id"
+    },
+    {
+      "outcome": "FAILED",
+      "check": "::test_audit_and_history_are_insert_only"
+    },
+    {
+      "outcome": "FAILED",
+      "check": "::test_media_needs_a_valid_fresh_signature"
+    },
+    {
+      "outcome": "FAILED",
+      "check": "::test_kyc_bucket_is_private_and_encrypted"
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Gateway",
+      "check": "unknown `/api/*` path",
+      "status": 404,
+      "code": "NOT_FOUND"
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Gateway",
+      "check": "SOS with a 20 KB body",
+      "status": 413,
+      "code": "PAYLOAD_TOO_LARGE"
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Gateway",
+      "check": "login burst",
+      "status": 429,
+      "code": "RATE_LIMITED",
+      "after_requests": 6
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Gateway",
+      "check": "429 carries `Retry-After` (SAD Table 4.9)",
+      "retry_after": "6"
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Gateway",
+      "check": "problem bodies of the gateway carry `trace_id` (SAD §4.7)",
+      "in_body": true,
+      "in_x_request_id_header": true
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Gateway",
+      "check": "`docker compose stop civic`",
+      "status": 503,
+      "code": "SERVICE_UNAVAILABLE",
+      "civic_back": true
+    },
+    {
+      "outcome": "PASSED",
+      "group": "Gateway",
+      "check": "503 carries `Retry-After` (SAD Table 4.9)",
+      "retry_after": "5"
+    }
+  ]
+}

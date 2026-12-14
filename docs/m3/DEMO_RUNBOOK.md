@@ -35,10 +35,9 @@ Commands are for **Git Bash** in the repository root unless a step says otherwis
    | `SMS_GATEWAY_URL`, `SMS_GATEWAY_USERNAME`, `SMS_GATEWAY_PASSWORD` | from the SMS gateway app |
    | `NOMINATIM_CONTACT_EMAIL` | the team contact address |
    | `STORAGE_PUBLIC_ENDPOINT` | `http://<LAN IP>:9000` for phones on Wi-Fi, or `http://localhost:9000` when every phone is on USB |
+   | `SEED_USER_PASSWORD` | a private value, **always required** (section 5) |
 
-   | `SEED_USER_PASSWORD` | a private value. **Required whenever the network is shared** (university Wi-Fi counts) and before any tunnel |
-
-   Why: the default password is in this public repository. `make demo` does not refuse it, and the gateway answers everyone on the same network, so anyone there could sign in to every seeded account, Mona's manager account included. Only a hotspot that nobody else can join may keep the default. Set the value before `make demo`; after a change run `make demo` again (the seed job stores it). Tell the presenters in person, never in a chat or on a slide.
+   Without a private `SEED_USER_PASSWORD`, `make demo` and `make tunnel` refuse to start. Section 5 says why and how to choose it.
 
    Leave `APP_ENV`, `SMS_PROVIDER`, `VOICE_PROVIDER` and `PUSH_PROVIDER` alone: `make demo` sets them.
 4. Build and start: `make demo`, then `make smoke`.
@@ -77,7 +76,7 @@ Commands are for **Git Bash** in the repository root unless a step says otherwis
 9. Pre-load the maps (section 3).
 10. Optional, only if a device cannot join the Wi-Fi: `make tunnel` prints a temporary `https://….trycloudflare.com` address. It carries the API, the WebSockets and the console, **not** photo upload or display (storage has its own port), and it has no uptime promise.
 
-    A tunnel needs the private `SEED_USER_PASSWORD` of T-24 h step 3: its address is open to the whole internet. Stop the tunnel right after use.
+    Its address is open to the whole internet, so `make tunnel` also refuses without a private `SEED_USER_PASSWORD`. Stop the tunnel right after use.
 
 ### T-10 min
 
@@ -97,7 +96,7 @@ Tiles come from a free public service without an uptime promise. Now and then a 
 
 ## 4. Accounts
 
-Password for all seeded accounts: the private `SEED_USER_PASSWORD` from `.env` (T-24 h step 3). Without one it is the public default in `compose.yaml`, which is acceptable only on a network nobody else can join. Phone numbers (the login names) are in `infra/seed/seed_manifest.json`; keep them off the slides.
+Password for all seeded accounts: the private `SEED_USER_PASSWORD` from `.env` (section 5). Phone numbers (the login names) are in `infra/seed/seed_manifest.json`; keep them off the slides.
 
 | Name | Role | Used for |
 |---|---|---|
@@ -112,6 +111,10 @@ Password for all seeded accounts: the private `SEED_USER_PASSWORD` from `.env` (
 
 ## 5. Data
 
+- **A private `SEED_USER_PASSWORD` in `.env` is required for `make demo`, on every network.** The default is in this public repository, and the gateway answers everyone on the same network, so anyone there could sign in to every seeded account, Mona's manager account included. `make demo` refuses an empty or default value, and so does the seed job.
+  - 8 characters or more with a letter and a digit (the seed job refuses less, and nobody can then sign in), and **no `$`**: Docker Compose would expand it and could print part of the password in a warning.
+  - Keep it in the offline secrets file and use the **same value on the backup laptop**. Tell the presenters in person, never in a chat or on a slide.
+  - After a change run `make demo` again: the seed job stores it.
 - `make demo` migrates and seeds on every start, and keeps existing data. The seed is idempotent.
 - Reset when old test tickets or alerts would confuse the audience: the evening before, or at T-1 h at the latest. Never in the last 30 minutes.
 
@@ -122,8 +125,9 @@ Password for all seeded accounts: the private `SEED_USER_PASSWORD` from `.env` (
 
   (`make reset` deletes the same data but starts the **development** stack; follow it with `make demo`.)
 - Time needed: see [`qa/clean-clone/results.md`](qa/clean-clone/results.md) for a first build. With images already built, see the note there.
-- **After any load test on this laptop** (`make load-qa51` creates up to 20 extra citizens with the published default password) delete the data as above before `make demo`. `load-citizens` refuses to run on a demo stack, but users it made earlier stay in the volume.
-- **Never run `make security`, `make e2e`, `make resilience` or a load test against the demo stack.** `make security` requests an OTP for a spare number; with the SMS gateway on, that is a real message to a stranger. For the same reason do not request codes for the seeded accounts.
+- **After any load test on this laptop** delete the data as above before `make demo`: `make load-qa51` creates up to 20 extra citizens, with the password the local stack had then (the public default, unless `.env` has a private one). They stay in the volume.
+- **The test targets refuse to run on the demo stack:** `make security`, `e2e`, `resilience`, `probe-analytics` and the two load tests stop before they send anything when the running worker does not use the console SMS provider in a local environment. Started directly, without `make`, the scripts have no such check. Do not request codes for the seeded accounts in the app: their numbers are placeholders, and with the SMS gateway on the code could reach a stranger.
+- **After the demo, set `STORAGE_PUBLIC_ENDPOINT` back to `http://localhost:9000` in `.env` before running any test target**, and start the local stack again (`make down`, then `make up`). With the LAN address the tests that upload or open photos fail.
 - Keep `infra/secrets/` as it is while the volumes exist: new database passwords do not match an old volume, and without its KMS key MinIO cannot read the stored ID photos.
 
 ## 6. Failure playbook
