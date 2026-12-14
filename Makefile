@@ -5,10 +5,10 @@ SHELL := bash
 .DEFAULT_GOAL := help
 S := infra/scripts
 
-.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration load-qa52 e2e resilience dlq-list dlq-replay contract security
+.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration load-qa52 e2e resilience dlq-list dlq-replay contract security load-qa51 probe-analytics
 
 help: ## List targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
 
 keys: ## Generate secrets into infra/secrets/ (keeps existing; FORCE=1 regenerates)
 	bash $(S)/gen-keys.sh $(if $(FORCE),--force,)
@@ -96,3 +96,10 @@ contract: ## SAD route table vs OpenAPI + role matrix over every route (no Docke
 # The stack must be up (make up); best right after make reset. Evidence: docs/m3/qa/qa53/.
 security: ## QA 5.3 live checks: storage, logs, database dump, gateway errors (running stack)
 	cd backend && CP_BASE_URL="$${CP_BASE_URL:-http://localhost:8080}" uv run pytest -c pyproject.toml --rootdir . ../tests/security/qa53_live.py -q -m live
+
+# The stack must be up, the laptop quiet (CLAUDE.md §17). Evidence: docs/m3/qa/qa51/.
+load-qa51: ## QA 5.1 SOS load, two consoles, verdict: make load-qa51 ARGS="--mode normal|busy"
+	bash tests/load/run-qa51.sh $(ARGS)
+
+probe-analytics: ## Latency of the three analytics endpoints, 30 requests each (running stack)
+	uv run --project backend python tests/load/analytics_probe.py

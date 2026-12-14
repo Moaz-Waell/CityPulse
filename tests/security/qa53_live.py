@@ -533,7 +533,6 @@ def test_gateway_429(stack: StackClient, record: Any) -> None:
     _assert_problem(answer, (429,), "RATE_LIMITED")
 
 
-@pytest.mark.xfail(strict=True, reason="P0-01: the gateway sends no Retry-After on 429 (report §6)")
 def test_gateway_429_says_when_to_retry(stack: StackClient, record: Any) -> None:
     _, answer = _login_burst(stack)
     header = answer.headers.get("Retry-After")
@@ -541,7 +540,6 @@ def test_gateway_429_says_when_to_retry(stack: StackClient, record: Any) -> None
     assert header is not None
 
 
-@pytest.mark.xfail(strict=True, reason="P0-01: gateway problem bodies have no trace_id (report §6)")
 def test_gateway_problem_names_the_trace(stack: StackClient, record: Any) -> None:
     answer = httpx.get(f"{stack.base_url}/api/nope")
     found = "trace_id" in answer.json()
@@ -583,7 +581,6 @@ def test_gateway_answers_for_a_stopped_service(
     assert back
 
 
-@pytest.mark.xfail(strict=True, reason="P0-01: the gateway sends no Retry-After on 503 (report §6)")
 def test_gateway_503_says_when_to_retry(
     civic_stopped: tuple[httpx.Response, bool], record: Any
 ) -> None:
