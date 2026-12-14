@@ -152,7 +152,7 @@ Found 42 errors.
 
 **Trial of the new F3 stimulus** (F3 only, used stack, before commit `e0ea6c4`, output outside the repo, not evidence): **FAIL, on the other limit.** First `503` 0.44 s after the stop; before it slowest 152.2 ms, 0 over 4 s; after it 62 of 66 in time (`503`: 24 of 24; `202`: 38 of 42, slowest 2,153.1 ms). Cause: the 5 s memo ran out while Redis was still starting, and four requests waited for a new connection. Nothing was changed because of it except one line break in a text for the linter.
 
-**PR CI (mandatory, D-M3-17):** pending for the second round. First round, PR #73 at `6d7b2a1`: `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅.
+**PR CI (mandatory, D-M3-17):** PR #73, second round at `5c144d2`: `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. First round at `6d7b2a1`: the same three ✅. `backend`, `web`, `mobile` and `tokens` did not run (path filters); the external `Graphify` app reported "skipping". The commit that adds this line changes only the report; its own CI run is on the PR.
 
 ### 4b. Live verification by proxy (D-M3-22, only when the member's laptop cannot run the stack + emulator)
 Not needed: every run was done on Shahd's laptop.
