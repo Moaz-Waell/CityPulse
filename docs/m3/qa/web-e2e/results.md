@@ -1,20 +1,20 @@
 # Web end-to-end results: the console in a real browser (P7-04)
 
-**Result: PASS.** Eight Playwright specs (16 tests) drive the real console through the gateway. The final suite passed **three times in a row** with retries 0. A new SOS was visible on the open dispatcher console **26 ms** (median) after its `201`, at most **32 ms** in these runs (target < 1 s).
+**Result: PASS.** Eight Playwright specs (16 tests) drive the real console through the gateway. The final suite passed **three times in a row** with retries 0. A new SOS was visible on the open dispatcher console **23 ms** (median) after its `201`, at most **32 ms** in these runs and 143 ms in any run (target < 1 s).
 
-Ten full runs were made and all are listed in section 4. Two failed, at the same step; the cause is a small bug of the civic map page, described there.
+Nineteen full runs were made and all are listed in section 4. Two failed, at the same step; the cause is a small bug of the civic map page, described there.
 
 ## 1. Run header
 
 | | |
 |---|---|
-| Date and time (UTC) | 2026-12-14, 22:28 to 23:22 |
-| Commit | `19c1106` for the three official runs; the commit of every other run is in section 4 |
+| Date and time (UTC) | 2026-12-14, 22:28 to 23:51 |
+| Commit | `7d52774` (rebased on `dev` `6ee723a`) for the three official runs; the commit of every other run is in section 4 |
 | Laptop | Backup demo laptop: Intel i7-1265U, 32 GB RAM, Windows 11 Pro |
 | Docker | Engine 29.10.1, Compose 5.8.1, limits 4 CPU / 7.8 GiB |
 | Stack | `docker compose up` defaults (local providers), gateway image built from this branch |
-| Data | One `printf 'reset\n' \| make reset` before run 2. Run 1 was on a database with the leftovers of earlier tasks |
-| Command | `make e2e-web` (runs `make smoke` first) |
+| Data | One `printf 'reset\n' \| make reset` before run 2. Run 1 was on a database with the leftovers of earlier tasks. No reset after that, so every later run also works beside the data of the runs before it |
+| Command | `make e2e-web` (checks that the stack is a local one, then runs `make smoke`, then the suite) |
 | Tools | Playwright 1.66.0 (Chromium only), Node 26.13.1 |
 
 ## 2. The scenario (QA 5.1, SAD Table 3.7, seen from the console)
@@ -41,21 +41,23 @@ Ten full runs were made and all are listed in section 4. Two failed, at the same
 | `password` (1) | `/set-password` answers the same for a number with and without an account | Privacy |
 | `i18n` (2) | Arabic: right to left and no untranslated key on four pages | Usability |
 
-- **Data.** Each spec makes what it needs through the public API, named `E2E_<run id>`. Reports go to a random Downtown point at least 40 m from every other ticket. Departments, categories and crews are deactivated at the end, because there is no delete.
+- **Data.** Each spec makes what it needs through the public API, named `E2E_<run id>`. Reports go to a random Downtown point with no other ticket within 40 m (the API is asked for the box around each candidate point). Departments, categories and crews are deactivated at the end, because there is no delete.
 - **No retries, no fixed waits.** A test waits for something visible, never for a number of seconds.
 - **Sessions.** Refresh tokens can be used once, so the API client and the browser each have their own login. After every test, failed or not, the rotated browser token is saved for the next one. All sessions are revoked and deleted at the end of a run.
 - **Logins.** 11 per run: 5 for the API users, 2 for the browser, 4 in `auth`. At most 4 within 10 s and 9 within 60 s (gateway limit: 10 per minute, burst 5).
 - **SOS timing.** `Date.now()` in Node when the `201` arrives, and `Date.now()` inside the page in the first frame that shows the row. Both read the same clock.
-- **Map.** The style and the tiles come from OpenFreeMap. No test checks a tile; a failed request to that service is counted in the run's JSON. There was none in the ten runs.
+- **One filtered answer.** Every run leaves one inactive test crew, and the assign dialog cannot scroll (P7-04 §6). Before opening that dialog, the `civic` spec removes inactive crews named `E2E crew …` from the crew list the page receives. Everything else the console shows is the unchanged answer of the services.
+- **Map.** The style and the tiles come from OpenFreeMap. No test checks a tile; a failed request to that service is counted in the run's JSON. There was none in the nineteen runs.
 
 ## 4. Results
 
 | Measure | Target | Measured | Pass |
 |---|---|---|---|
 | Official runs in a row, retries 0 | 3 | 3 (16 of 16 tests each) | yes |
-| SOS `201` → row visible, official runs | < 1 s | median 26 ms, max 32 ms | yes |
-| SOS sent → row visible, official runs | < 1 s | median 44 ms, max 69 ms | yes |
-| SOS `201` → row visible, all ten runs | < 1 s | median 28 ms, max 39 ms | yes |
+| SOS `201` → row visible, official runs | < 1 s | median 23 ms, max 32 ms | yes |
+| SOS sent → row visible, official runs | < 1 s | median 39 ms, max 46 ms | yes |
+| SOS `201` → row visible, all nineteen runs | < 1 s | median 30 ms, max 143 ms | yes |
+| SOS sent → row visible, all nineteen runs | < 1 s | median 51 ms, max 251 ms | yes |
 
 The row never appeared before the `201`, so no value was cut to 0.
 
@@ -70,28 +72,39 @@ The row never appeared before the `201`, so no value was cut to 0.
 | 5 | 20261214T231033Z | `6c15a1f` | 16 / 16 | 65.6 s | 23 ms | 53 ms | `civic` spec corrected |
 | 6 | 20261214T231215Z | `6c15a1f` | 16 / 16 | 65.5 s | 30 ms | 45 ms | |
 | 7 | 20261214T231357Z | `6c15a1f` | 16 / 16 | 67.7 s | 24 ms | 43 ms | |
-| **8** | 20261214T231714Z | `19c1106` | 16 / 16 | 69.2 s | 32 ms | 44 ms | **Official 1** (dispatcher turns the sound on first) |
-| **9** | 20261214T231901Z | `19c1106` | 16 / 16 | 71.4 s | 26 ms | 69 ms | **Official 2** |
-| **10** | 20261214T232049Z | `19c1106` | 16 / 16 | 66.8 s | 15 ms | 37 ms | **Official 3** |
+| 8 | 20261214T231714Z | `19c1106` | 16 / 16 | 69.2 s | 32 ms | 44 ms | The dispatcher now turns the sound on first |
+| 9 | 20261214T231901Z | `19c1106` | 16 / 16 | 71.4 s | 26 ms | 69 ms | |
+| 10 | 20261214T232049Z | `19c1106` | 16 / 16 | 66.8 s | 15 ms | 37 ms | |
+| 11 | 20261214T233114Z | `d8f63e2` | 16 / 16 | 72.8 s | 143 ms | 251 ms | After the rebase; just after the rebuilt services started |
+| 12 | 20261214T233308Z | `d8f63e2` | 16 / 16 | 76.9 s | 32 ms | 147 ms | |
+| 13 | 20261214T233507Z | `d8f63e2` | 16 / 16 | 68.8 s | 33 ms | 51 ms | |
+| 14 | 20261214T233828Z | `d716e68` | 16 / 16 | 68.5 s | 20 ms | 39 ms | Leftover test crews kept out of the assign dialog |
+| 15 | 20261214T234016Z | `d716e68` | 16 / 16 | 66.8 s | 39 ms | 53 ms | |
+| 16 | 20261214T234203Z | `d716e68` | 16 / 16 | 71.3 s | 19 ms | 54 ms | |
+| **17** | 20261214T234528Z | `7d52774` | 16 / 16 | 70.2 s | 32 ms | 46 ms | **Official 1** (free points checked per point) |
+| **18** | 20261214T234719Z | `7d52774` | 16 / 16 | 69.9 s | 23 ms | 39 ms | **Official 2** |
+| **19** | 20261214T234910Z | `7d52774` | 16 / 16 | 71.5 s | 17 ms | 32 ms | **Official 3** |
+
+Runs 1 to 10 were made before the branch was rebased, so their commits are not in the final history. The same changes are there as `1e400f0` (`6886ae1`), `f94a671` (`68904fc`), `4323e02` (`6c15a1f`) and `b2c9908` (`19c1106`). Runs 4 to 19 are sixteen green runs in a row. The official set is the last three, on the final version of the suite.
 
 **Per spec, official runs** (all passed; seconds):
 
-| Spec | Run 8 | Run 9 | Run 10 |
+| Spec | Run 17 | Run 18 | Run 19 |
 |---|---|---|---|
-| `admin` | 6.1 | 6.5 | 13.7 |
-| `analytics` | 3.3 | 2.8 | 2.8 |
-| `auth` (includes the wait for the login limit) | 20.2 | 21.6 | 13.1 |
-| `civic` | 13.6 | 15.1 | 13.1 |
-| `dispatch` | 15.6 | 15.5 | 14.8 |
-| `disputes` | 2.0 | 2.0 | 1.9 |
-| `i18n` | 4.4 | 3.7 | 3.7 |
-| `password` | 1.3 | 1.2 | 1.1 |
+| `admin` | 6.9 | 7.8 | 7.5 |
+| `analytics` | 3.2 | 3.5 | 4.5 |
+| `auth` (includes waits for the login limit) | 19.6 | 18.3 | 17.6 |
+| `civic` | 13.9 | 14.4 | 14.6 |
+| `dispatch` | 15.8 | 15.0 | 15.9 |
+| `disputes` | 2.2 | 2.3 | 2.3 |
+| `i18n` | 4.4 | 4.2 | 4.7 |
+| `password` | 1.3 | 1.4 | 1.3 |
 
 **Why runs 2 and 3 failed.** On `/civic`, clicking a ticket opens its drawer and flies the map to it. When the drawer is closed within 300 ms after the map has stopped, it opens again: the delayed write of the map view puts the old `ticket=` back into the URL. The open drawer then covered the map and the pin could not be hovered. A probe that closed the drawer at 12 different moments brought it back in 12 of 24 tries, with the URL writes in exactly that order. The bug is older than this task and is reported in P7-04 §6; the spec now closes the drawer after the map view is in the URL.
 
 ## 5. Screenshots
 
-1600 × 900, taken by the specs, from run 10. The people, phones and reports are seed and test data; the photos are a synthetic test picture.
+1600 × 900, taken by the specs, from run 19. The people, phones and reports are seed and test data; the photos are a synthetic test picture.
 
 | File | Caption |
 |---|---|
@@ -107,8 +120,9 @@ The row never appeared before the `201`, so no value was cut to 0.
 
 ## 6. Interpretation
 
-- **The browser adds little.** QA 5.1 measured 16.5 ms (p95) from the SOS to the console's WebSocket. Here, with the request itself and React's drawing included, it is 37 to 69 ms. The push path (Redis Pub/Sub and WebSocket, ADR-006) leaves more than 900 ms of the one-second target unused.
-- **Limits.** One SOS per run, so ten values, not a percentile under load: QA 5.1 is the load result. Browser, gateway and services share one laptop, so there is no real network. Chromium only. The voice call is checked by hand. The suite is run by a person and is not part of CI.
+- **The browser adds little.** QA 5.1 measured 16.5 ms (p95) from the SOS to the console's WebSocket. Here, with the request itself and React's drawing included, it is 37 to 69 ms in seventeen of the nineteen runs. The push path (Redis Pub/Sub and WebSocket, ADR-006) leaves most of the one-second target unused.
+- **Two slower runs.** Runs 11 and 12 took 251 and 147 ms from sending to seeing. In both the `201` itself was slower (108 and 115 ms instead of about 20 ms). They were the first runs after the services were rebuilt and restarted, so a cold start is the likely reason; it was not examined further.
+- **Limits.** One SOS per run, so nineteen values, not a percentile under load: QA 5.1 is the load result. Browser, gateway and services share one laptop, so there is no real network. Chromium only. The voice call is checked by hand. The suite is run by a person and is not part of CI.
 
 ## 7. How to run
 
@@ -126,7 +140,7 @@ The first run on an empty database waits up to 5 minutes for the analytics views
 | Scenario | Method | Stimulus | Measure | Target | Result | Pass |
 |---|---|---|---|---|---|---|
 | Console end to end | Playwright, Chromium, real gateway and services | 8 specs, 16 tests, 3 runs in a row, no retries | Tests passed | all | 48 of 48 | yes |
-| QA 5.1 on the screen | Clock in the page, first frame with the row | One panic SOS per run | `201` → row visible | < 1 s | median 26 ms, max 32 ms (3 runs) | yes |
+| QA 5.1 on the screen | Clock in the page, first frame with the row | One panic SOS per run | `201` → row visible | < 1 s | median 23 ms, max 32 ms (3 runs); max 143 ms over all 19 runs | yes |
 
 Suggested pictures: `dispatcher-live-alert.png`, `civic-map.png`, `dispute-review.png`, `analytics.png`, `console-arabic.png`.
 
@@ -134,6 +148,7 @@ Suggested pictures: `dispatcher-live-alert.png`, `civic-map.png`, `dispute-revie
 
 | Number | Value | Unit |
 |---|---|---|
-| SOS `201` → alert row visible, median / max, official runs (n = 3) | 26 / 32 | ms |
-| SOS sent → alert row visible, median / max, official runs (n = 3) | 44 / 69 | ms |
-| SOS `201` → alert row visible, median / max, all runs (n = 10) | 28 / 39 | ms |
+| SOS `201` → alert row visible, median / max, official runs (n = 3) | 23 / 32 | ms |
+| SOS sent → alert row visible, median / max, official runs (n = 3) | 39 / 46 | ms |
+| SOS `201` → alert row visible, median / max, all runs (n = 19) | 30 / 143 | ms |
+| SOS sent → alert row visible, median / max, all runs (n = 19) | 51 / 251 | ms |

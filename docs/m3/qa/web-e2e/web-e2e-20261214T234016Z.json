@@ -1,0 +1,132 @@
+{
+  "run": "20261214T234016Z",
+  "commit": "d716e68",
+  "base_url": "http://localhost:8080",
+  "status": "passed",
+  "duration_s": 66.8,
+  "tests": [
+    {
+      "spec": "admin.spec.ts",
+      "title": "a department and a category are added; a duplicate code is refused; the category is deactivated",
+      "outcome": "passed",
+      "duration_s": 1.9
+    },
+    {
+      "spec": "admin.spec.ts",
+      "title": "the zones page shows the four seeded zones on the map",
+      "outcome": "passed",
+      "duration_s": 2.2
+    },
+    {
+      "spec": "admin.spec.ts",
+      "title": "a crew is created, a worker is added and removed",
+      "outcome": "passed",
+      "duration_s": 1.8
+    },
+    {
+      "spec": "admin.spec.ts",
+      "title": "the staff page lists staff and puts no phone number in a URL",
+      "outcome": "passed",
+      "duration_s": 0.6
+    },
+    {
+      "spec": "analytics.spec.ts",
+      "title": "KPI tiles, heatmap, response times and crew ratings render; filters live in the URL",
+      "outcome": "passed",
+      "duration_s": 2.7
+    },
+    {
+      "spec": "auth.spec.ts",
+      "title": "a wrong password shows the neutral error and stays on /login",
+      "outcome": "passed",
+      "duration_s": 0.7
+    },
+    {
+      "spec": "auth.spec.ts",
+      "title": "a phone typed in Arabic-Indic digits signs in; dispatcher lands on the dark console; logout",
+      "outcome": "passed",
+      "duration_s": 1.2
+    },
+    {
+      "spec": "auth.spec.ts",
+      "title": "a manager lands on the light /civic page",
+      "outcome": "passed",
+      "duration_s": 17.7
+    },
+    {
+      "spec": "auth.spec.ts",
+      "title": "a field worker is sent to the mobile app page",
+      "outcome": "passed",
+      "duration_s": 0.6
+    },
+    {
+      "spec": "civic.spec.ts",
+      "title": "a report appears on the civic map and table, is triaged and assigned to a crew",
+      "outcome": "passed",
+      "duration_s": 11.2
+    },
+    {
+      "spec": "civic.spec.ts",
+      "title": "the civic map has a real height at every width",
+      "outcome": "passed",
+      "duration_s": 0.9
+    },
+    {
+      "spec": "dispatch.spec.ts",
+      "title": "a panic SOS reaches the open console and is handled to CLOSED",
+      "outcome": "passed",
+      "duration_s": 14.8
+    },
+    {
+      "spec": "disputes.spec.ts",
+      "title": "a disputed repair is reviewed with its photos and decided",
+      "outcome": "passed",
+      "duration_s": 2
+    },
+    {
+      "spec": "i18n.spec.ts",
+      "title": "the live console reads right to left in Arabic",
+      "outcome": "passed",
+      "duration_s": 1
+    },
+    {
+      "spec": "i18n.spec.ts",
+      "title": "map, analytics and admin read right to left in Arabic, also after a reload",
+      "outcome": "passed",
+      "duration_s": 3.4
+    },
+    {
+      "spec": "password.spec.ts",
+      "title": "step 1 answers the same for a number with and without an account",
+      "outcome": "passed",
+      "duration_s": 1.2
+    }
+  ],
+  "measured": [
+    {
+      "name": "sos_to_row",
+      "ms": 39,
+      "row_before_201": false,
+      "sent_to_row_ms": 53,
+      "sos_201_ms": 14
+    }
+  ],
+  "openfreemap_errors": [],
+  "logins": {
+    "total": 11,
+    "peak_10s": 4,
+    "peak_60s": 9,
+    "by_kind": {
+      "api:dina": 1,
+      "api:mona": 1,
+      "api:omar": 1,
+      "api:sara": 1,
+      "api:ali": 1,
+      "browser:dina": 1,
+      "browser:mona": 1,
+      "ui:dina": 2,
+      "ui:mona": 1,
+      "ui:omar": 1
+    }
+  }
+}
