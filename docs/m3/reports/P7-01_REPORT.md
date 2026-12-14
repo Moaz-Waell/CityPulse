@@ -5,9 +5,9 @@
 | Task | P7-01 — QA 5.1 evidence (SOS receipt + console alert under load), gateway polish, demo runbook |
 | Member | Moaz Wael |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | `feat/P7-01-qa51-demo` @ `e6fc0eb` (only report commits follow) |
+| Branch | `feat/P7-01-qa51-demo` @ `7c2ae01` (only report commits follow) |
 | PR | not opened yet |
-| Up to date with `origin/dev` at | `c93bece` (includes P7-02), by **merge**, not rebase (§5 #5) |
+| Up to date with `origin/dev` at | `5ce318f` (includes P7-02 and P7-07), by **merge**, not rebase (§5 #5) |
 | Overall status | ✅ Complete. Open points in §6, none blocks the merge |
 
 ## 1. Summary (3–6 bullets)
@@ -54,9 +54,9 @@ None.
 ## 4. Verification commands — real results
 ```text
 $ uv run ruff check . · ruff format --check . · mypy packages · lint-imports · export_openapi.py --check
-All checks passed! · 378 files already formatted · Success: no issues found in 343 source files
+All checks passed! · 379 files already formatted · Success: no issues found in 344 source files
 Contracts: 9 kept, 0 broken. · OpenAPI files up to date: identity, civic, emergency
-$ uv run pytest packages -q                2181 passed, 1 skipped in 279.26s
+$ uv run pytest packages -q                2197 passed, 1 skipped in 327.44s
 $ make contract                            606 passed, 1 skipped · 67 rows = 67 OpenAPI operations
 $ npm run gen:api (no diff) · lint · typecheck · test · build
 Test Files 68 passed (68) · Tests 924 passed (924) · built in 2.24s
@@ -65,7 +65,7 @@ $ make security                            15 passed in 48.19s (was 12 passed, 3
 $ make help | grep -E 'e2e|load-qa5'       load-qa52, e2e, load-qa51
 $ AC7 grep                                 CLEAN
 ```
-All static checks, package tests and web checks were run again after merging `dev`, and a short busy trial run passed with the merged `run-qa52.sh`.
+The static, package and web results above are from after the last merge of `dev`. A short busy trial run passed with the `run-qa52.sh` of P7-02. The QA 5.1 evidence was measured before P7-07 (a civic fix for Redis failures) was merged; that change does not touch the emergency service.
 
 **QA 5.1 verdicts** (`make load-qa51`, commit `66a00d6`, all runs made, none repeated)
 ```text
