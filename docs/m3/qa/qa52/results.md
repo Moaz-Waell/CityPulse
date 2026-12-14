@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | Date (UTC) | 2026-12-14, 14:05–14:28 |
-| Commit | `a1fbcbb` for every JSON and CSV file here (no uncommitted code change in any run). The graphs were redrawn from these files later; only their labels changed |
+| Commit | `a1fbcbb` for every JSON and CSV file directly in this folder (no uncommitted code change in any run). The graphs were redrawn from these files later; only their labels changed |
 | Laptop | Backup demo laptop: Intel i7-1265U, 32 GB RAM, Windows 11 Pro |
 | Docker | Engine 29.10.1, Compose 5.8.1, limits 4 CPU / 7.8 GiB |
 | Stack | `docker compose up` defaults (local providers), one worker |
@@ -91,6 +91,16 @@ The two window rows come from k6's per-request output, which is not committed; t
 - **The slow redelivery path was not exercised.** No receipt waited longer than the 70 s pause, so the killed worker held no unfinished entry. `XAUTOCLAIM` takes such an entry over only after 60 s idle plus up to 30 s. P3-05 saw it (70.6 s for a few receipts); F4 shows redelivery on purpose.
 - **Merge ratio.** 18–20 % of the reports were `MERGED`. The ratio depends on the random points and on starting from an empty database; on a used database more reports merge into older tickets.
 - The queued → final graph shows quantiles, because the verifier keeps no time per receipt.
+
+### Regression run after P7-07 (not official evidence)
+
+P7-07 changed how civic behaves when Redis is down: shorter connect timeout, one background `PING`. One more fault run with the same command checked the new code, from a fresh stack at commit `7950c4d`:
+
+```text
+QA 5.2: PASS — sent=1501 final=1501 lost=0 extra=0 failed=0 queued_left=0 dup_tickets=0 step_failed=0 availability=100% drain_s=0.1 (k6 exit 0, verifier exit 0)
+```
+
+Intake p95 was 305.5 ms, the same level as the official runs (305.2–305.4 ms). The three official runs stay at `a1fbcbb`. Files: [`regression-P7-07/`](regression-P7-07/runs.md); in its graphs this run is labelled "Run 1".
 
 ## 7. For the M3 PDF
 

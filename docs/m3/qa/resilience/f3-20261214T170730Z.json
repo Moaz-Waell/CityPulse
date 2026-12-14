@@ -1,0 +1,525 @@
+{
+  "scenario": "F3",
+  "run": "20261214T170730Z",
+  "commit": "7950c4d",
+  "title": "Redis outage",
+  "stimulus": "`docker compose stop redis`, 5 s later `docker compose start redis`, while `POST /tickets` is sent every 0.2 s and a dispatcher console is connected",
+  "passed": true,
+  "checks": [
+    {
+      "expected": "POST /tickets during the outage answers 503, nothing else fails",
+      "measured": "30 x 503 ['INTAKE_UNAVAILABLE'], 35 x 202, 0 other []",
+      "passed": true
+    },
+    {
+      "expected": "first 503 / requests sent before it (that one included): slowest \u2264 4 s",
+      "measured": "first 503 1.64 s after the stop was requested; slowest 2122.1 ms, 6 of 13 over 1 s",
+      "passed": true
+    },
+    {
+      "expected": "after the first 503: every request answers \u2264 1 s, 202 or 503",
+      "measured": "slowest 61.3 ms, 52 of 52 in time (503: 24 of 24 in time, slowest 61.3 ms; 202: 28 of 28 in time, slowest 53.2 ms)",
+      "passed": true
+    },
+    {
+      "expected": "every probe answered 202 ends ACCEPTED/MERGED (redelivery included)",
+      "measured": "35/35, the last one at most 6.1 s after Redis is back",
+      "passed": true
+    },
+    {
+      "expected": "a new report is ACCEPTED \u2264 30 s after Redis is back",
+      "measured": "ACCEPTED, 1.6 s",
+      "passed": true
+    },
+    {
+      "expected": "the console gets alert.new \u2264 30 s after Redis is back",
+      "measured": "5.9 s; before it 10 SOS answered 503",
+      "passed": true
+    },
+    {
+      "expected": "SOS accepted but not shown live: answered 201 after the start, in neither the feed nor GET /active of the console within 30 s (P6-07)",
+      "measured": "0",
+      "passed": null
+    },
+    {
+      "expected": "SOS the console got from GET /active after a reconnect instead of the feed",
+      "measured": "0",
+      "passed": null
+    },
+    {
+      "expected": "console socket",
+      "measured": "closed [1013, 1013, 1013, 1013, 1013], connected 6 time(s)",
+      "passed": null
+    },
+    {
+      "expected": "Redis: stop requested / stopped / start requested / started",
+      "measured": "0 / 0.7 / 5.8 / 6.4 s",
+      "passed": null
+    }
+  ],
+  "data": {
+    "redis_stop_requested_at_s": 1.16,
+    "redis_stopped_at_s": 1.87,
+    "redis_start_requested_at_s": 6.91,
+    "redis_started_at_s": 7.54,
+    "bounds": {
+      "first_503_at_s": 2.82,
+      "before": {
+        "sent": 13,
+        "over_1_s": 6,
+        "slowest_ms": 2122.1
+      },
+      "after": {
+        "sent": 52,
+        "within_limit": 52,
+        "slowest_ms": 61.3,
+        "202": {
+          "sent": 28,
+          "within_limit": 28,
+          "slowest_ms": 53.2
+        },
+        "503": {
+          "sent": 24,
+          "within_limit": 24,
+          "slowest_ms": 61.3
+        }
+      }
+    },
+    "probes": [
+      {
+        "at_s": 0.225,
+        "status": 202,
+        "code": null,
+        "ms": 46.2
+      },
+      {
+        "at_s": 0.43,
+        "status": 202,
+        "code": null,
+        "ms": 45.6
+      },
+      {
+        "at_s": 0.638,
+        "status": 202,
+        "code": null,
+        "ms": 49.3
+      },
+      {
+        "at_s": 0.844,
+        "status": 202,
+        "code": null,
+        "ms": 47.4
+      },
+      {
+        "at_s": 1.05,
+        "status": 202,
+        "code": null,
+        "ms": 46.0
+      },
+      {
+        "at_s": 1.256,
+        "status": 202,
+        "code": null,
+        "ms": 47.5
+      },
+      {
+        "at_s": 1.46,
+        "status": 202,
+        "code": null,
+        "ms": 52.9
+      },
+      {
+        "at_s": 1.664,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 1151.2
+      },
+      {
+        "at_s": 1.868,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 2113.4
+      },
+      {
+        "at_s": 2.071,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 2112.0
+      },
+      {
+        "at_s": 2.277,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 2112.2
+      },
+      {
+        "at_s": 2.484,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 2122.1
+      },
+      {
+        "at_s": 2.69,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 2108.2
+      },
+      {
+        "at_s": 2.897,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 5.4
+      },
+      {
+        "at_s": 3.102,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 50.9
+      },
+      {
+        "at_s": 3.307,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 50.2
+      },
+      {
+        "at_s": 3.514,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 47.1
+      },
+      {
+        "at_s": 3.721,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 51.3
+      },
+      {
+        "at_s": 3.927,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 61.3
+      },
+      {
+        "at_s": 4.133,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 50.8
+      },
+      {
+        "at_s": 4.342,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 46.4
+      },
+      {
+        "at_s": 4.548,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 51.3
+      },
+      {
+        "at_s": 4.756,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 47.5
+      },
+      {
+        "at_s": 4.962,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 50.0
+      },
+      {
+        "at_s": 5.171,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 48.5
+      },
+      {
+        "at_s": 5.377,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 50.6
+      },
+      {
+        "at_s": 5.585,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 47.0
+      },
+      {
+        "at_s": 5.793,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 47.1
+      },
+      {
+        "at_s": 5.998,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 49.3
+      },
+      {
+        "at_s": 6.205,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 46.4
+      },
+      {
+        "at_s": 6.411,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 49.5
+      },
+      {
+        "at_s": 6.618,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 45.7
+      },
+      {
+        "at_s": 6.823,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 50.7
+      },
+      {
+        "at_s": 7.029,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 52.1
+      },
+      {
+        "at_s": 7.232,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 53.2
+      },
+      {
+        "at_s": 7.436,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 55.6
+      },
+      {
+        "at_s": 7.64,
+        "status": 503,
+        "code": "INTAKE_UNAVAILABLE",
+        "ms": 48.4
+      },
+      {
+        "at_s": 7.847,
+        "status": 202,
+        "code": null,
+        "ms": 48.5
+      },
+      {
+        "at_s": 8.053,
+        "status": 202,
+        "code": null,
+        "ms": 50.6
+      },
+      {
+        "at_s": 8.26,
+        "status": 202,
+        "code": null,
+        "ms": 51.4
+      },
+      {
+        "at_s": 8.467,
+        "status": 202,
+        "code": null,
+        "ms": 52.5
+      },
+      {
+        "at_s": 8.673,
+        "status": 202,
+        "code": null,
+        "ms": 50.8
+      },
+      {
+        "at_s": 8.879,
+        "status": 202,
+        "code": null,
+        "ms": 48.2
+      },
+      {
+        "at_s": 9.084,
+        "status": 202,
+        "code": null,
+        "ms": 48.8
+      },
+      {
+        "at_s": 9.292,
+        "status": 202,
+        "code": null,
+        "ms": 47.1
+      },
+      {
+        "at_s": 9.497,
+        "status": 202,
+        "code": null,
+        "ms": 50.3
+      },
+      {
+        "at_s": 9.704,
+        "status": 202,
+        "code": null,
+        "ms": 47.9
+      },
+      {
+        "at_s": 9.908,
+        "status": 202,
+        "code": null,
+        "ms": 51.6
+      },
+      {
+        "at_s": 10.115,
+        "status": 202,
+        "code": null,
+        "ms": 49.4
+      },
+      {
+        "at_s": 10.32,
+        "status": 202,
+        "code": null,
+        "ms": 50.1
+      },
+      {
+        "at_s": 10.526,
+        "status": 202,
+        "code": null,
+        "ms": 51.3
+      },
+      {
+        "at_s": 10.733,
+        "status": 202,
+        "code": null,
+        "ms": 47.7
+      },
+      {
+        "at_s": 10.939,
+        "status": 202,
+        "code": null,
+        "ms": 47.5
+      },
+      {
+        "at_s": 11.146,
+        "status": 202,
+        "code": null,
+        "ms": 44.8
+      },
+      {
+        "at_s": 11.353,
+        "status": 202,
+        "code": null,
+        "ms": 51.9
+      },
+      {
+        "at_s": 11.559,
+        "status": 202,
+        "code": null,
+        "ms": 51.9
+      },
+      {
+        "at_s": 11.767,
+        "status": 202,
+        "code": null,
+        "ms": 51.8
+      },
+      {
+        "at_s": 11.969,
+        "status": 202,
+        "code": null,
+        "ms": 50.7
+      },
+      {
+        "at_s": 12.173,
+        "status": 202,
+        "code": null,
+        "ms": 51.2
+      },
+      {
+        "at_s": 12.378,
+        "status": 202,
+        "code": null,
+        "ms": 48.9
+      },
+      {
+        "at_s": 12.584,
+        "status": 202,
+        "code": null,
+        "ms": 48.8
+      },
+      {
+        "at_s": 12.794,
+        "status": 202,
+        "code": null,
+        "ms": 51.0
+      },
+      {
+        "at_s": 12.999,
+        "status": 202,
+        "code": null,
+        "ms": 48.6
+      },
+      {
+        "at_s": 13.201,
+        "status": 202,
+        "code": null,
+        "ms": 50.4
+      },
+      {
+        "at_s": 13.407,
+        "status": 202,
+        "code": null,
+        "ms": 53.2
+      }
+    ],
+    "console_closes": [
+      {
+        "after_back_s": -5.9,
+        "code": 1013
+      },
+      {
+        "after_back_s": -5.54,
+        "code": 1013
+      },
+      {
+        "after_back_s": -4.58,
+        "code": 1013
+      },
+      {
+        "after_back_s": -3.46,
+        "code": 1013
+      },
+      {
+        "after_back_s": -1.23,
+        "code": 1013
+      }
+    ],
+    "console_opens": 6,
+    "console_active_reads": [
+      200,
+      503,
+      503,
+      503,
+      503,
+      503
+    ],
+    "alert_after_restart": {
+      "heard_s": 5.9,
+      "refused": 10,
+      "unseen": 0,
+      "from_active": 0,
+      "shows": [
+        {
+          "sent_after_back_s": 5.9,
+          "shown_after_ms": 49.3,
+          "source": "feed"
+        }
+      ]
+    }
+  }
+}
