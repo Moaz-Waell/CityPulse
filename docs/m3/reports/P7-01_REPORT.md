@@ -6,7 +6,7 @@
 | Member | Moaz Wael |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | `feat/P7-01-qa51-demo` @ `7c2ae01` (only report commits follow) |
-| PR | not opened yet |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/75 |
 | Up to date with `origin/dev` at | `5ce318f` (includes P7-02 and P7-07), by **merge**, not rebase (§5 #5) |
 | Overall status | ✅ Complete. Open points in §6, none blocks the merge |
 
@@ -49,7 +49,7 @@ None.
 | AC5 analytics probe | ✅ | `docs/m3/qa/qa51/results.md` §4 |
 | AC6 runbook + clean clone | ✅ | Eight sections; 0:43 **cached build**; OTP SMS ✅, push ✅, WebRTC call ✅ 2/2 on a separate hotspot phone |
 | AC7 evidence grep | ✅ | Empty (§4) |
-| AC8 PR CI, report | pending | §4 |
+| AC8 PR CI, report | ✅ | §4 |
 
 ## 4. Verification commands — real results
 ```text
@@ -102,7 +102,10 @@ What still checks these routes at run time with a malformed id:
 | `GET /{id}`, `POST /{id}/call`, `POST /{id}/audio-url` | `emergency/tests/api/test_api_lifecycle.py`, `test_call_api.py`, `test_api_sos.py`: 404 `EMERGENCY_NOT_FOUND` (their `422` cannot be reached) |
 | `GET /receipts/{id}`, `DELETE /me/devices/{token}` | **No route-level test any more** (§9). The shared handler is tested in `common/tests/test_problems.py` |
 
-**PR CI:** pending
+**PR CI** (PR #75, on `03baa97`): `backend` ✅ (5m8s) · `web` ✅ (1m26s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. `mobile` and `tokens` did not run (none of their files changed). The third-party "Graphify" check was skipped. The commit after it changes only this report.
+```text
+backend job: Contracts: 9 kept, 0 broken. · 2803 passed, 6 skipped, 87 deselected in 169.92s · 87 passed in 51.14s
+```
 
 ### 4b. Live verification (R12, clean clone, demo laptop)
 Details: [`docs/m3/qa/clean-clone/results.md`](../qa/clean-clone/results.md). Clone `d107c90`, `make demo`, console driven with Playwright, phone with adb.
