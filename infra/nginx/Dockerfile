@@ -23,7 +23,6 @@ RUN rm -rf /etc/nginx/conf.d/* /usr/share/nginx/html/*
 COPY infra/nginx/nginx.conf /etc/nginx/nginx.conf
 COPY infra/nginx/conf.d/ /etc/nginx/conf.d/
 COPY infra/nginx/snippets/ /etc/nginx/snippets/
-COPY infra/nginx/errors/ /etc/nginx/errors/
 # The CSP with the inline-script hashes is kept as a template outside snippets/; at every start
 # 40-storage-origin.sh writes snippets/csp.conf from it with the storage origin (P3-04 R9).
 COPY --from=console /csp/csp.conf /etc/nginx/csp/csp.conf.tmpl
