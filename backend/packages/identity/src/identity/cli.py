@@ -2,6 +2,7 @@
 
     python -m identity.cli seed-users --manifest /seed/seed_manifest.json
     python -m identity.cli create-staff --role DISPATCHER --name "Dina Dispatcher" --phone 01…
+    python -m identity.cli load-citizens --count 20
 
 ``seed-users`` upserts every ``users`` entry of ``infra/seed/seed_manifest.json`` by its **fixed
 id** (role, kyc_status, full_name, phone, ``is_active = true``) with the password from
@@ -9,6 +10,9 @@ id** (role, kyc_status, full_name, phone, ``is_active = true``) with the passwor
 Outside ``APP_ENV=local`` the well-known default password is refused (exit 1).
 
 ``create-staff`` prompts for the password (no echo) and checks the password policy.
+
+``load-citizens`` upserts the load-test citizens of QA 5.1 (fixed ids, ``UNVERIFIED``, the
+``SEED_USER_PASSWORD``). Local stacks only: exit 2 for any ``APP_ENV`` other than local or test.
 
 Runs as ``identity_svc`` (DML only). Never prints a password or a full phone number.
 """
@@ -68,6 +72,18 @@ class SeedManifestUsers(BaseModel):
 
 class CliError(Exception):
     """A clear one-line message for the operator (exit 1). Never contains secrets or phones."""
+
+    exit_code = 1
+
+
+class LocalOnlyError(CliError):
+    """The command must not touch this environment (exit 2)."""
+
+    exit_code = 2
+
+
+LOAD_ENVIRONMENTS = frozenset({"local", "test"})
+LOAD_MAX_INDEX = 99_999  # the index fills the last 5 digits of the phone number
 
 
 def load_seed_users(path: Path) -> list[SeedUser]:
@@ -205,6 +221,41 @@ async def create_staff(
     return user_id
 
 
+async def load_citizens(
+    count: int,
+    start: int,
+    settings: Settings,
+    *,
+    database_url: str | None = None,
+    out: TextIO = sys.stdout,
+) -> int:
+    if settings.app_env not in LOAD_ENVIRONMENTS:
+        raise LocalOnlyError(f"APP_ENV={settings.app_env}: load users exist on local stacks only")
+    if count < 1 or start < 1 or start + count - 1 > LOAD_MAX_INDEX:
+        raise CliError(f"--start and --count must stay within 1-{LOAD_MAX_INDEX}")
+    password_hash = await _hasher(settings).hash(seed_password(settings))
+    rows = [
+        NewUser(
+            id=UUID(f"7c1a0000-0000-4000-9000-{index:012d}"),
+            phone_number=normalize_phone(f"+2010900{index:05d}"),
+            full_name=f"Load Citizen {index:03d}",
+            password_hash=password_hash,
+            role=Role.CITIZEN,
+            kyc_status=KycStatus.UNVERIFIED,
+        )
+        for index in range(start, start + count)
+    ]
+    repo, engine = _repository(settings, database_url)
+    try:
+        upserted = await repo.upsert_seed_users(rows)
+    except PhoneAlreadyRegisteredError:
+        raise CliError("a load-user phone number already belongs to another user") from None
+    finally:
+        await engine.dispose()
+    print(f"load-citizens: {upserted} citizens upserted", file=out)
+    return upserted
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m identity.cli", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -214,6 +265,9 @@ def _parser() -> argparse.ArgumentParser:
     staff.add_argument("--role", required=True, choices=sorted(r.value for r in STAFF_ROLES))
     staff.add_argument("--name", required=True)
     staff.add_argument("--phone", required=True)
+    load = sub.add_parser("load-citizens", help="upsert N load-test citizens (local stacks only)")
+    load.add_argument("--count", type=int, required=True)
+    load.add_argument("--start", type=int, default=1)
     return parser
 
 
@@ -223,11 +277,13 @@ def main(argv: Sequence[str] | None = None, settings: Settings | None = None) ->
     try:
         if args.command == "seed-users":
             asyncio.run(seed_users(args.manifest, settings))
+        elif args.command == "load-citizens":
+            asyncio.run(load_citizens(args.count, args.start, settings))
         else:
             asyncio.run(create_staff(args.role, args.name, args.phone, settings))
     except CliError as exc:
         print(f"{args.command}: error: {exc}", file=sys.stderr)
-        return 1
+        return exc.exit_code
     return 0
 
 
