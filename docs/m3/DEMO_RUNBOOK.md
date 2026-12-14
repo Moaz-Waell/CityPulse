@@ -33,12 +33,16 @@ Commands are for **Git Bash** in the repository root unless a step says otherwis
    | `NOMINATIM_CONTACT_EMAIL` | the team contact address |
    | `STORAGE_PUBLIC_ENDPOINT` | `http://<LAN IP>:9000` for phones on Wi-Fi, or `http://localhost:9000` when every phone is on USB |
 
+   | `SEED_USER_PASSWORD` | a private value. **Required whenever the network is shared** (university Wi-Fi counts) and before any tunnel |
+
+   Why: the default password is in this public repository. `make demo` does not refuse it, and the gateway answers everyone on the same network, so anyone there could sign in to every seeded account, Mona's manager account included. Only a hotspot that nobody else can join may keep the default. Set the value before `make demo`; after a change run `make demo` again (the seed job stores it). Tell the presenters in person, never in a chat or on a slide.
+
    Leave `APP_ENV`, `SMS_PROVIDER`, `VOICE_PROVIDER` and `PUSH_PROVIDER` alone: `make demo` sets them.
 4. Build and start: `make demo`, then `make smoke`.
 5. Build the app for the phones. Keep the LAN address out of git:
 
    ```bash
-   cp frontend/mobile/env/demo.json local/demo.json      # local/ is gitignored
+   mkdir -p local && cp frontend/mobile/env/demo.json local/demo.json      # local/ is gitignored
    # edit local/demo.json: replace 192.168.x.x with the laptop's LAN IP, in both URLs
    cd frontend/mobile
    flutter pub get && dart run build_runner build --delete-conflicting-outputs
@@ -70,7 +74,7 @@ Commands are for **Git Bash** in the repository root unless a step says otherwis
 9. Pre-load the maps (section 3).
 10. Optional, only if a device cannot join the Wi-Fi: `make tunnel` prints a temporary `https://….trycloudflare.com` address. It carries the API, the WebSockets and the console, **not** photo upload or display (storage has its own port), and it has no uptime promise.
 
-    **Before opening a tunnel, set a private `SEED_USER_PASSWORD` in `.env`** and run `make demo` again (the seed job stores it). The default password is in this public repository and would open every seeded account, Mona's manager account included, to anyone who finds the address. `make demo` does not refuse the default. Stop the tunnel right after use.
+    A tunnel needs the private `SEED_USER_PASSWORD` of T-24 h step 3: its address is open to the whole internet. Stop the tunnel right after use.
 
 ### T-10 min
 
@@ -90,7 +94,7 @@ Tiles come from a free public service without an uptime promise. Now and then a 
 
 ## 4. Accounts
 
-Password for all seeded accounts: the local `SEED_USER_PASSWORD` default (`compose.yaml`), unless the `.env` sets another one. Phone numbers (the login names) are in `infra/seed/seed_manifest.json`; keep them off the slides.
+Password for all seeded accounts: the private `SEED_USER_PASSWORD` from `.env` (T-24 h step 3). Without one it is the public default in `compose.yaml`, which is acceptable only on a network nobody else can join. Phone numbers (the login names) are in `infra/seed/seed_manifest.json`; keep them off the slides.
 
 | Name | Role | Used for |
 |---|---|---|
