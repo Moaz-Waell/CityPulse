@@ -93,7 +93,7 @@ async def history(
     "/{id}",
     summary="One alert with its status history, calls and audio",
     response_model=AlertDetailOut,
-    responses=problem_responses(401, 403, 404, 503),
+    responses=problem_responses(401, 403, 404, 422, 503),
 )
 async def detail(id: AlertId, _: Supervisor, lifecycle: Lifecycle) -> AlertDetailOut:
     """DISPATCHER, MANAGER. `alert` from Redis while live, else PostgreSQL; `history` and `calls`

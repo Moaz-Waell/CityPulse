@@ -17,16 +17,10 @@ METHODS = frozenset({"get", "post", "put", "patch", "delete", "head", "options",
 type Key = tuple[str, str]  # method, path without parameter names
 
 #: FastAPI adds its own ``422`` (``HTTPValidationError``, ``application/json``) to a route that has
-#: parameters but does not declare one. The running service answers problem+json all the same
-#: (tests/security/test_role_matrix.py proves it): only the document is wrong. Route -> owning task.
-DEFAULT_422 = {
-    "DELETE /api/identity/me/devices/{}": "P2-01",
-    "GET /api/civic/receipts/{}": "P3-01",
-    "GET /api/civic/tickets/{}": "P3-01",
-    "POST /api/emergency/{}/audio-url": "P4-01",
-    "GET /api/emergency/{}": "P4-01",
-    "POST /api/emergency/{}/call": "P4-03",
-}
+#: parameters but does not declare one. List such a route here (``"GET /api/…/{}": "<task>"``)
+#: and its contract test becomes a strict xfail. Empty since P7-01: every route declares its ``422``
+#: with ``problem_responses(…, 422)``.
+DEFAULT_422: dict[str, str] = {}
 
 
 def bare(path: str) -> str:

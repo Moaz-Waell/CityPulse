@@ -98,7 +98,7 @@ async def submit_sos(
     "/{id}/audio-url",
     summary="Presigned upload URL for the panic audio clip (C-07)",
     response_model=AudioUploadOut,
-    responses=problem_responses(401, 403, 404, 409, 503),
+    responses=problem_responses(401, 403, 404, 409, 422, 503),
 )
 async def audio_url(id: AlertId, principal: Citizen, sos: Sos) -> AudioUploadOut:
     """CITIZEN, reporter only (403 `NOT_ALERT_OWNER`). Final alert → 409 `ALERT_FINAL`.

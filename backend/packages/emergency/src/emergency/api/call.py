@@ -67,7 +67,7 @@ Calls = Annotated[CallService, Depends(get_call_service)]
     status_code=202,
     summary="Start an in-app voice call with the reporter (FR-13, ADR-011)",
     response_model=CallStartedOut,
-    responses=problem_responses(401, 403, 404, 409, 503),
+    responses=problem_responses(401, 403, 404, 409, 422, 503),
 )
 async def start_call(id: AlertId, principal: Dispatcher, calls: Calls) -> CallStartedOut:
     """DISPATCHER. Unknown alert → 404 `EMERGENCY_NOT_FOUND`; final → 409 `ALERT_FINAL`; a call
