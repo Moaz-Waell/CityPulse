@@ -127,6 +127,7 @@ Password for all seeded accounts: the private `SEED_USER_PASSWORD` from `.env` (
 - Time needed: see [`qa/clean-clone/results.md`](qa/clean-clone/results.md) for a first build. With images already built, see the note there.
 - **After any load test on this laptop** delete the data as above before `make demo`: `make load-qa51` creates up to 20 extra citizens, with the password the local stack had then (the public default, unless `.env` has a private one). They stay in the volume.
 - **The test targets refuse to run on the demo stack:** `make security`, `e2e`, `resilience`, `probe-analytics` and the two load tests stop before they send anything when the running worker does not use the console SMS provider in a local environment. Started directly, without `make`, the scripts have no such check. Do not request codes for the seeded accounts in the app: their numbers are placeholders, and with the SMS gateway on the code could reach a stranger.
+- **After the demo, set `STORAGE_PUBLIC_ENDPOINT` back to `http://localhost:9000` in `.env` before running any test target**, and start the local stack again (`make down`, then `make up`). With the LAN address the tests that upload or open photos fail.
 - Keep `infra/secrets/` as it is while the volumes exist: new database passwords do not match an old volume, and without its KMS key MinIO cannot read the stored ID photos.
 
 ## 6. Failure playbook
