@@ -12,7 +12,7 @@ on the DB", SAD Table 3.8):
 4. Nothing anywhere → :class:`CategoryCatalogUnavailableError` (the API answers ``503``).
 
 Never cleared explicitly (an admin change is visible within 60 s). Any Redis error marks the
-shared :class:`RedisHealth` memo down: Redis calls are skipped for 5 s and the warning
+shared :class:`RedisHealth` memo down: Redis calls are skipped until it is back and the warning
 ``category cache unavailable`` is logged at most once per minute; PostgreSQL and the in-process
 copy still answer. The worker re-checks ``CATEGORY_INACTIVE``, so a stale list is acceptable.
 """
@@ -207,10 +207,11 @@ class CachedCategoryCatalog:
     async def _redis_read(self, key: str) -> list[Category] | None:
         if self._health.is_down():
             return None
+        attempt = self._health.attempt()
         try:
             raw = await self._redis.get(key)
         except RedisError:
-            self._redis_failed()
+            self._redis_failed(attempt)
             return None
         if not raw:
             return None
@@ -223,11 +224,12 @@ class CachedCategoryCatalog:
     async def _redis_write(self, key: str, payload: str, *, ex: int | None) -> None:
         if self._health.is_down():
             return
+        attempt = self._health.attempt()
         try:
             await self._redis.set(key, payload, ex=ex)
         except RedisError:
-            self._redis_failed()
+            self._redis_failed(attempt)
 
-    def _redis_failed(self) -> None:
-        self._health.mark_down()
+    def _redis_failed(self, attempt: int) -> None:
+        self._health.mark_down(attempt)
         self._warn_cache()

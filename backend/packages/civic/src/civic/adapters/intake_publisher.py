@@ -120,10 +120,11 @@ class RedisIntakeQueue:
             str(message.receipt_id),
             *fields,
         ]
+        attempt = self._health.attempt()
         try:
             reply = await self._run(keys, args)
         except RedisError as exc:
-            self._health.mark_down()
+            self._health.mark_down(attempt)
             raise IntakeQueueError(type(exc).__name__) from None
         outcome = EnqueueOutcome(_text(reply[0]))
         receipt = _text(reply[1]) if len(reply) > 1 else ""
