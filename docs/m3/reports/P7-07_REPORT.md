@@ -6,7 +6,7 @@
 | Member | Shahd Osama |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | `fix/P7-07-civic-redis-fail-fast` @ `7950c4d` (the only code commit; evidence and report commits follow) |
-| PR | not opened yet |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/74 |
 | Rebased on `origin/dev` at | `c93bece` (contains P7-02, PR #73) |
 | Overall status | ✅ Complete |
 
@@ -61,7 +61,7 @@ QA 5.2: PASS — sent=1501 final=1501 lost=0 extra=0 failed=0 queued_left=0 dup_
 | AC2 | ✅ | `make resilience` at `7950c4d`: all passed; F3 rows in §1 |
 | AC3 | ✅ | Verdict line in §1; files in `docs/m3/qa/qa52/regression-P7-07/` |
 | AC4 | ✅ | `CLEAN` |
-| AC5 | pending | CI result in §4 |
+| AC5 | ✅ | `backend`, `agent-docs`, `protected-docs`, `no-ai-attribution` green (§4) |
 
 | R4 case | Test in `test_redis_probe.py` |
 |---|---|
@@ -107,7 +107,7 @@ CLEAN
 
 No civic log line of either run contains "never retrieved", "was destroyed" or a traceback.
 
-**PR CI (mandatory, D-M3-17):** pending.
+**PR CI (mandatory, D-M3-17):** PR #74 at `6e82162`: `backend` ✅ (5 min 47 s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. `web`, `mobile` and `tokens` did not run (path filters); the external `Graphify` app reported "skipping". The commit that adds this line changes only the report; its own CI run is on the PR.
 
 ### 4b. Live verification by proxy (D-M3-22, only when the member's laptop cannot run the stack + emulator)
 Not needed: every run was done on Shahd's laptop.
