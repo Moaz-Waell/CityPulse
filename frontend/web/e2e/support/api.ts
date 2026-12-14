@@ -97,11 +97,16 @@ const used: Point[] = []
  * pin is alone at street zoom), whatever earlier runs left in the database.
  */
 async function freePoint(categoryId: number): Promise<Point> {
-  const tickets = await call<{ items: { location: Point }[] }>('mona', 'GET', '/civic/tickets?limit=100')
-  const taken = [...used, ...tickets.body.items.map((t) => t.location)]
   for (let i = 0; i < 200; i++) {
     const point = randomDowntown()
-    if (taken.some((p) => distanceM(p, point) < 40)) continue
+    if (used.some((p) => distanceM(p, point) < 40)) continue
+    // Asked per point, not from one list: after a load test there are thousands of tickets.
+    const [meridional, vertical] = radii(point.lat)
+    const dLat = deg(40 / meridional)
+    const dLng = deg(40 / (vertical * Math.cos(rad(point.lat))))
+    const box = [point.lng - dLng, point.lat - dLat, point.lng + dLng, point.lat + dLat].map((v) => v.toFixed(7))
+    const around = await call<{ items: unknown[] }>('mona', 'GET', `/civic/tickets?limit=1&bbox=${box.join(',')}`)
+    if (around.body.items.length > 0) continue
     const near = await call<{ match: unknown }>(
       'sara',
       'GET',
