@@ -3,7 +3,8 @@
 | Script | Scenario | Owner |
 |---|---|---|
 | `qa-5-2-civic-spike.js` + `run-qa52.sh` + `verify_qa52.py` | **QA 5.2**: storm, 300 civic reports/min, 0 lost, 99.9 % intake availability (SAD Table 3.8, Figure 9) | P3-05 (harness), P7-02 (evidence run) |
-| `qa-5-1-sos.js` (not yet written) | QA 5.1: SOS | P7-01 |
+| `qa-5-1-sos.js` + `qa51_console.py` + `verify_qa51.py` + `run-qa51.sh` + `plot_qa51.py` | **QA 5.1**: 2 SOS/s, receipt p95 < 500 ms, `alert.new` on two consoles p95 < 1 s, 0 missing (SAD Table 3.7, Figure 8) | P7-01 |
+| `analytics_probe.py` | Latency of the three analytics endpoints (M4) | P7-01 |
 
 ## QA 5.2 in one command
 
@@ -112,3 +113,49 @@ limit (10/min per IP). `setup()` therefore refuses a `DURATION` that does not fi
 - The Docker Desktop VM clock can lag the host by a second or two; the runner pads the receipt
   window by 5 s on each side. Only Sara's receipts are counted, so the padding cannot pick up
   other users' reports.
+
+## QA 5.1 in one command
+
+Stack up and healthy, laptop quiet, then:
+
+```bash
+make load-qa51 ARGS="--mode normal"   # R1: 2 SOS/s for 3 min, 20 citizens (about 6 min in total)
+make load-qa51 ARGS="--mode busy"     # R2: the same during a 5-minute civic spike (about 8 min)
+make probe-analytics                  # 30 requests to each analytics endpoint
+uv run --with matplotlib python tests/load/plot_qa51.py
+```
+
+What one run does:
+
+1. `python -m identity.cli load-citizens` upserts the load citizens (fixed ids, `UNVERIFIED`). It
+   refuses any `APP_ENV` other than `local` or `test`; `make reset` removes the users.
+2. `qa51_console.py` opens the console channel for two dispatchers and records when each
+   `alert.new` arrives. It reconnects as a console must (CLAUDE.md §5) and records every reconnect.
+3. k6 logs the citizens in, one every 6.5 s (gateway limit 10/min), and cancels any active alert
+   left from an earlier run.
+4. In `busy` mode `run-qa52.sh --rate 300 --duration 5m --no-faults` starts now; the SOS load
+   follows about 30 s into the spike.
+5. Every SOS: `POST /sos` with a fresh `Idempotency-Key`, 2 s later `POST /{id}/cancel`. One VU owns
+   one citizen, so a citizen never has two active alerts.
+6. `verify_qa51.py` joins both records on `emergency_id`, writes
+   `docs/m3/qa/qa51/qa51-<stamp>-<R1|R2>.json`, rebuilds `runs.md` and prints the verdict.
+
+Flags: `--mode`, `--rate` (2 per second), `--duration` (`3m`), `--citizens` (20). Env: `CYCLE_S` (2),
+`SKIP_SMOKE=1`, `SEED_USER_PASSWORD`, `BASE_URL`, `CIVIC_DURATION` (`5m`), and `QA51_EVIDENCE_DIR` to
+keep a trial run out of `docs/`.
+
+```
+QA 5.1: PASS — run=R1 sos=360 created=360 receipt_p95=16.0ms alert_p95=15.9ms missing=0 non201=0 reattach=0 reconnects=0
+```
+
+| Field | Meaning | Pass if |
+|---|---|---|
+| `receipt_p95` | `POST /sos` sent → answer received (k6 `http_req_duration`) | **< 500 ms** |
+| `alert_p95` | SOS sent → `alert.new` on the console; the slower console is shown | **< 1000 ms** on each |
+| `missing` | `201`s not seen within 5 s, summed over both consoles | **0** |
+| `non201` | Answers other than `201` and `200` | **0** |
+| `reattach` | `200`: the citizen still had an active alert. Documented answer; if it appears after a cancel, lengthen `CYCLE_S` | informational |
+| `reconnects` | Console connections opened again | informational |
+
+A k6 or listener that did not end normally also fails the run. k6 and the listener share one wall
+clock (same host).
