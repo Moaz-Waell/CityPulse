@@ -19,6 +19,10 @@ services:
     environment:
       <<: *demo-env
       NOMINATIM_CONTACT_EMAIL: ${NOMINATIM_CONTACT_EMAIL:-}   # set in .env; demo.sh warns if empty
+    depends_on:
+      # No logins (so no gateway and no tunnel) until the private password is stored (P7-08).
+      seed-identity:
+        condition: service_completed_successfully
 
   civic:
     environment:
