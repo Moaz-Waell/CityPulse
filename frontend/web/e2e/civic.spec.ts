@@ -27,8 +27,12 @@ test('a report appears on the civic map and table, is triaged and assigned to a 
   await expect(detail).toContainText(ROADS.label)
   await expect(detail).toContainText(report.landmark)
   await imagesLoaded(detail, 1)
+  // Close only after the fly-to has ended and its view is in the URL. Closing during the last 300 ms
+  // before that write brings the drawer back: a product bug, report P7-04 §6.
+  await expect(page).toHaveURL(/[?&]z=16/)
   await page.keyboard.press('Escape')
   await expect(detail).toHaveCount(0)
+  await expect(page).not.toHaveURL(/[?&]ticket=/)
 
   // Pins are drawn on the canvas. The row click centred the map on this ticket at street zoom, so
   // its pin is in the middle: hovering it opens the pin tooltip.
