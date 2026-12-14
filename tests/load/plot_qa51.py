@@ -30,7 +30,7 @@ INK, MUTED, GRID, SURFACE = "#191919", "#666666", "#e4e4e4", "#ffffff"
 COLOR = {"R1": "#2a78d6", "R2": "#eb6834"}
 NAME = {"R1": "R1 normal", "R2": "R2 busy (300 civic reports/min)"}
 RECEIPT_LIMIT, ALERT_LIMIT = 500, 1000
-LOG_TICKS = [5, 10, 20, 50, 100, 200, 500, 1000]
+LOG_TICKS = [2, 5, 10, 20, 50, 100, 200, 500, 1000]
 
 plt.rcParams.update(
     {
@@ -77,9 +77,10 @@ def alerts(run: Run, who: str) -> list[float]:
     return sorted(row[f"{who}_ms"] for row in run["rows"] if row[f"{who}_ms"] is not None)
 
 
-def best_and_worst(runs: list[Run], label: str, p95: Any) -> list[tuple[Run, str, str]]:
-    """``(run, word, line style)``: one entry when the mode has a single run."""
-    ordered = sorted((r for r in runs if r["run"]["label"] == label), key=p95)
+def best_and_worst(runs: list[Run], label: str, p99: Any) -> list[tuple[Run, str, str]]:
+    """``(run, word, line style)`` by p99, so a run with a few slow requests counts as the worst
+    even when its p95 is good. One entry when the mode has a single run."""
+    ordered = sorted((r for r in runs if r["run"]["label"] == label), key=p99)
     picked = [(ordered[0], "best", "-"), (ordered[-1], "worst", "--")]
     return picked if len(ordered) > 1 else [(ordered[0], "only run", "-")]
 
@@ -92,7 +93,7 @@ def cdf(ax: Any, values: list[float], color: str, style: str, label: str) -> Non
 def log_ms_axis(ax: Any, *, vertical: bool = False) -> None:
     axis = ax.yaxis if vertical else ax.xaxis
     (ax.set_yscale if vertical else ax.set_xscale)("log")
-    (ax.set_ylim if vertical else ax.set_xlim)(4, 1500)
+    (ax.set_ylim if vertical else ax.set_xlim)(2, 1500)
     axis.set_major_locator(matplotlib.ticker.FixedLocator(LOG_TICKS))
     axis.set_minor_locator(matplotlib.ticker.NullLocator())
     axis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
@@ -113,19 +114,21 @@ def save(fig: Any, name: str) -> None:
 def receipt_cdf(runs: list[Run]) -> None:
     fig, ax = plt.subplots(figsize=(16, 9), layout="constrained")
     for label in ("R1", "R2"):
-        key = lambda r: r["summary"]["receipt_ms"]["p95"]  # noqa: E731
+        key = lambda r: r["summary"]["receipt_ms"]["p99"]  # noqa: E731
         for run, word, style in best_and_worst(runs, label, key):
-            text = f"{NAME[label]}, {word}: {run['name']} (p95 {key(run):.1f} ms)"
+            text = f"{NAME[label]}, {word}: {run['name']} "
+            s = run["summary"]["receipt_ms"]
+            text += f" (p95 {s['p95']:.1f}, p99 {s['p99']:.1f} ms)"
             cdf(ax, receipts(run), COLOR[label], style, text)
     log_ms_axis(ax)
     target_x(ax, RECEIPT_LIMIT, "target: p95 < 500 ms")
     ax.axhline(95, color=MUTED, linewidth=1)
-    ax.text(4.1, 95.6, "95 % of requests", color=MUTED, fontsize=13, va="bottom")
+    ax.text(2.05, 95.6, "95 % of requests", color=MUTED, fontsize=13, va="bottom")
     ax.set_ylim(0, 102)
     ax.set_xlabel("SOS receipt time, POST /api/emergency/sos through the gateway (ms, log scale)")
     ax.set_ylabel("Share of SOS answered (%)")
     ax.set_title("QA 5.1: SOS receipt time, normal and busy", loc="left", fontsize=20, pad=14)
-    ax.legend(loc="center right", bbox_to_anchor=(0.77, 0.4))
+    ax.legend(loc="center right", bbox_to_anchor=(0.83, 0.4))
     save(fig, "qa51-receipt-cdf.png")
 
 
@@ -134,7 +137,7 @@ def alert_cdf(runs: list[Run]) -> None:
     fig.subplots_adjust(left=0.06, right=0.985, top=0.86, bottom=0.21, wspace=0.06)
     for ax, who in zip(axes, ("dina", "karim"), strict=True):
         for label in ("R1", "R2"):
-            key = lambda r: r["summary"]["alert_ms"]["both"]["p95"]  # noqa: E731
+            key = lambda r: r["summary"]["alert_ms"]["both"]["p99"]  # noqa: E731
             for run, word, style in best_and_worst(runs, label, key):
                 text = f"{NAME[label]}, {word}: {run['name']}"
                 cdf(ax, alerts(run, who), COLOR[label], style, text)
@@ -145,7 +148,7 @@ def alert_cdf(runs: list[Run]) -> None:
         ax.set_title(f"Console {'1' if who == 'dina' else '2'} ({who.title()})", fontsize=16)
         ax.set_xlabel("SOS sent → alert.new on the console (ms, log scale)")
     axes[0].set_ylabel("Share of alerts received (%)")
-    axes[0].text(4.1, 95.6, "95 % of alerts", color=MUTED, fontsize=13, va="bottom")
+    axes[0].text(2.05, 95.6, "95 % of alerts", color=MUTED, fontsize=13, va="bottom")
     fig.suptitle("QA 5.1: time until a dispatcher sees the alert", x=0.06, ha="left", fontsize=20)
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncols=2)
@@ -155,7 +158,7 @@ def alert_cdf(runs: list[Run]) -> None:
 def busy_timeline(runs: list[Run]) -> None:
     run = max(
         (r for r in runs if r["run"]["label"] == "R2"),
-        key=lambda r: r["summary"]["receipt_ms"]["p95"],
+        key=lambda r: r["summary"]["receipt_ms"]["p99"],
     )
     spike = run["run"]["civic_spike"]
     start, end = (datetime.fromisoformat(spike[k]).timestamp() for k in ("start", "end"))
@@ -164,7 +167,7 @@ def busy_timeline(runs: list[Run]) -> None:
 
     fig, ax = plt.subplots(figsize=(16, 9), layout="constrained")
     ax.axvspan(0, end - start, color="#f0f0f0", zorder=0)
-    ax.text(3, 4.3, "civic spike: 300 reports/min", color=MUTED, fontsize=14)
+    ax.text(3, 2.2, "civic spike: 300 reports/min", color=MUTED, fontsize=14)
     ax.scatter(
         at,
         [max(r["dina_ms"], r["karim_ms"]) for r in rows],
@@ -195,7 +198,7 @@ def busy_timeline(runs: list[Run]) -> None:
     ax.set_xlabel("Time since the civic spike started (s)")
     ax.set_ylabel("Latency per SOS (ms, log scale)")
     ax.set_title(
-        f"QA 5.1: every SOS of {run['name']}, the busy run with the highest receipt p95",
+        f"QA 5.1: every SOS of {run['name']}, the busy run with the highest receipt p99",
         loc="left",
         fontsize=20,
         pad=14,
