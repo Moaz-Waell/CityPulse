@@ -99,7 +99,9 @@ export async function mapStyleLoaded(scope: Page | Locator): Promise<void> {
 export async function pdfScreenshot(page: Page, name: string): Promise<void> {
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined)
   expect(page.viewportSize()).toEqual({ width: 1600, height: 900 })
-  await expect(page.locator('body')).not.toContainText(/(\+20|\b0)1\d{9}/) // never a phone number
+  // Counted, not matched with toContainText: a failure must not print the text it found.
+  const phones = await page.evaluate(() => (document.body.innerText.match(/(\+20|\b0)1\d{9}/g) ?? []).length)
+  expect(phones, 'phone numbers on the screen').toBe(0)
   await page.screenshot({ path: join(SCREENSHOT_DIR, name), animations: 'disabled' })
 }
 
