@@ -12,12 +12,12 @@ Commands are for **Git Bash** in the repository root unless a step says otherwis
 |---|---|---|
 | Demo laptop (Windows 11, 32 GB) | Moaz | Runs the whole stack (`make demo`); browser window 1 = Dina (dispatcher), window 2 (private window) = Mona (manager) |
 | Backup laptop (Windows 11, 32 GB) | Shahd | Same checkout and secrets, images already built, stack **stopped** (section 7) |
-| Citizen phone (Android) | the citizen presenter | Debug build of the app: Sara, later Ali |
+| Demo phone (Android, SIM with an SMS bundle) | the citizen presenter; Moaz owns it | Debug build of the app (Sara, later Ali) **and** the "SMS Gateway for Android" app, which sends the OTP codes. Keep it on a charger |
 | Crew phone, or the emulator | the crew presenter | Debug build of the app: Omar |
-| SMS gateway phone (Android, SIM with an SMS bundle) | Moaz | "SMS Gateway for Android" app; sends the OTP codes. Keep it on a charger with the app open |
+| Hotspot phone (an iPhone worked) or a pocket router | Moaz | Only the network for all other devices. Keep it on a charger, mobile data on. It can also receive the OTP of a live sign-up |
 
-- **Recommended network: a hotspot from a phone that does not run the app**, best the SMS gateway phone, with a strong password that only the team knows. The laptop and every other phone join it. Nobody else can reach the stack, and devices can talk to each other; university Wi-Fi often blocks that. Keep the hotspot phone on a charger, with mobile data on (map tiles, push and the SMS gateway need the internet).
-- **Never use the citizen phone as the hotspot.** Everything works except the call: Android lets the app use only the mobile data connection, not its own hotspot, so the laptop and the phone find no direct path and the call ends as "Call failed" after about 15 s (seen twice in the rehearsal of 14 Dec 2026).
+- **Demo-day network: the hotspot of a separate phone, or a pocket router**, with a strong password that only the team knows. The laptop, the demo phone and the crew phone join it. Nobody else can reach the stack, and devices can talk to each other; university Wi-Fi often blocks that. Map tiles, push and the SMS gateway use its internet. On Windows set this network to **Private** (Settings → Network → Wi-Fi → properties) and check that it stays so.
+- **Never use the demo phone as the hotspot.** Everything works except the call: on the hotspot phone WebRTC gets only the mobile data path, not its own hotspot, so the laptop and the phone find no direct path and the call ends as "Call failed" after 15 to 26 s. In the rehearsal of 14 Dec 2026 it failed twice this way, and connected twice with a separate hotspot phone.
 - The WebRTC call needs the laptop and the phone on the same network, even when the phone is also on USB.
 - **The laptop's IP address changes with the network.** On every new network repeat T-1 h step 2: `STORAGE_PUBLIC_ENDPOINT` in `.env`, the address in the app's `demo.json`, then `make demo` and a new app build.
 - Use the dispatcher console **on the demo laptop, at `http://localhost:8080`**. A browser gives the microphone only to `localhost` or HTTPS, so a console opened at `http://<LAN IP>:8080` cannot call.
@@ -85,7 +85,7 @@ Commands are for **Git Bash** in the repository root unless a step says otherwis
 2. Dina and Mona signed in, in separate windows. Sign in slowly: the gateway allows 10 logins a minute from one network.
 3. Dina's console shows the live map and no old alert. Close or cancel leftovers.
 4. Phones: signed in, location on, over 50 % battery, volume up, screen timeout long.
-5. SMS gateway phone: app open and online.
+5. SMS gateway app on the demo phone: open and online. Hotspot phone: charging, hotspot on, all devices joined.
 6. Backup laptop: awake, stack stopped, checkout on the same commit.
 
 ## 3. Map tiles (OpenFreeMap)
@@ -134,11 +134,12 @@ First look, always: `make ps`, then `make logs s=<service>`.
 | A container is unhealthy or restarts | `make ps`, `make logs s=<service>` | `docker compose -f compose.yaml -f compose.demo.yaml up -d <service>`. Still bad after a minute: `make demo`. Still bad: section 7 |
 | "password authentication failed" for a database login | The volume is from another set of keys (another checkout, or regenerated secrets) | Bring back the old `infra/secrets/`, or section 5 reset |
 | MinIO does not start; services wait for it | `docker compose logs minio` says `minio_kms_secret_key is missing or empty` | `make keys`, then `make demo` |
-| OTP SMS does not arrive | Gateway phone: app online? SIM has credit? `make logs s=worker`: `sms sent` means the gateway took the message | Reopen the gateway app and request a new code after 60 s. Otherwise read the code from the worker log (below). Or use a seeded account, which needs no OTP |
+| OTP SMS does not arrive | SMS gateway app on the demo phone: online? SIM has credit? `make logs s=worker`: `sms sent` means the gateway took the message | Reopen the gateway app and request a new code after 60 s. Otherwise read the code from the worker log (below). Or use a seeded account, which needs no OTP |
 | Push does not arrive | Permission (T-1 h step 6). `make logs s=worker`: `push rejected by fcm`, or push disabled? Real service account file in place? Signed in on this phone? | Grant the permission; sign out and in again (registers the device). On stage: pull to refresh, the app shows the new state without the push |
-| The call rings but has no sound, or ends as "Call failed" | Is the citizen phone the hotspot? Phone and laptop on the same network? Console opened at `localhost`? Microphone allowed on both? | Put both on the hotspot of another phone and call again. `WEBRTC_ICE_SERVERS` (`.env`) must be a JSON list; after a change, `make demo`. On stage: go on without the call; the alert flow does not depend on it |
+| The call rings but has no sound, or ends as "Call failed" | Is the demo phone itself the hotspot? Phone and laptop on the same network? Console opened at `localhost`? Microphone allowed on both? | Put both on the hotspot of a separate phone and call again. `WEBRTC_ICE_SERVERS` (`.env`) must be a JSON list; after a change, `make demo`. On stage: go on without the call; the alert flow does not depend on it |
 | The call does not ring | The app must show the SOS status screen with a live connection | Reopen the app (it re-attaches to the active alert) and call again |
 | The console shows no new alert | Top bar: connected? | A socket closed with `1013` reconnects by itself (0.5 s, growing to 30 s) and reloads the active alerts. Last resort: reload the page |
+| A new report is not on the console map or in its table | The app pins the phone's **real** position, and the table lists only tickets inside the map view | Zoom the console map out until the ticket appears. Plan it: stand inside a seeded zone (Downtown, Zamalek, Garden City, Dokki), move the pin there in the app, or tell the audience you zoom out to find it |
 | The app cannot reach the laptop | Phone browser: `http://<LAN IP>:8080/healthz` | USB or emulator: `make android-ports`. Wi-Fi: same network, firewall, unchanged LAN IP (T-1 h step 2) |
 | Photos do not upload or show, the rest works | `STORAGE_PUBLIC_ENDPOINT` must be reachable from that device | Correct it in `.env`, then `make demo` |
 | "Too many requests" (`429`) | Many logins or OTP requests from one network | Wait for the time in `Retry-After` (login 6 s, OTP 20 s, otherwise 1 s), then try **once** |
@@ -167,7 +168,7 @@ When the demo laptop fails (decide within two minutes):
 2. Phones: the app has the laptop's address built in. Install the APK prepared on the backup laptop (`adb install -r …`), or use USB with the `env/local.json` build and `make android-ports`.
 3. Open the console at `http://localhost:8080` on the backup laptop and sign in again.
 4. Data does not move: the backup starts from its own seed. Begin again at the last step of the script that stands on its own.
-5. The SMS gateway phone needs no change in cloud mode. In local mode it must be on the same Wi-Fi.
+5. The SMS gateway app needs no change in cloud mode. In local mode it must be on the same network.
 
 ## 8. Storyline
 
