@@ -6,7 +6,7 @@
 | Member | Shahd Osama |
 | Agent / model | Claude Code — Claude Opus 5.5 |
 | Branch | `feat/P7-02-qa52-evidence` @ `234d608` (last code and evidence commit; only report commits follow) |
-| PR | not opened yet |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/73 |
 | Rebased on `origin/dev` at | `da9dc18` |
 | Overall status | ⚠️ Complete with open issues: F3 FAILS in the official resilience run because no `503` occurred (§6 #1) |
 
@@ -55,7 +55,7 @@ Resilience by scenario (summary, not script output): F1 PASS, F2 PASS, F3 FAIL, 
 | AC2 | ✅ | Four verdict lines in §1; files in `docs/m3/qa/qa52/` |
 | AC3 | ⚠️ | F3 split implemented, full run done, `results.md` with four scenarios and the new F3 rows, four graphs, `analysis.md`. **F3 FAIL** (§6 #1) |
 | AC4 | ✅ | `CLEAN` |
-| AC5 | pending | CI result in §4 |
+| AC5 | ✅ | `agent-docs`, `protected-docs`, `no-ai-attribution` green (§4); `backend` did not run, no path it watches changed |
 
 ## 4. Verification commands — real results
 ```text
@@ -145,7 +145,7 @@ Found 42 errors.
 | `20261214T140309Z` | 2.67 s | 2.16 s | 19 of 19 (all `503`) | 53.0 ms |
 | `20261214T140415Z` | 2.63 s | 2.15 s | 18 of 18 (all `503`) | 54.5 ms |
 
-**PR CI (mandatory, D-M3-17):** pending.
+**PR CI (mandatory, D-M3-17):** PR #73 at `74ecf07`: `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. `backend`, `web`, `mobile` and `tokens` did not run (path filters). The external `Graphify` app reported "skipping". This commit changes only the report; its own CI run is on the PR.
 
 ### 4b. Live verification by proxy (D-M3-22, only when the member's laptop cannot run the stack + emulator)
 Not needed: every run was done on Shahd's laptop.
