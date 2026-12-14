@@ -126,6 +126,11 @@ class Sync:
     def has(self, name: str) -> bool:
         return (self.folder / name).exists()
 
+    def since(self, name: str, origin: float) -> float:
+        """Seconds from ``origin`` (``perf_counter``) to the moment ``name`` was signalled."""
+        age_s = time.time() - (self.folder / name).stat().st_mtime
+        return round(time.perf_counter() - age_s - origin, 2)
+
     def wait(self, name: str, timeout_s: float = 60) -> None:
         if not poll(lambda: self.has(name), timeout_s=timeout_s, every_s=0.05):
             raise StackError(f"run_resilience.sh did not signal {name}")
@@ -219,14 +224,17 @@ def f1(stack: StackClient, sync: Sync) -> int:
         statuses: list[int] = []
         intake_ms: list[float] = []
         receipts: list[tuple[str, str]] = []
+        sent_s: list[float] = []  # of the reports answered 202, in the order of ``receipts``
         begin = time.perf_counter()
         for i, ((who, point), photo, key) in enumerate(zip(plan, photos, keys, strict=True)):
             time.sleep(max(0.0, begin + i * F1_INTERVAL_S - time.perf_counter()))
+            sent = time.perf_counter()
             reply = stack.submit(who, ROADS_CATEGORY, point, photo, idempotency_key=key, ok=None)
             statuses.append(reply.status)
             if reply.status == 202:
                 intake_ms.append(reply.ms)
                 receipts.append((who, reply.body["receipt_id"]))
+                sent_s.append(round(sent - begin, 2))
             if i + 1 == F1_KILL_AFTER:
                 sync.signal("f1.kill")
         last_sent = time.perf_counter()
@@ -269,6 +277,8 @@ def f1(stack: StackClient, sync: Sync) -> int:
         )
         accepted, merged = by_status.get("ACCEPTED", 0), by_status.get("MERGED", 0)
         lost = len(plan) - accepted - merged
+        # For the drain graph: when each report was sent and became final, from its own receipt.
+        took_s = [_receipt_took_s(rid) for _, rid in receipts]
         result.data = {
             "reports": len(plan),
             "send_s": round(last_sent - begin, 1),
@@ -279,6 +289,12 @@ def f1(stack: StackClient, sync: Sync) -> int:
             "settled_after_restart_s": sorted(round(t - restarted, 1) for t in settled_at.values()),
             "drain_after_last_report_s": round(drained_at - last_sent, 1) if done else None,
             "tickets": in_db,
+            "kill_requested_at_s": sync.since("f1.kill", begin),
+            "worker_started_at_s": sync.since("f1.restarted", begin),
+            "timeline": [
+                {"sent_s": at, "final_s": None if took is None else round(at + took, 2)}
+                for at, took in zip(sent_s, took_s, strict=True)
+            ],
         }
         result.check(
             "50 x 202, the worker being down or not",
@@ -308,6 +324,15 @@ def f1(stack: StackClient, sync: Sync) -> int:
     return run_guarded(result, body)
 
 
+def _receipt_took_s(receipt_id: str) -> float | None:
+    """Queued -> final of one receipt. Both stamps come from the Docker VM clock."""
+    lines = redis("HMGET", f"civic:receipt:{receipt_id}", "status", "created_at", "updated_at")
+    status, created, updated = lines.splitlines()
+    if status not in FINAL_RECEIPTS:
+        return None
+    return (datetime.fromisoformat(updated) - datetime.fromisoformat(created)).total_seconds()
+
+
 # ---------------------------------------------------------------- F2 PostgreSQL pause during SOS
 F2_ALERTS = 10
 F2_CITIZENS = ("sara", "nour", "ali")
@@ -332,6 +357,7 @@ def f2(stack: StackClient, sync: Sync) -> int:
         console_ms: list[float] = []
         cancel_ms: list[float] = []
         ids: list[str] = []
+        alerts: list[dict[str, Any]] = []  # one row per SOS, for the graph
         with stack.console("dina") as console:
             sync.signal("f2.ready")
             sync.wait("f2.paused")
@@ -342,6 +368,8 @@ def f2(stack: StackClient, sync: Sync) -> int:
                 sos = stack.sos(who, ok=None)
                 statuses.append(sos.reply.status)
                 receipt_ms.append(sos.reply.ms)
+                row = {"sent_s": round(sos.sent_at - begin, 2), "sos_status": sos.reply.status}
+                alerts.append(row | {"sos_ms": sos.reply.ms, "alert_new_ms": None})
                 if sos.reply.status != 201:
                     continue
                 alert_id = sos.reply.body["emergency_id"]
@@ -349,6 +377,7 @@ def f2(stack: StackClient, sync: Sync) -> int:
                 frame = _alert_new(console, alert_id, timeout_s=2)
                 if frame is not None:
                     console_ms.append(round((frame.at - sos.sent_at) * 1000, 1))
+                    alerts[-1]["alert_new_ms"] = console_ms[-1]
                 cancel_ms.append(stack.cancel_sos(who, alert_id).ms)
             sending_s = round(time.perf_counter() - begin, 1)
             inside = not sync.has("f2.unpausing")
@@ -372,6 +401,9 @@ def f2(stack: StackClient, sync: Sync) -> int:
             "cancel_ms": cancel_ms,
             "sending_s": sending_s,
             "archive_s": archive_s if caught_up else None,
+            "alerts": alerts,
+            "paused_at_s": sync.since("f2.paused", begin),
+            "unpaused_at_s": sync.since("f2.unpaused", begin),
         }
         result.check("all 10 sent inside the 20 s pause", f"{sending_s} s", inside)
         result.check("10 x 201", f"{statuses.count(201)} x 201", statuses == [201] * F2_ALERTS)
@@ -503,6 +535,41 @@ class LiveConsole(Socket):
 F3_PROBE_EVERY_S = 0.2
 F3_LIMIT_S = 30
 F3_CODES = {"INTAKE_UNAVAILABLE", "SERVICE_UNAVAILABLE"}
+#: architecture.md §18 (D-M3-34): the bound changes when the first 503 has been answered.
+F3_BEFORE_LIMIT_MS = 4000
+F3_AFTER_LIMIT_MS = 1000
+
+
+def f3_bounds(probes: list[dict[str, Any]]) -> dict[str, Any]:
+    """Split the probes at the moment the first ``503`` arrived.
+
+    A request sent before it (the one that got it included) may take 4 s, whenever it is answered;
+    a request sent after it has 1 s. Every answer counts, whatever its status."""
+    answers = [p["at_s"] + p["ms"] / 1000 for p in probes if p["status"] == 503]
+    first = min(answers, default=math.inf)
+    before = [p["ms"] for p in probes if p["at_s"] < first]
+    after = [p for p in probes if p["at_s"] >= first]
+
+    def count(status: int) -> dict[str, Any]:
+        times = [p["ms"] for p in after if p["status"] == status]
+        in_time = sum(ms <= F3_AFTER_LIMIT_MS for ms in times)
+        return {"sent": len(times), "within_limit": in_time, "slowest_ms": max(times, default=0)}
+
+    return {
+        "first_503_at_s": round(first, 2) if answers else None,
+        "before": {
+            "sent": len(before),
+            "over_1_s": sum(ms > F3_AFTER_LIMIT_MS for ms in before),
+            "slowest_ms": max(before, default=0),
+        },
+        "after": {
+            "sent": len(after),
+            "within_limit": sum(p["ms"] <= F3_AFTER_LIMIT_MS for p in after),
+            "slowest_ms": max((p["ms"] for p in after), default=0),
+            "202": count(202),
+            "503": count(503),
+        },
+    }
 
 
 def f3(stack: StackClient, sync: Sync) -> int:
@@ -529,7 +596,7 @@ def f3(stack: StackClient, sync: Sync) -> int:
         def probe() -> None:
             """One report; all probes share a point, so they merge into one ticket."""
             sent = time.perf_counter()
-            row: dict[str, Any] = {"at_s": round(sent - origin, 2)}
+            row: dict[str, Any] = {"at_s": round(sent - origin, 3)}
             try:
                 reply = stack.submit("sara", ROADS_CATEGORY, probe_at, photo, ok=None)
                 row |= {"status": reply.status, "code": reply.code, "ms": reply.ms}
@@ -644,11 +711,12 @@ def f3(stack: StackClient, sync: Sync) -> int:
             for rid in queued
         ]
         kept_s = round(time.perf_counter() - back, 1)
-        slow = [p["ms"] for p in refused if p["ms"] > 1000]
-        fast = [p["ms"] for p in refused if p["ms"] <= 1000]
+        bounds = f3_bounds(probes)
+        before, after = bounds["before"], bounds["after"]
         result.data = {
             "restart_at_s": round(down - origin, 2),
             "back_at_s": round(back - origin, 2),
+            "bounds": bounds,
             "probes": probes,
             "console_closes": closes,
             "console_opens": opens,
@@ -663,12 +731,28 @@ def f3(stack: StackClient, sync: Sync) -> int:
             bool(refused) and not other and set(codes) <= F3_CODES,
         )
         result.check(
-            "every 503 within 1 s",
-            f"first {refused[0]['ms']} ms, slowest {max(slow + fast)} ms; {len(slow)} of "
-            f"{len(refused)} over 1 s, the others ≤ {max(fast, default=0)} ms"
+            "first 503 / requests sent before it (that one included): slowest ≤ 4 s",
+            f"first 503 {bounds['first_503_at_s'] - round(down - origin, 2):.2f} s after the "
+            f"restart began; slowest {before['slowest_ms']} ms, {before['over_1_s']} of "
+            f"{before['sent']} over 1 s"
+            if refused
+            else f"no 503 seen; slowest {before['slowest_ms']} ms",
+            bool(refused) and before["slowest_ms"] <= F3_BEFORE_LIMIT_MS,
+        )
+        by_status = "; ".join(
+            f"{status}: {after[status]['within_limit']} of {after[status]['sent']} in time, "
+            f"slowest {after[status]['slowest_ms']} ms"
+            if after[status]["sent"]
+            else f"{status}: none sent"
+            for status in ("503", "202")
+        )
+        result.check(
+            "after the first 503: every request answers ≤ 1 s, 202 or 503",
+            f"slowest {after['slowest_ms']} ms, {after['within_limit']} of {after['sent']} in time "
+            f"({by_status})"
             if refused
             else "no 503 seen",
-            bool(refused) and not slow,
+            bool(after["sent"]) and after["within_limit"] == after["sent"],
         )
         result.check(
             "every probe answered 202 ends ACCEPTED/MERGED (redelivery included)",
