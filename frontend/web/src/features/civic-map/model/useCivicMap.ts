@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { MapRef } from 'react-map-gl/maplibre'
+import { categoryLabel } from '@/entities/ticket'
 import { useSession } from '@/shared/auth/session'
 import type { TicketListItem } from '../api/civicApi'
 import { useCategories, useTickets, useZones } from '../api/queries'
@@ -13,6 +15,7 @@ import { useCivicFilters } from './useCivicFilters'
  * viewport bbox and "select + fly to the pin". The page only lays the pieces out.
  */
 export function useCivicMap() {
+  const { t } = useTranslation()
   const role = useSession((s) => s.user?.role)
   const isManager = role === 'MANAGER'
   const url = useCivicFilters()
@@ -25,14 +28,14 @@ export function useCivicMap() {
   const tickets = useTickets(filters, bbox)
 
   const ctx: SortContext = useMemo(() => {
-    const cats = new Map((categories.data ?? []).map((c) => [c.id, c.name]))
     const zoneNames = new Map((zones.data ?? []).map((z) => [z.id, z.name]))
     return {
-      categoryName: (id) => cats.get(id) ?? String(id),
+      // The label the triage page shows; a category without one keeps its API name (P7-04 R10).
+      categoryName: (id) => categoryLabel((key) => t(key), categories.data, id),
       // DISPATCHER has no /zones: show the id (R5).
       zoneLabel: (id) => (id === null ? '' : (zoneNames.get(id) ?? String(id))),
     }
-  }, [categories.data, zones.data])
+  }, [t, categories.data, zones.data])
 
   const zoneBoundary = useMemo(() => {
     if (!isManager || filters.zoneId === null) return null

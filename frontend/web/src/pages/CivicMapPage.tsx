@@ -5,7 +5,8 @@ import { CpErrorState } from '@/shared/design-system'
 
 /**
  * Civic ticket map for DISPATCHER and MANAGER (P3-04, light surface): filter bar on top, map
- * (≈ 60 %) and table (≈ 40 %) side by side from 1280 px, stacked below; drawer from the end side.
+ * (≈ 60 %) and table (≈ 40 %) side by side from 1280 px, stacked in the same shares of the height
+ * below; drawer from the end side.
  */
 export function CivicMapPage() {
   const { t } = useTranslation()
@@ -26,7 +27,7 @@ export function CivicMapPage() {
         onClear={civic.clear}
       />
       <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
-        <section className="relative h-96 shrink-0 xl:h-auto xl:w-3/5" aria-label={t('civic.map.label')}>
+        <section className="relative min-h-0 flex-3 xl:w-3/5 xl:flex-none" aria-label={t('civic.map.label')}>
           <TicketMap
             tickets={noGroups ? [] : items}
             categoryName={civic.ctx.categoryName}
@@ -47,7 +48,7 @@ export function CivicMapPage() {
           ) : null}
         </section>
         <section
-          className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 border-border p-4 xl:w-2/5 xl:flex-none xl:border-s"
+          className="flex min-h-0 min-w-0 flex-2 flex-col gap-2 border-border p-4 xl:w-2/5 xl:flex-none xl:border-s"
           aria-label={t('civic.table.caption')}
         >
           <p className="text-caption text-text-muted tnum" aria-live="polite">
