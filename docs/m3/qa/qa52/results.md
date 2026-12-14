@@ -116,4 +116,4 @@ Quote all three runs; they agree within 1 ms on p95. Graphs: `qa52-latency-run1.
 
 - **Sensitivity point:** the 300 ms limit of the category read sets the intake latency during a database outage.
 - **Trade-off:** intake stays available during a database outage, and the citizen's receipt stays `QUEUED` for as long as the outage lasts.
-- **R-08 (stream trimming) was not exercised:** about 350 entries waited at most, far from any trim limit.
+- **R-08 (stream trimming) was not exercised:** the peak queue length was not recorded. An estimate is 70 s of pause × 5 reports/s = 350 entries, minutes of load against the hours of outage that R-08 describes.

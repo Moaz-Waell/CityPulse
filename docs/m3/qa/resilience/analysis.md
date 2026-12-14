@@ -26,7 +26,7 @@ The numbers are from the full `make resilience` run of 2026-12-14, 14:29–14:39
 - **Stimulus:** pause PostgreSQL for 20 s and send 10 SOS.
 - **Expected:** `201` with p95 < 500 ms, `alert.new` < 1 s, archive complete within 60 s.
 - **Measured:** 10 × `201`, p95 64.1 ms (with 10 values this is the slowest one); 10 of 10 alerts on the console, slowest 64.4 ms; 10 archive rows 0.3 s after the unpause.
-- **Why:** live emergency state is in Redis only, and the worker archives it later from `emergency.archive` (ADR-001, ADR-006). An SOS never waits for the database.
+- **Why:** the emergency service keeps live state in Redis and never writes PostgreSQL (D4-6); the worker archives it later from `emergency.archive`. An SOS never waits for the database.
 - **Graph:** [`f2-sos-during-pause.png`](graphs/f2-sos-during-pause.png)
 
 ## F3 — Redis restart: FAIL (the `503` case did not occur)

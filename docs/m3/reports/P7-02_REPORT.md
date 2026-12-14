@@ -23,8 +23,9 @@ Baseline  QA 5.2: PASS — sent=1501 final=1501 lost=0 extra=0 failed=0 queued_l
 Run 1     QA 5.2: PASS — sent=1501 final=1501 lost=0 extra=0 failed=0 queued_left=0 dup_tickets=0 step_failed=0 availability=100% drain_s=-0.4 (k6 exit 0, verifier exit 0)
 Run 2     QA 5.2: PASS — sent=1501 final=1501 lost=0 extra=0 failed=0 queued_left=0 dup_tickets=0 step_failed=0 availability=100% drain_s=-0.4 (k6 exit 0, verifier exit 0)
 Run 3     QA 5.2: PASS — sent=1501 final=1501 lost=0 extra=0 failed=0 queued_left=0 dup_tickets=0 step_failed=0 availability=100% drain_s=-0.2 (k6 exit 0, verifier exit 0)
-Resilience  resilience: FAILED — F1 PASS · F2 PASS · F3 FAIL · F4 PASS (make exit 2)
+Resilience  resilience: FAILED (see docs/m3/qa/resilience/results.md)
 ```
+Resilience by scenario (summary, not script output): F1 PASS, F2 PASS, F3 FAIL, F4 PASS; `make` exit 2.
 
 ## 2. Files created / edited
 | Path | Action (created / edited / deleted) | What changed |
