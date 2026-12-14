@@ -1,0 +1,425 @@
+{
+  "scenario": "F1",
+  "run": "20261214T142917Z",
+  "title": "Worker crash (QA 5.2)",
+  "stimulus": "50 reports at 5/s (45 points \u2265 60 m apart + 5 duplicates 10 m from their original, fixed Idempotency-Keys); after report 20 `docker compose kill -s SIGKILL worker`, 10 s later `up -d worker`",
+  "passed": true,
+  "checks": [
+    {
+      "expected": "50 x 202, the worker being down or not",
+      "measured": "50 x 202",
+      "passed": true
+    },
+    {
+      "expected": "lost = 0 (every receipt ACCEPTED or MERGED)",
+      "measured": "0",
+      "passed": true
+    },
+    {
+      "expected": "QUEUED = 0",
+      "measured": "0",
+      "passed": true
+    },
+    {
+      "expected": "FAILED = 0",
+      "measured": "0",
+      "passed": true
+    },
+    {
+      "expected": "45 tickets + 5 MERGED",
+      "measured": "45 tickets, 45 ACCEPTED, 5 MERGED",
+      "passed": true
+    },
+    {
+      "expected": "no two of these tickets within 30 m",
+      "measured": "0 pairs",
+      "passed": true
+    },
+    {
+      "expected": "drained \u2264 120 s after the worker restart",
+      "measured": "2.4 s",
+      "passed": true
+    },
+    {
+      "expected": "entries the killed worker held (redelivered after 60-90 s)",
+      "measured": "0",
+      "passed": null
+    },
+    {
+      "expected": "intake 202 p95 / max",
+      "measured": "52.1 ms / 52.7 ms",
+      "passed": null
+    }
+  ],
+  "data": {
+    "reports": 50,
+    "send_s": 9.8,
+    "statuses": [
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202,
+      202
+    ],
+    "held_by_killed_worker": 0,
+    "intake_ms": [
+      52.1,
+      48.6,
+      47.7,
+      46.9,
+      47.3,
+      47.4,
+      52.0,
+      47.2,
+      48.0,
+      48.4,
+      50.9,
+      51.0,
+      52.1,
+      48.0,
+      50.8,
+      47.6,
+      47.0,
+      48.5,
+      51.0,
+      47.0,
+      51.6,
+      47.4,
+      51.8,
+      46.8,
+      50.4,
+      51.7,
+      48.3,
+      51.6,
+      50.2,
+      51.3,
+      46.6,
+      47.3,
+      46.8,
+      50.4,
+      46.6,
+      50.4,
+      52.7,
+      46.3,
+      46.9,
+      46.4,
+      46.6,
+      47.5,
+      46.3,
+      46.6,
+      48.3,
+      50.9,
+      50.5,
+      47.5,
+      47.2,
+      46.3
+    ],
+    "receipts": {
+      "ACCEPTED": 45,
+      "MERGED": 5
+    },
+    "settled_after_restart_s": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4
+    ],
+    "drain_after_last_report_s": 8.0,
+    "tickets": 45,
+    "kill_requested_at_s": 3.85,
+    "worker_started_at_s": 15.32,
+    "timeline": [
+      {
+        "sent_s": 0.0,
+        "final_s": 0.04
+      },
+      {
+        "sent_s": 0.2,
+        "final_s": 0.25
+      },
+      {
+        "sent_s": 0.4,
+        "final_s": 0.43
+      },
+      {
+        "sent_s": 0.6,
+        "final_s": 0.62
+      },
+      {
+        "sent_s": 0.8,
+        "final_s": 0.82
+      },
+      {
+        "sent_s": 1.0,
+        "final_s": 1.01
+      },
+      {
+        "sent_s": 1.2,
+        "final_s": 1.22
+      },
+      {
+        "sent_s": 1.4,
+        "final_s": 1.41
+      },
+      {
+        "sent_s": 1.6,
+        "final_s": 1.62
+      },
+      {
+        "sent_s": 1.8,
+        "final_s": 1.81
+      },
+      {
+        "sent_s": 2.0,
+        "final_s": 2.01
+      },
+      {
+        "sent_s": 2.2,
+        "final_s": 2.22
+      },
+      {
+        "sent_s": 2.4,
+        "final_s": 2.42
+      },
+      {
+        "sent_s": 2.6,
+        "final_s": 2.62
+      },
+      {
+        "sent_s": 2.8,
+        "final_s": 2.81
+      },
+      {
+        "sent_s": 3.0,
+        "final_s": 3.02
+      },
+      {
+        "sent_s": 3.2,
+        "final_s": 3.22
+      },
+      {
+        "sent_s": 3.4,
+        "final_s": 3.42
+      },
+      {
+        "sent_s": 3.6,
+        "final_s": 3.61
+      },
+      {
+        "sent_s": 3.8,
+        "final_s": 3.81
+      },
+      {
+        "sent_s": 4.0,
+        "final_s": 4.02
+      },
+      {
+        "sent_s": 4.2,
+        "final_s": 4.22
+      },
+      {
+        "sent_s": 4.4,
+        "final_s": 16.66
+      },
+      {
+        "sent_s": 4.6,
+        "final_s": 16.65
+      },
+      {
+        "sent_s": 4.8,
+        "final_s": 16.65
+      },
+      {
+        "sent_s": 5.0,
+        "final_s": 16.67
+      },
+      {
+        "sent_s": 5.2,
+        "final_s": 16.72
+      },
+      {
+        "sent_s": 5.4,
+        "final_s": 16.71
+      },
+      {
+        "sent_s": 5.6,
+        "final_s": 16.69
+      },
+      {
+        "sent_s": 5.8,
+        "final_s": 16.7
+      },
+      {
+        "sent_s": 6.0,
+        "final_s": 16.73
+      },
+      {
+        "sent_s": 6.2,
+        "final_s": 16.74
+      },
+      {
+        "sent_s": 6.4,
+        "final_s": 16.76
+      },
+      {
+        "sent_s": 6.6,
+        "final_s": 16.75
+      },
+      {
+        "sent_s": 6.8,
+        "final_s": 16.76
+      },
+      {
+        "sent_s": 7.0,
+        "final_s": 16.76
+      },
+      {
+        "sent_s": 7.2,
+        "final_s": 16.78
+      },
+      {
+        "sent_s": 7.4,
+        "final_s": 16.8
+      },
+      {
+        "sent_s": 7.6,
+        "final_s": 16.82
+      },
+      {
+        "sent_s": 7.8,
+        "final_s": 16.79
+      },
+      {
+        "sent_s": 8.0,
+        "final_s": 16.82
+      },
+      {
+        "sent_s": 8.2,
+        "final_s": 16.83
+      },
+      {
+        "sent_s": 8.4,
+        "final_s": 16.84
+      },
+      {
+        "sent_s": 8.6,
+        "final_s": 16.86
+      },
+      {
+        "sent_s": 8.8,
+        "final_s": 16.86
+      },
+      {
+        "sent_s": 9.0,
+        "final_s": 16.86
+      },
+      {
+        "sent_s": 9.2,
+        "final_s": 16.88
+      },
+      {
+        "sent_s": 9.4,
+        "final_s": 16.89
+      },
+      {
+        "sent_s": 9.6,
+        "final_s": 16.9
+      },
+      {
+        "sent_s": 9.8,
+        "final_s": 16.9
+      }
+    ]
+  }
+}
