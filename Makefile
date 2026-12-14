@@ -9,7 +9,7 @@ S := infra/scripts
 # password Compose itself would use (shell value, else .env, else empty = the public default), so a
 # private one also reaches the test clients. Use it only in @-recipes. It prints nothing; stderr is
 # dropped because Compose warnings can quote a part of a value that contains a dollar sign.
-WITH_SEED_PASSWORD = SEED_USER_PASSWORD="$$(docker compose config --environment 2>/dev/null | sed -n 's/^SEED_USER_PASSWORD=//p' | tr -d '\r')"; export SEED_USER_PASSWORD;
+WITH_SEED_PASSWORD = SEED_USER_PASSWORD="$$(docker compose config --environment </dev/null 2>/dev/null | sed -n 's/^SEED_USER_PASSWORD=//p' | tr -d '\r')"; export SEED_USER_PASSWORD;
 
 .PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration load-qa52 e2e resilience dlq-list dlq-replay contract security load-qa51 probe-analytics require-seed-password require-local-stack
 
