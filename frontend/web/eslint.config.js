@@ -7,7 +7,7 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'node_modules', 'src/shared/api/generated'] },
+  { ignores: ['dist', 'coverage', 'node_modules', 'src/shared/api/generated', 'playwright-report', 'test-results'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
@@ -35,6 +35,12 @@ export default tseslint.config(
     files: ['scripts/**/*.mjs', 'vite.config.ts', 'eslint.config.js'],
     languageOptions: { globals: globals.node },
     rules: { 'no-console': 'off' },
+  },
+  {
+    // Playwright specs (P7-04): Node code; a fixture's `use` is not a React hook.
+    files: ['e2e/**/*.ts', 'playwright.config.ts'],
+    languageOptions: { globals: globals.node },
+    rules: { 'no-console': 'off', 'react-hooks/rules-of-hooks': 'off' },
   },
   // ---- Import direction: app → pages → features → entities → shared (R8) ----
   {
