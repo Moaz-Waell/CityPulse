@@ -36,6 +36,13 @@ services:
       SMS_GATEWAY_USERNAME: ${SMS_GATEWAY_USERNAME:-}
       SMS_GATEWAY_PASSWORD: ${SMS_GATEWAY_PASSWORD:-}
 
+  # With APP_ENV=demo the job refuses the public default password (exit 2). Compose itself stops on
+  # an empty one; `make demo` checks both before it starts anything (P7-08).
+  seed-identity:
+    environment:
+      APP_ENV: demo
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:?set a private SEED_USER_PASSWORD in .env - see docs/m3/DEMO_RUNBOOK.md section 5}
+
   # Optional temporary public HTTPS URL (Cloudflare Quick Tunnel, no account) - only when a
   # device is not on the laptop's network. `make tunnel` starts it and prints the URL.
   tunnel:

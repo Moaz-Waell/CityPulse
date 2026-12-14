@@ -5,7 +5,13 @@ SHELL := bash
 .DEFAULT_GOAL := help
 S := infra/scripts
 
-.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration load-qa52 e2e resilience dlq-list dlq-replay contract security load-qa51 probe-analytics
+# Shell text, expanded when a recipe runs (never $(shell), never an argument): exports the seed
+# password Compose itself would use (shell value, else .env, else empty = the public default), so a
+# private one also reaches the test clients. Use it only in @-recipes. It prints nothing; stderr is
+# dropped because Compose warnings can quote a part of a value that contains a dollar sign.
+WITH_SEED_PASSWORD = SEED_USER_PASSWORD="$$(docker compose config --environment 2>/dev/null | sed -n 's/^SEED_USER_PASSWORD=//p' | tr -d '\r')"; export SEED_USER_PASSWORD;
+
+.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration load-qa52 e2e resilience dlq-list dlq-replay contract security load-qa51 probe-analytics require-seed-password require-local-stack
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -43,10 +49,22 @@ smoke: ## Health of every container, APIs, web console + headers, worker
 reset: ## DELETE local data (asks first), then start fresh
 	bash $(S)/reset.sh
 
-demo: ## Demo stack (compose.yaml + compose.demo.yaml, live providers)
+# The default is read from its one definition, so a changed default cannot slip past this check.
+require-seed-password:
+	@$(WITH_SEED_PASSWORD) \
+	public="$$(sed -n 's/^DEFAULT_SEED_USER_PASSWORD = "\([^"]*\)".*/\1/p' backend/packages/identity/src/identity/config.py)"; \
+	if [ -z "$$public" ] || [ -z "$$SEED_USER_PASSWORD" ] || [ "$$SEED_USER_PASSWORD" = "$$public" ]; then \
+	  echo "refused: set a private SEED_USER_PASSWORD in .env - see DEMO_RUNBOOK.md section 5" >&2; exit 2; \
+	fi
+
+# First prerequisite of every target that sends OTPs or writes test data to a live stack.
+require-local-stack:
+	@sh $(S)/require-local-stack.sh
+
+demo: require-seed-password ## Demo stack (compose.yaml + compose.demo.yaml, live providers)
 	bash $(S)/demo.sh
 
-tunnel: ## Start the Cloudflare Quick Tunnel (demo) and print its URL
+tunnel: require-seed-password ## Start the Cloudflare Quick Tunnel (demo) and print its URL
 	bash $(S)/tunnel.sh
 
 db-dump: ## Dump both databases into infra/backups/
@@ -73,16 +91,16 @@ openapi: ## Export docs/api/openapi-*.json from the services
 test-integration: ## Cross-boundary tests (testcontainers; needs Docker)
 	cd backend && uv run pytest -q -m integration tests/integration
 
-load-qa52: ## QA 5.2 k6 spike + faults + 0-lost check: make load-qa52 ARGS="--duration 2m --faults 20,40,70,90"
-	bash tests/load/run-qa52.sh $(ARGS)
+load-qa52: require-local-stack ## QA 5.2 k6 spike + faults + 0-lost check: make load-qa52 ARGS="--duration 2m --faults 20,40,70,90"
+	@$(WITH_SEED_PASSWORD) bash tests/load/run-qa52.sh $(ARGS)
 
 # The stack must be up (make up). Evidence: docs/m3/qa/e2e/.
-e2e: ## End-to-end flows E1-E4 through the gateway (running stack)
-	cd backend && CP_BASE_URL="$${CP_BASE_URL:-http://localhost:8080}" uv run pytest tests/e2e -q -m e2e
+e2e: require-local-stack ## End-to-end flows E1-E4 through the gateway (running stack)
+	@$(WITH_SEED_PASSWORD) cd backend && CP_BASE_URL="$${CP_BASE_URL:-http://localhost:8080}" uv run pytest tests/e2e -q -m e2e
 
 # Starts with infra/scripts/reset.sh, which asks before it deletes the local data.
-resilience: ## Fault runs F1-F4 on a fresh stack: DELETES local data (asks first), about 20 min
-	bash tests/resilience/run_resilience.sh
+resilience: require-local-stack ## Fault runs F1-F4 on a fresh stack: DELETES local data (asks first), about 20 min
+	@$(WITH_SEED_PASSWORD) bash tests/resilience/run_resilience.sh
 
 dlq-list: ## Dead letters of a stream, no payload: make dlq-list s=civic.intake
 	docker compose exec -T worker python -m worker.dlq_cli list $(s)
@@ -94,12 +112,12 @@ contract: ## SAD route table vs OpenAPI + role matrix over every route (no Docke
 	cd backend && uv run pytest tests/contract tests/security -q
 
 # The stack must be up (make up); best right after make reset. Evidence: docs/m3/qa/qa53/.
-security: ## QA 5.3 live checks: storage, logs, database dump, gateway errors (running stack)
-	cd backend && CP_BASE_URL="$${CP_BASE_URL:-http://localhost:8080}" uv run pytest -c pyproject.toml --rootdir . ../tests/security/qa53_live.py -q -m live
+security: require-local-stack ## QA 5.3 live checks: storage, logs, database dump, gateway errors (running stack)
+	@$(WITH_SEED_PASSWORD) cd backend && CP_BASE_URL="$${CP_BASE_URL:-http://localhost:8080}" uv run pytest -c pyproject.toml --rootdir . ../tests/security/qa53_live.py -q -m live
 
 # The stack must be up, the laptop quiet (CLAUDE.md §17). Evidence: docs/m3/qa/qa51/.
-load-qa51: ## QA 5.1 SOS load, two consoles, verdict: make load-qa51 ARGS="--mode normal|busy"
-	bash tests/load/run-qa51.sh $(ARGS)
+load-qa51: require-local-stack ## QA 5.1 SOS load, two consoles, verdict: make load-qa51 ARGS="--mode normal|busy"
+	@$(WITH_SEED_PASSWORD) bash tests/load/run-qa51.sh $(ARGS)
 
-probe-analytics: ## Latency of the three analytics endpoints, 30 requests each (running stack)
-	uv run --project backend python tests/load/analytics_probe.py
+probe-analytics: require-local-stack ## Latency of the three analytics endpoints, 30 requests each (running stack)
+	@$(WITH_SEED_PASSWORD) uv run --project backend python tests/load/analytics_probe.py

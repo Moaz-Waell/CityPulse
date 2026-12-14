@@ -7,7 +7,7 @@
 ``seed-users`` upserts every ``users`` entry of ``infra/seed/seed_manifest.json`` by its **fixed
 id** (role, kyc_status, full_name, phone, ``is_active = true``) with the password from
 ``SEED_USER_PASSWORD``; idempotent, run by the compose job ``seed-identity`` on every ``up``.
-Outside ``APP_ENV=local`` the well-known default password is refused (exit 1).
+Outside ``APP_ENV=local`` the well-known default password is refused (exit 2).
 
 ``create-staff`` prompts for the password (no echo) and checks the password policy.
 
@@ -77,7 +77,7 @@ class CliError(Exception):
 
 
 class LocalOnlyError(CliError):
-    """The command must not touch this environment (exit 2)."""
+    """Allowed on a local stack, refused in this environment (exit 2)."""
 
     exit_code = 2
 
@@ -103,7 +103,7 @@ def seed_password(settings: Settings) -> str:
     secret = settings.seed_user_password
     password = secret.get_secret_value() if secret else DEFAULT_SEED_USER_PASSWORD
     if password == DEFAULT_SEED_USER_PASSWORD and not settings.is_local:
-        raise CliError(
+        raise LocalOnlyError(
             f"APP_ENV={settings.app_env}: refusing the default SEED_USER_PASSWORD. "
             "Set SEED_USER_PASSWORD to a private value."
         )
