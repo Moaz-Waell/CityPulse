@@ -43,6 +43,10 @@ Options and env knobs:
 | `--duration D` / `DURATION` | `5m` | Run length (`90s`, `2m`, `1m30s`). Must fit in one 15-min access token (k6 refuses longer runs, see below) |
 | `--faults K,S,P,U` / `FAULT_KILL_AT`, `FAULT_START_AT`, `FAULT_PAUSE_AT`, `FAULT_UNPAUSE_AT` | `60,90,150,170` | Fault times. The script **refuses to start** if any is ≥ the duration |
 | `--no-faults` | — | Same run without fault injection |
+| `--timeseries` | off | Keep k6's per-request output and aggregate it to 5 s buckets (see "Evidence") |
+| `--evidence` | off | Copy the verdict and the numbers behind it to `docs/m3/qa/qa52/`, for a failed run too |
+| `CP_LAPTOP` | — | Optional laptop name in the evidence header |
+| `QA52_EVIDENCE_DIR` | `docs/m3/qa/qa52` | Another evidence folder, e.g. for a trial run |
 | `BASE_URL` | `http://localhost:8080` | Gateway |
 | `SEED_USER_PASSWORD` | `CityPulse-dev-2026` | Password of Sara, the VERIFIED seed citizen (`SEED_PHONE` overrides her login; default in the k6 script, from `infra/seed/seed_manifest.json`) |
 | `POST_TIMEOUT` | `30s` | Client timeout of `POST /tickets` |
@@ -94,7 +98,31 @@ Everything goes to `tests/load/out/` (gitignored): `qa52-<UTC stamp>-<faults|nof
 (whole run incl. fault timeline), `-k6.txt`, `-verify.txt`, `-summary.json`. The k6 log is passed
 through a redactor (bearer tokens, `X-Amz-*` values, URLs with a query string, Egyptian phone
 numbers), and the summary JSON is a curated object, never k6's raw data (which would hold the
-token from `setup()`). Copy the files you want to keep into the report assets by hand.
+token from `setup()`). `--evidence` copies what the report needs.
+
+## Evidence (P7-02)
+
+The official runs, each from a fresh stack (`printf 'reset\n' | make reset`, then `make smoke` once
+every container is healthy) with nothing else running on the laptop:
+
+```bash
+make load-qa52 ARGS="--rate 300 --duration 5m --no-faults --timeseries --evidence"                # baseline
+make load-qa52 ARGS="--rate 300 --duration 5m --faults 60,90,100,170 --timeseries --evidence"     # x 3
+uv run --with matplotlib python tests/load/plot_qa52.py                                           # graphs
+```
+
+| File | Content |
+|---|---|
+| `out/qa52-<stamp>-<mode>-series.csv.gz` | k6's per-request output (gitignored). Its `url` and `error` tags are switched off, so no presigned URL is in it |
+| `docs/m3/qa/qa52/qa52-<stamp>-<mode>.json` | Run header (commit, k6, Docker, fault plan), k6 summary, verifier numbers, verdict |
+| `…-series.csv` | Per 5 s since k6 started, by the time the report was sent: `posts_sent`, `intake_202`, `intake_non_202`, `intake_p50_ms`, `intake_p95_ms`, `intake_max_ms`, `upload_failed` |
+| `…-events.csv` | When k6 and each fault command really started and ended |
+| `runs.md` | One row per run, failed ones included |
+| `graphs/*.png` | Throughput and latency per run, queued → final quantiles, all runs side by side |
+
+`qa52_series.py` writes these files (standard library only). Without `--evidence`, `--timeseries`
+puts the two CSV files into `out/`. The graphs use the committed files only. The verifier prints
+quantiles of the queued → final time, not one time per receipt, so that graph is a quantile bar chart.
 
 ## Token lifetime
 

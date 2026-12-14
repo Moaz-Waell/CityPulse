@@ -4,7 +4,7 @@
 #   bash tests/resilience/run_resilience.sh [--no-reset] [f1 f2 f3 f4]
 #
 # f1 worker SIGKILL during 50 reports     f2 PostgreSQL paused 20 s during 10 SOS
-# f3 Redis restart                        f4 poison civic.intake entry -> DLQ -> replay -> DLQ
+# f3 Redis stopped for 5 s                f4 poison civic.intake entry -> DLQ -> replay -> DLQ
 #
 # It first DELETES all local data (infra/scripts/reset.sh, which asks) unless --no-reset is given.
 # This script injects the faults with `docker compose`; checks.py drives the load through the
@@ -103,11 +103,18 @@ run_f3() {
   start_checks f3
   if wait_for f3.ready 120; then
     sleep 1   # a few probes against a healthy Redis first
-    signal f3.restarting
-    log "F3 FAULT: restart redis"
-    docker compose restart redis >/dev/null 2>&1 || log "WARN restart failed"
-    signal f3.restarted
-    log "F3 FAULT: redis restarted"
+    # 5 s, not a restart: its gap (0.6-1 s) is shorter than civic's one retry (2 s timeout), so a
+    # 503 only appeared by chance (P7-02).
+    signal f3.stopping
+    log "F3 FAULT: stop redis"
+    docker compose stop redis >/dev/null 2>&1 || log "WARN stop failed"
+    signal f3.stopped
+    sleep 5
+    signal f3.starting
+    log "F3 FAULT: start redis"
+    docker compose start redis >/dev/null 2>&1 || log "WARN start failed"
+    signal f3.started
+    log "F3 FAULT: redis started"
   fi
   finish_checks
 }

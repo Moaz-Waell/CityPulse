@@ -1,0 +1,344 @@
+{
+  "scenario": "F3",
+  "run": "20261214T143025Z",
+  "title": "Redis restart",
+  "stimulus": "`docker compose restart redis` while `POST /tickets` is sent every 0.2 s and a dispatcher console is connected",
+  "passed": false,
+  "checks": [
+    {
+      "expected": "POST /tickets during the restart answers 503, nothing else fails",
+      "measured": "0 x 503 [], 37 x 202, 0 other []",
+      "passed": false
+    },
+    {
+      "expected": "first 503 / requests sent before it (that one included): slowest \u2264 4 s",
+      "measured": "no 503 seen; slowest 2115.0 ms",
+      "passed": false
+    },
+    {
+      "expected": "after the first 503: every request answers \u2264 1 s, 202 or 503",
+      "measured": "no 503 seen",
+      "passed": false
+    },
+    {
+      "expected": "every probe answered 202 ends ACCEPTED/MERGED (redelivery included)",
+      "measured": "37/37, the last one at most 5.7 s after Redis is back",
+      "passed": true
+    },
+    {
+      "expected": "a new report is ACCEPTED \u2264 30 s after Redis is back",
+      "measured": "ACCEPTED, 1.6 s",
+      "passed": true
+    },
+    {
+      "expected": "the console gets alert.new \u2264 30 s after Redis is back",
+      "measured": "5.5 s; before it 10 SOS answered 503",
+      "passed": true
+    },
+    {
+      "expected": "SOS accepted but not shown live: answered 201 after the restart, in neither the feed nor GET /active of the console within 30 s (P6-07)",
+      "measured": "0",
+      "passed": null
+    },
+    {
+      "expected": "SOS the console got from GET /active after a reconnect instead of the feed",
+      "measured": "0",
+      "passed": null
+    },
+    {
+      "expected": "console socket",
+      "measured": "closed [1013, 1013, 1013], connected 4 time(s)",
+      "passed": null
+    },
+    {
+      "expected": "`docker compose restart redis` took",
+      "measured": "1.1 s",
+      "passed": null
+    }
+  ],
+  "data": {
+    "restart_at_s": 1.19,
+    "back_at_s": 2.3,
+    "bounds": {
+      "first_503_at_s": null,
+      "before": {
+        "sent": 37,
+        "over_1_s": 3,
+        "slowest_ms": 2115.0
+      },
+      "after": {
+        "sent": 0,
+        "within_limit": 0,
+        "slowest_ms": 0,
+        "202": {
+          "sent": 0,
+          "within_limit": 0,
+          "slowest_ms": 0
+        },
+        "503": {
+          "sent": 0,
+          "within_limit": 0,
+          "slowest_ms": 0
+        }
+      }
+    },
+    "probes": [
+      {
+        "at_s": 0.235,
+        "status": 202,
+        "code": null,
+        "ms": 48.7
+      },
+      {
+        "at_s": 0.441,
+        "status": 202,
+        "code": null,
+        "ms": 52.8
+      },
+      {
+        "at_s": 0.645,
+        "status": 202,
+        "code": null,
+        "ms": 46.4
+      },
+      {
+        "at_s": 0.852,
+        "status": 202,
+        "code": null,
+        "ms": 48.0
+      },
+      {
+        "at_s": 1.059,
+        "status": 202,
+        "code": null,
+        "ms": 49.2
+      },
+      {
+        "at_s": 1.265,
+        "status": 202,
+        "code": null,
+        "ms": 48.0
+      },
+      {
+        "at_s": 1.468,
+        "status": 202,
+        "code": null,
+        "ms": 48.5
+      },
+      {
+        "at_s": 1.671,
+        "status": 202,
+        "code": null,
+        "ms": 1156.7
+      },
+      {
+        "at_s": 1.876,
+        "status": 202,
+        "code": null,
+        "ms": 2113.4
+      },
+      {
+        "at_s": 2.079,
+        "status": 202,
+        "code": null,
+        "ms": 2115.0
+      },
+      {
+        "at_s": 2.296,
+        "status": 202,
+        "code": null,
+        "ms": 118.6
+      },
+      {
+        "at_s": 2.501,
+        "status": 202,
+        "code": null,
+        "ms": 5.8
+      },
+      {
+        "at_s": 2.708,
+        "status": 202,
+        "code": null,
+        "ms": 48.1
+      },
+      {
+        "at_s": 2.915,
+        "status": 202,
+        "code": null,
+        "ms": 4.8
+      },
+      {
+        "at_s": 3.12,
+        "status": 202,
+        "code": null,
+        "ms": 52.4
+      },
+      {
+        "at_s": 3.325,
+        "status": 202,
+        "code": null,
+        "ms": 46.5
+      },
+      {
+        "at_s": 3.532,
+        "status": 202,
+        "code": null,
+        "ms": 48.3
+      },
+      {
+        "at_s": 3.737,
+        "status": 202,
+        "code": null,
+        "ms": 46.7
+      },
+      {
+        "at_s": 3.943,
+        "status": 202,
+        "code": null,
+        "ms": 5.6
+      },
+      {
+        "at_s": 4.15,
+        "status": 202,
+        "code": null,
+        "ms": 50.7
+      },
+      {
+        "at_s": 4.354,
+        "status": 202,
+        "code": null,
+        "ms": 46.2
+      },
+      {
+        "at_s": 4.56,
+        "status": 202,
+        "code": null,
+        "ms": 50.7
+      },
+      {
+        "at_s": 4.765,
+        "status": 202,
+        "code": null,
+        "ms": 47.4
+      },
+      {
+        "at_s": 4.971,
+        "status": 202,
+        "code": null,
+        "ms": 49.8
+      },
+      {
+        "at_s": 5.178,
+        "status": 202,
+        "code": null,
+        "ms": 45.7
+      },
+      {
+        "at_s": 5.383,
+        "status": 202,
+        "code": null,
+        "ms": 49.9
+      },
+      {
+        "at_s": 5.589,
+        "status": 202,
+        "code": null,
+        "ms": 48.3
+      },
+      {
+        "at_s": 5.794,
+        "status": 202,
+        "code": null,
+        "ms": 45.6
+      },
+      {
+        "at_s": 6.0,
+        "status": 202,
+        "code": null,
+        "ms": 47.9
+      },
+      {
+        "at_s": 6.204,
+        "status": 202,
+        "code": null,
+        "ms": 48.8
+      },
+      {
+        "at_s": 6.411,
+        "status": 202,
+        "code": null,
+        "ms": 49.9
+      },
+      {
+        "at_s": 6.616,
+        "status": 202,
+        "code": null,
+        "ms": 49.5
+      },
+      {
+        "at_s": 6.822,
+        "status": 202,
+        "code": null,
+        "ms": 50.1
+      },
+      {
+        "at_s": 7.027,
+        "status": 202,
+        "code": null,
+        "ms": 45.4
+      },
+      {
+        "at_s": 7.232,
+        "status": 202,
+        "code": null,
+        "ms": 52.4
+      },
+      {
+        "at_s": 7.438,
+        "status": 202,
+        "code": null,
+        "ms": 45.9
+      },
+      {
+        "at_s": 7.644,
+        "status": 202,
+        "code": null,
+        "ms": 50.3
+      }
+    ],
+    "console_closes": [
+      {
+        "after_back_s": -0.6,
+        "code": 1013
+      },
+      {
+        "after_back_s": -0.31,
+        "code": 1013
+      },
+      {
+        "after_back_s": 0.68,
+        "code": 1013
+      }
+    ],
+    "console_opens": 4,
+    "console_active_reads": [
+      200,
+      503,
+      503,
+      503
+    ],
+    "alert_after_restart": {
+      "heard_s": 5.5,
+      "refused": 10,
+      "unseen": 0,
+      "from_active": 0,
+      "shows": [
+        {
+          "sent_after_back_s": 5.41,
+          "shown_after_ms": 52.8,
+          "source": "feed"
+        }
+      ]
+    }
+  }
+}
