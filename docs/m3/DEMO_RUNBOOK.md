@@ -123,6 +123,7 @@ Password for all seeded accounts: the private `SEED_USER_PASSWORD` from `.env` (
   (`make reset` deletes the same data but starts the **development** stack; follow it with `make demo`.)
 - Time needed: see [`qa/clean-clone/results.md`](qa/clean-clone/results.md) for a first build. With images already built, see the note there.
 - **After any load test on this laptop** (`make load-qa51` creates up to 20 extra citizens with the published default password) delete the data as above before `make demo`. `load-citizens` refuses to run on a demo stack, but users it made earlier stay in the volume.
+- **Never run `make security`, `make e2e`, `make resilience` or a load test against the demo stack.** `make security` requests an OTP for a spare number; with the SMS gateway on, that is a real message to a stranger. For the same reason do not request codes for the seeded accounts.
 - Keep `infra/secrets/` as it is while the volumes exist: new database passwords do not match an old volume, and without its KMS key MinIO cannot read the stored ID photos.
 
 ## 6. Failure playbook

@@ -111,7 +111,7 @@ Details: [`docs/m3/qa/clean-clone/results.md`](../qa/clean-clone/results.md). Cl
 |---|---|---|
 | Clone → healthy | agent | **0:43, cached build**: Docker reused 66 layers built earlier that day. No uncached build on mobile data; P7-05 gives the first-time number |
 | `make smoke` | agent | ✅ `smoke: done` |
-| OTP SMS | agent + Moaz | ✅ delivered, code entered by hand; a second one on the other network also delivered |
+| OTP SMS | agent + Moaz | ✅ delivered, code entered by hand; for a second one on the other network the SMS gateway app reports "Delivered" |
 | Push | agent | ✅ 1.3 s, app in the background, permission granted |
 | WebRTC call | agent + Moaz | ✅ 2/2 connected on a separate hotspot phone, audio confirmed by ear in both directions. ❌ 0/2 with the demo phone as the hotspot (§6 #1) |
 | SOS → console | agent | ✅ under 0.1 s, then handled to Closed |

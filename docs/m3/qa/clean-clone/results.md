@@ -35,6 +35,8 @@ The time between the clone and `make keys`, when the secrets were copied by hand
 
 **Not tested: the `.env` step.** `.env`, the Firebase service account and `google-services.json` were copied from the main checkout; `.env` was not built by following the runbook (T-24 h step 3). P7-05 should do that step from scratch.
 
+**The runbook changed after the cloned commit `d107c90`,** mostly because of this rehearsal: the missing `local/` folder, a private seed password on shared networks, the separate hotspot phone, the OTP fallback and the map zoom note. P7-05 rehearses the final text.
+
 ## 3. Live checks
 
 | Check | Result | Measured |
