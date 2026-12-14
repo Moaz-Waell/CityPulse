@@ -34,6 +34,9 @@ test('a panic SOS reaches the open console and is handled to CLOSED', async ({ p
   await synced
   await expect(page.getByTestId('connection-banner')).toHaveCount(0)
   await mapStyleLoaded(page)
+  const enableSound = page.getByRole('button', { name: 'Click to enable sound' })
+  await enableSound.click() // a browser plays no alert sound before the first click
+  await expect(enableSound).toHaveCount(0)
 
   const sos = await panicSos()
   const row = page.locator(`[data-testid="alert-row"][data-alert-id="${sos.id}"]`)
