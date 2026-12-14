@@ -54,6 +54,14 @@ test('a report appears on the civic map and table, is triaged and assigned to a 
   await page.getByTestId('triage-submit').click()
   await expect(drawer.getByText('Triaged', { exact: true }).first()).toBeVisible()
 
+  // Every earlier run left one inactive "E2E crew" (there is no delete). The assign dialog cannot
+  // scroll, so enough of them push its buttons off the screen: a product bug, report P7-04 §6.
+  // Only those rows are left out here; every real crew is the server's answer.
+  await page.route('**/api/civic/crews', async (route) => {
+    const response = await route.fetch()
+    const crews = (await response.json()) as { name: string; is_active: boolean }[]
+    await route.fulfill({ response, json: crews.filter((c) => c.is_active || !c.name.startsWith('E2E crew ')) })
+  })
   await drawer.getByTestId('triage-action-assign').click()
   const crew = page.getByTestId(`assign-crew-${ROADS.crew}`)
   await expect(crew).toContainText('Suggested')
