@@ -1,7 +1,7 @@
 # CityPulse — Progress & Change Tracker
 
-**Current Active Phase:** Milestone 3 — **Phase 6** (admin, analytics & hardening; prompts P6-01..P6-06 issued 2026-12-10). Phases 0–5 merged; gates G1–G4 passed, G5 and G6 waived by the team (D-M3-30, D-M3-32)  
-**Next Stage:** Gate G7 → Phase 7 (QA evidence, README, conformance table, tag `m3-submission`) · M4 (ATAM) draft started 2026-12-10, numbers from P6-05/P7 filled in last  
+**Current Active Phase:** Milestone 3 — **Phase 7** (QA evidence, release & docs; prompts P7-01..P7-06 issued 2026-12-14, **Moaz + Shahd only**, D-M3-35). Phases 0–6 merged and released (tag `m3-phase-6`); gates G1–G4 passed, G5–G7 waived by the team (D-M3-30, D-M3-32, D-M3-34)  
+**Next Stage:** Gate G8 → tag `m3-submission` · M3 PDF text + M4 (ATAM) filled from the P7 results (`docs/m3/qa/`) as each lands  
 **Deadlines:** Milestone 2: Nov 27, 2026 (submitted) | Milestones 3 & 4: originally Dec 9, 2026 — new submission time to be confirmed by the team  
 **Cover page:** Group 7SE2 · TA: **Eng. Mohamad Israfil** · Dr. Nada Mahmoud
 **M3 task tracker:** `docs/m3/progress_implementation.md` (Project copy: `claude/progress_implementation.md`)
@@ -175,7 +175,7 @@ Goal: cut wording ~40–50% so tables fit cleanly on Word pages; zero meaning lo
 
 ---
 
-## Milestone 3: Architectural Prototype — [IN PROGRESS — Phases 0–5 merged (FR-01..FR-13), Phase 6 started 2026-12-10]
+## Milestone 3: Architectural Prototype — [IN PROGRESS — Phases 0–6 merged (FR-01..FR-14), Phase 7 started 2026-12-14]
 
 > Detailed per-task status lives in `docs/m3/progress_implementation.md`; this section keeps only milestone-level items.
 
@@ -192,8 +192,8 @@ Goal: cut wording ~40–50% so tables fit cleanly on Word pages; zero meaning lo
 - [x] **Phase 3** (7 Dec, Gate G4): civic intake + 30 m dedup + QA 5.2 harness; P3-06 availability fix (#33–#38, #42)
 - [x] **Phase 4** (8 Dec, G5 waived — D-M3-30): SOS, live tracking, dispatcher console, in-app WebRTC call, archive (#40–#48, wrap-up #54)
 - [x] **Phase 5** (10 Dec, G6 waived — D-M3-32): triage/assignment, crew app + geofenced completion photo, confirm/rate, disputes, auto-close, view refresh (#52–#59)
-- [ ] **Phase 6** (Gate G7): admin config + analytics (FR-14), QA 5.3 contract/security tests, e2e + resilience suites (P6-01..P6-06, architecture §21, D-M3-33)
-- [ ] **Phase 7** (Gate G8): QA 5.1/5.2/5.4/5.5 evidence, web + mobile E2E, README, conformance table, diagrams, tag `m3-submission`
+- [x] **Phase 6** (13 Dec, G7 waived — D-M3-34): admin config + analytics (FR-14), QA 5.3 contract + role matrix + live security checks, e2e E1–E4 + resilience F1–F4, console feed-loss fix (#62–#69, wrap-up #70, release #71, tag `m3-phase-6`)
+- [ ] **Phase 7** (Gate G8, Moaz + Shahd only — D-M3-35, architecture §22): QA 5.1/5.2/5.4/5.5 evidence (+ 5.3 re-run), web + mobile E2E, README, conformance table, diagrams, demo runbook + script, tag `m3-submission`
 - [x] **Human setup H-01..H-06** (guide: `docs/m3/M3_Human_Setup_Guide.md`) — verified 2 Dec
 - [x] Move finalized `CLAUDE.md`, `architecture.md`, `project_overview.md`, and `progress.md` into GitHub repo (H-03)
 - [ ] **Full-Scope Implementation (NO shortcuts):** Implement **100% of all Functional Requirements (`FR-01` to `FR-14`)** and all complete end-to-end user flows:
@@ -203,12 +203,12 @@ Goal: cut wording ~40–50% so tables fit cleanly on Word pages; zero meaning lo
   - [x] Dispatcher Map Console & Work Order Assignment — Phases 4–5
   - [x] Field Crew Mobile Flow & On-Site Proof Photo — Phase 5
   - [x] Citizen Confirmation, 2-Axis Rating Loop & Dispute Escalation Flow — Phase 5
-  - [ ] Manager Analytics & Defect Heatmaps
+  - [x] Manager Analytics & Defect Heatmaps — Phase 6
 - [x] Pin versions from `architecture.md` §2.1 (Phase 0; Python 3.15 everywhere) (PostgreSQL 18 + PostGIS 3.6, Redis 8.10, Python 3.15, FastAPI 0.163, Flutter 3.50, React 19.3, Nginx 1.30)
 - [x] DB migrations generated from the approved Data View (one DB user per database/schema; worker uses one pool per module) — Phase 1
 - [x] import-linter contracts per Section 3.3 layering (`architecture.md` §2.3) — 9 contracts kept since Phase 0
-- [ ] Generated OpenAPI (`docs/api/`) matches SAD Tables 4.3–4.5; contract tests; problem+json everywhere incl. Nginx `error_page`
-- [ ] Real architectural boundaries (Nginx Gateway + 3 services + Worker) + all architectural tactics implemented
+- [x] Generated OpenAPI (`docs/api/`) matches SAD Tables 4.3–4.5 (67 operations = 67 table rows); contract tests; problem+json everywhere incl. Nginx `error_page` — P6-04 (gateway `Retry-After` / `trace_id` + six `422` docs in P7-01)
+- [x] Real architectural boundaries (Nginx Gateway + 3 services + Worker) + all architectural tactics implemented — Phases 0–6
 - [x] Single-command startup (`docker compose up`) — Phase 0 (clean-clone rehearsal again in P7-01)
 - [ ] Quality Attribute Evidence (>= 2 scenarios tested via k6/Locust/JMeter, fault injection, or timed modifiability)
 - [ ] Architecture Conformance mapping table + erosion prevention rules
@@ -284,3 +284,6 @@ Goal: cut wording ~40–50% so tables fit cleanly on Word pages; zero meaning lo
 | 2026-12-01 | Zero-cost M3 stack: WebRTC call, SMS gateway phone, OpenFreeMap/MapLibre, Nominatim, laptop-hosted demo | ADR-011..013, CLAUDE.md, progress_implementation.md, M3_Kickoff_Plan.md, M3_Human_Setup_Guide.md, architecture.md | Accepted |
 | 2026-12-04 | Phase 0 wrap-up: National ID number read by a digit classifier (Tesseract read 0/6); Python 3.15 everywhere; MinIO `pgsty` images; shared problem codes; tokens v1.1; docs single-writer rule + `protected-docs` CI | ADR-014, architecture.md §12, CLAUDE.md, DESIGN_SYSTEM.md, progress_implementation.md | Accepted |
 | 2026-12-10 | Phase 5 wrap-up (G6 waived, D-M3-32) and Phase 6 kickoff: admin/analytics contract (architecture §21, D-M3-33) incl. `DELETE /crews/{id}/members/{user_id}`; M4 draft started |
+| 2026-12-13 | Phase 6 wrap-up (G7 waived, D-M3-34): Redis-down intake bound, console feed-loss `1013` rule, Phase 6 as-built §21.5 + follow-ups §21.6; release to `main` (#71, tag `m3-phase-6`) | `architecture.md` §18, §19.8.2, §21.5–§21.6; `CLAUDE.md` §5, §8, §16; tracker | Synced |
+| 2026-12-14 | Phase 7 kickoff (D-M3-35): Moaz + Shahd only, two lanes; evidence contract architecture §22; prompts P7-01..P7-06 | `architecture.md` §21.6, §22; `CLAUDE.md` §17 + rule 3; tracker; `docs/m3/tasks/P7-0*.md` | Synced (`docs/P7-kickoff`) |
+| 2026-12-15 | Phase 7 wrap-up (D-M3-36, D-M3-37): QA 5.5 / 5.4 automated and labelled (human measures → M4); Phase 7 as built §22.10, M4 debt §22.11; P7-06 skipped; P7-07, P7-08 task files added | `architecture.md` §5.3, §6, §18, §21.4, §22.4–§22.11; `CLAUDE.md`/`AGENTS.md` §8, §9, §11, §17; tracker; `docs/m3/tasks/P7-07.md`, `P7-08.md`, `P7-03.md` | Synced (`docs/P7-wrapup`) |

@@ -1,0 +1,156 @@
+{
+  "scenario": "F2",
+  "run": "20261214T170706Z",
+  "commit": "7950c4d",
+  "title": "PostgreSQL paused during SOS (QA 5.1)",
+  "stimulus": "`docker compose pause postgres` for 20 s; 10 panic SOS in that window (Sara, Nour, Ali in turn, each cancelled after its alert.new: one active alert per citizen)",
+  "passed": true,
+  "checks": [
+    {
+      "expected": "all 10 sent inside the 20 s pause",
+      "measured": "13.6 s",
+      "passed": true
+    },
+    {
+      "expected": "10 x 201",
+      "measured": "10 x 201",
+      "passed": true
+    },
+    {
+      "expected": "SOS 201 p95 < 500 ms",
+      "measured": "58.5 ms",
+      "passed": true
+    },
+    {
+      "expected": "alert.new on the console for each, < 1 s",
+      "measured": "10/10, slowest 58.7 ms",
+      "passed": true
+    },
+    {
+      "expected": "10 archive rows \u2264 60 s after unpause",
+      "measured": "10 rows after 0.3 s",
+      "passed": true
+    },
+    {
+      "expected": "cancel during the pause, slowest",
+      "measured": "52.8 ms",
+      "passed": null
+    }
+  ],
+  "data": {
+    "sos_status": [
+      201,
+      201,
+      201,
+      201,
+      201,
+      201,
+      201,
+      201,
+      201,
+      201
+    ],
+    "sos_ms": [
+      57.4,
+      58.5,
+      56.0,
+      50.9,
+      47.3,
+      54.9,
+      51.9,
+      50.0,
+      57.2,
+      54.4
+    ],
+    "alert_new_ms": [
+      57.7,
+      58.7,
+      55.3,
+      50.3,
+      46.8,
+      54.0,
+      51.9,
+      50.2,
+      57.4,
+      54.6
+    ],
+    "cancel_ms": [
+      52.8,
+      47.0,
+      52.1,
+      47.4,
+      49.2,
+      51.8,
+      50.3,
+      51.4,
+      51.5,
+      47.3
+    ],
+    "sending_s": 13.6,
+    "archive_s": 0.3,
+    "alerts": [
+      {
+        "sent_s": 0.0,
+        "sos_status": 201,
+        "sos_ms": 57.4,
+        "alert_new_ms": 57.7
+      },
+      {
+        "sent_s": 1.5,
+        "sos_status": 201,
+        "sos_ms": 58.5,
+        "alert_new_ms": 58.7
+      },
+      {
+        "sent_s": 3.0,
+        "sos_status": 201,
+        "sos_ms": 56.0,
+        "alert_new_ms": 55.3
+      },
+      {
+        "sent_s": 4.5,
+        "sos_status": 201,
+        "sos_ms": 50.9,
+        "alert_new_ms": 50.3
+      },
+      {
+        "sent_s": 6.0,
+        "sos_status": 201,
+        "sos_ms": 47.3,
+        "alert_new_ms": 46.8
+      },
+      {
+        "sent_s": 7.5,
+        "sos_status": 201,
+        "sos_ms": 54.9,
+        "alert_new_ms": 54.0
+      },
+      {
+        "sent_s": 9.0,
+        "sos_status": 201,
+        "sos_ms": 51.9,
+        "alert_new_ms": 51.9
+      },
+      {
+        "sent_s": 10.5,
+        "sos_status": 201,
+        "sos_ms": 50.0,
+        "alert_new_ms": 50.2
+      },
+      {
+        "sent_s": 12.0,
+        "sos_status": 201,
+        "sos_ms": 57.2,
+        "alert_new_ms": 57.4
+      },
+      {
+        "sent_s": 13.5,
+        "sos_status": 201,
+        "sos_ms": 54.4,
+        "alert_new_ms": 54.6
+      }
+    ],
+    "paused_at_s": -0.04,
+    "unpaused_at_s": 20.37
+  }
+}

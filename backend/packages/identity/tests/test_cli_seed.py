@@ -80,9 +80,9 @@ def test_default_password_refused_outside_local() -> None:
     assert cli.seed_password(settings(app_env="local")) == DEFAULT
 
 
-def test_main_exits_1_with_clear_message(capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_exits_2_with_clear_message(capsys: pytest.CaptureFixture[str]) -> None:
     code = cli.main(["seed-users", "--manifest", str(MANIFEST)], settings(app_env="demo"))
-    assert code == 1
+    assert code == 2
     err = capsys.readouterr().err
     assert "refusing the default SEED_USER_PASSWORD" in err
     assert DEFAULT not in err

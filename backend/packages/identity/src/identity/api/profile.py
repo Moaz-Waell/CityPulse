@@ -83,7 +83,7 @@ async def put_device(body: DeviceRequest, principal: AnyRole, devices: Devices) 
     summary="Remove one of the caller's device tokens (idempotent)",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
-    responses=problem_responses(401),
+    responses=problem_responses(401, 422),
 )
 async def delete_device(
     fcm_token: Annotated[str, Path(min_length=1, max_length=4096)],

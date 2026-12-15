@@ -1,0 +1,25 @@
+{
+  "run": "20261215T124119Z",
+  "flow": "civic_report",
+  "file": "integration_test/civic_report_flow_test.dart",
+  "commit": "6e47466",
+  "status": "passed",
+  "exit_code": 0,
+  "duration_s": 14,
+  "timings": {
+    "submit_to_accepted_s": {
+      "value": 1.147,
+      "unit": "s"
+    }
+  },
+  "screenshots": [
+    "r1-receipt-accepted"
+  ],
+  "failure": null,
+  "device": {
+    "model": "sdk_gphone64_x86_64",
+    "android": "17",
+    "sdk": "37",
+    "avd": "citypulse_pixel"
+  }
+}

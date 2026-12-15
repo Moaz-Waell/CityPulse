@@ -28,6 +28,8 @@ dist/
 coverage/
 playwright-report/
 test-results/
+# refresh tokens and login ledger of the web E2E suite (P7-04)
+frontend/web/e2e/.auth/
 
 # flutter / android / ios
 frontend/mobile/.dart_tool/

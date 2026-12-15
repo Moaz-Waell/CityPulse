@@ -103,7 +103,7 @@ async def submit(
     "/receipts/{receipt_id}",
     summary="Result of a queued submission",
     response_model=ReceiptOut,
-    responses=problem_responses(401, 403, 404, 503),
+    responses=problem_responses(401, 403, 404, 422, 503),
 )
 async def receipt(receipt_id: UUID, principal: Citizen, receipts: Receipts) -> ReceiptOut:
     """CITIZEN (owner). `QUEUED` → `ACCEPTED` | `MERGED` (with `ticket_id`) | `FAILED` (with
@@ -134,7 +134,7 @@ async def mine(
     "/tickets/{ticket_id}",
     summary="One ticket with its status history and photos",
     response_model=TicketDetailOut,
-    responses=problem_responses(401, 403, 404),
+    responses=problem_responses(401, 403, 404, 422),
 )
 async def ticket(ticket_id: UUID, principal: AnyRole, reads: Reads) -> TicketDetailOut:
     """CITIZEN (only tickets they reported or upvoted), DISPATCHER, MANAGER (all), WORKER

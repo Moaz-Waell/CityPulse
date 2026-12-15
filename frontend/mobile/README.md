@@ -77,6 +77,32 @@ flutter test --tags golden                     # compare
 flutter test --update-goldens --tags golden    # regenerate after an intended visual change
 ```
 
+## Integration tests (`integration_test/`, P7-05)
+
+Three flows run the real app on the emulator. They are **not** part of mobile CI (they need an emulator); `flutter analyze` covers them.
+
+| File | Flow | Needs |
+|---|---|---|
+| `civic_report_flow_test.dart` | Sara reports a road problem (fixture photo, pin in Downtown) → receipt `QUEUED` → `ACCEPTED` → *My reports* | Local stack + `make android-ports` |
+| `sos_flow_test.dart` | Ali (UNVERIFIED) panic hold → `RECEIVED` → cancel → `CANCELLED` | Local stack, a GPS fix, the permission helper |
+| `onboarding_flow_test.dart` | Sign-up → OTP → details → address → ID front/back → blink selfie → `VERIFIED` home | Nothing: in-process fakes |
+
+```bash
+make -C ../.. android-ports                   # stack up first (repo root: docker compose up -d --build)
+adb emu geo fix 31.2357 30.0444               # GPS fix for the SOS flow (lng lat)
+flutter test integration_test/civic_report_flow_test.dart -d emulator-5554 --dart-define-from-file=env/local.json
+bash integration_test/support/grant_permissions.sh emulator-5554 &   # SOS: start just before the test
+flutter test integration_test/sos_flow_test.dart -d emulator-5554 --dart-define-from-file=env/local.json
+flutter test integration_test/onboarding_flow_test.dart -d emulator-5554 --dart-define-from-file=env/local.json
+
+bash integration_test/support/run_flows.sh sos_flow 3   # counted runs → docs/m3/qa/mobile-e2e/
+```
+
+- **`integration_test/support/grant_permissions.sh`:** `flutter test` installs a fresh app for every run, and a test cannot answer Android's permission dialog. The script waits for the install and grants location, notifications and microphone with `adb shell pm grant`. `run_flows.sh` starts it for the SOS flow.
+- **Screenshots through the log:** `flutter test` uninstalls the app after the run, so nothing can be pulled from the device. Each test prints one screenshot as numbered base64 lines (`P7-05 SHOT …`); `integration_test/support/extract_screenshots.py <log> <dir>` rebuilds the PNG (`run_flows.sh` does it for you).
+- The tests only override existing providers (location, camera factory, session store; the KYC and onboarding fakes from `test/`). Local stack only, never the demo stack. A private local seed password: add `--dart-define=SEED_USER_PASSWORD=…`.
+- Results, timings and screenshots: [`docs/m3/qa/mobile-e2e/results.md`](../../docs/m3/qa/mobile-e2e/results.md).
+
 ## Dev kit
 
 In debug builds, open **Sign in → Design kit** (route `/dev/kit`). It shows every `Cp*` widget with light/dark and Arabic (RTL) toggles. The **Map** tab shows the OpenFreeMap map of Cairo.

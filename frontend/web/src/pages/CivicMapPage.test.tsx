@@ -5,6 +5,7 @@ import { type ReactNode, type Ref, useEffect } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type Role, useSession } from '@/shared/auth/session'
+import { setLanguage } from '@/shared/i18n'
 // Test-only fixtures (shaped like the P3-01 report §10); production code reaches the feature via index.ts.
 /* eslint-disable boundaries/dependencies */
 import {
@@ -136,7 +137,8 @@ describe('CivicMapPage as DISPATCHER', () => {
     // Zone column shows the id for a dispatcher.
     const row = screen.getByRole('button', { name: 'Open ticket CP-7B1CDEAF' }).closest('tr')!
     expect(within(row).getByText('1')).toBeInTheDocument()
-    expect(within(row).getByText('Roads & Pavement')).toBeInTheDocument()
+    // The i18n label of the triage page, not the API name 'Roads & Pavement' (P7-04 R10).
+    expect(within(row).getByText('Roads & pavement')).toBeInTheDocument()
     expect(within(row).getByText('Submitted')).toBeInTheDocument()
     // One clustered source with all three tickets.
     expect((sources['civic-tickets'] as { features: unknown[] }).features).toHaveLength(3)
@@ -201,6 +203,43 @@ describe('CivicMapPage as DISPATCHER', () => {
     routeFetch({ list: () => json(page([])) })
     renderPage()
     expect(await screen.findByText('No tickets match these filters')).toBeInTheDocument()
+  })
+})
+
+describe('category labels and map size (P7-04 R10)', () => {
+  afterEach(() => act(() => setLanguage('en')))
+
+  it('uses the category label in the table, the pins and the drawer; an unknown code keeps the API name', async () => {
+    signIn('MANAGER')
+    const added = { ...categories[0]!, id: 9, code: 'PLAYGROUND_DAMAGE', name: 'Damaged playground equipment' }
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/civic/categories') return json([...categories, added])
+      if (url === '/api/civic/zones') return json(zones)
+      if (url.startsWith('/api/civic/tickets?')) return json(page([ticketA, { ...ticketB, category_id: 9 }]))
+      return json(detailA())
+    })
+    renderPage(`/civic?ticket=${ticketA.id}`)
+    const row = (await screen.findByRole('button', { name: 'Open ticket CP-7B1CDEAF', hidden: true })).closest('tr')!
+    await waitFor(() => expect(within(row).getByText('Roads & pavement')).toBeInTheDocument())
+    expect(screen.getByText('Damaged playground equipment', { selector: 'td *' })).toBeInTheDocument()
+    const drawer = await screen.findByRole('dialog', { name: 'CP-7B1CDEAF' })
+    expect(await within(drawer).findByText('Roads & pavement')).toBeInTheDocument()
+    const pins = (sources['civic-tickets'] as { features: { properties: { category: string } }[] }).features
+    expect(pins.map((f) => f.properties.category)).toEqual(['Roads & pavement', 'Damaged playground equipment'])
+
+    act(() => setLanguage('ar'))
+    await waitFor(() => expect(within(row).getByText('الطرق والأرصفة')).toBeInTheDocument())
+  })
+
+  it('gives the map a share of the height when stacked (no size outside the token scale)', async () => {
+    signIn('DISPATCHER')
+    routeFetch()
+    renderPage()
+    const map = (await screen.findByTestId('cp-map')).closest('section')!
+    // jsdom has no layout; e2e/civic.spec.ts measures the real height at 1024, 1280 and 1600 px.
+    expect(map).toHaveClass('flex-3', 'min-h-0', 'xl:w-3/5')
+    expect(map.className).not.toMatch(/(^|\s)h-\d/)
   })
 })
 

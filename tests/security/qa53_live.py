@@ -43,8 +43,10 @@ CARD = {"id_front": "demo_front.png", "id_back": "demo_back.png", "selfie": "sel
 NATIONAL_ID_FILE = LOCAL / "national_id.txt"
 NATIONAL_ID_ENV = "CP_DEMO_NATIONAL_ID"
 
-#: No seeded account has this number, so its OTP row is the only trace it leaves.
-PLACEHOLDER_PHONE = "+201000000098"
+#: A spare test number (range `+2010000001xx`), never a seeded account, so its OTP row is the only
+#: trace it leaves. It could still be a real subscriber: what keeps the code off the phone network
+#: is `require-local-stack` in the Makefile, not the number (P7-08).
+PLACEHOLDER_PHONE = "+201000000190"
 PROBLEM_JSON = "application/problem+json"
 #: The services whose logs must not be empty (every other service is scanned too).
 TALKING = ("gateway", "identity", "civic", "emergency", "worker")
@@ -223,7 +225,7 @@ def test_log_patterns_find_planted_leaks(record: Any) -> None:
         "sdp": r'{"msg": "{\"type\": \"call.offer\", \"sdp\": \"v=0\"}"}',
         "ice_candidate": "a=candidate:1 1 udp",
         "refresh_token": '{"refresh_token": "abc"}',
-        "otp_code": "OTP for +20…98: 123456",
+        "otp_code": "OTP for +20…90: 123456",
     }
     missed = [name for name, text in planted.items() if not re.search(LEAKS[name], text)]
     record("Logs", "every pattern finds a planted leak", patterns=len(LEAKS), missed=len(missed))
@@ -533,7 +535,6 @@ def test_gateway_429(stack: StackClient, record: Any) -> None:
     _assert_problem(answer, (429,), "RATE_LIMITED")
 
 
-@pytest.mark.xfail(strict=True, reason="P0-01: the gateway sends no Retry-After on 429 (report §6)")
 def test_gateway_429_says_when_to_retry(stack: StackClient, record: Any) -> None:
     _, answer = _login_burst(stack)
     header = answer.headers.get("Retry-After")
@@ -541,7 +542,6 @@ def test_gateway_429_says_when_to_retry(stack: StackClient, record: Any) -> None
     assert header is not None
 
 
-@pytest.mark.xfail(strict=True, reason="P0-01: gateway problem bodies have no trace_id (report §6)")
 def test_gateway_problem_names_the_trace(stack: StackClient, record: Any) -> None:
     answer = httpx.get(f"{stack.base_url}/api/nope")
     found = "trace_id" in answer.json()
@@ -583,7 +583,6 @@ def test_gateway_answers_for_a_stopped_service(
     assert back
 
 
-@pytest.mark.xfail(strict=True, reason="P0-01: the gateway sends no Retry-After on 503 (report §6)")
 def test_gateway_503_says_when_to_retry(
     civic_stopped: tuple[httpx.Response, bool], record: Any
 ) -> None:

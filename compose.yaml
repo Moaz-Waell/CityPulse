@@ -375,7 +375,7 @@ services:
       DB_NAME: identity_db
       DB_USER: identity_svc             # runtime login: DML only, no DDL
       DB_PASSWORD_SECRET: identity_svc_password
-      # Refused (exit 1) when APP_ENV != local and this is still the default (P1-03 R4).
+      # Refused (exit 2) when APP_ENV != local and this is still the default (P1-03 R4).
       SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-CityPulse-dev-2026}
     secrets: [identity_svc_password]
     volumes:

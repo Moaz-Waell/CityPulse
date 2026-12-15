@@ -53,6 +53,9 @@ class KycTestApp {
 
   /// Every camera created from now on fails to open with this.
   Object? cameraInitError;
+
+  /// Added after [overrides] (e.g. a scripted push stream).
+  List<Override> extraOverrides = const [];
   late final SessionHarness harness;
   late final GoRouter router;
 
@@ -88,7 +91,7 @@ class KycTestApp {
 
   /// Signs in (runAsync: the session uses real futures) and pumps the app at [location].
   Future<void> pump(WidgetTester tester, String location, {Locale locale = const Locale('en')}) async {
-    harness = SessionHarness(identity: identity.handle, overrides: overrides);
+    harness = SessionHarness(identity: identity.handle, overrides: [...overrides, ...extraOverrides]);
     await tester.runAsync(() async {
       await harness.restore();
       await harness.session.login(testPhone, testPassword);
