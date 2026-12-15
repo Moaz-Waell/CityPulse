@@ -32,9 +32,10 @@ Main tactics: a separate emergency process that never waits for PostgreSQL (ADR-
 ```bash
 git clone https://github.com/Moaz-Waell/CityPulse.git
 cd CityPulse
-make keys                              # once: secrets into infra/secrets/ (no make: bash infra/scripts/gen-keys.sh)
-docker compose up -d --build --wait    # the one command; --wait returns when every service is healthy
-make smoke                             # health, APIs, web console, worker (no make: bash infra/scripts/smoke.sh)
+make keys                     # once: secrets into infra/secrets/ (no make: bash infra/scripts/gen-keys.sh)
+docker compose up -d --build  # the one command: builds, migrates, seeds and starts everything
+until ! docker compose ps --format '{{.Health}}' | grep -qv '^healthy$'; do sleep 3; done   # wait until healthy
+make smoke                    # health, APIs, web console, worker (no make: bash infra/scripts/smoke.sh)
 ```
 
 - **Healthy** means `docker compose ps` shows `identity`, `civic`, `emergency`, `worker`, `gateway`, `postgres`, `redis` and `minio` as `healthy`, the one-shot jobs (`minio-init`, `migrate-*`, `seed`, `seed-identity`) as exited with code 0, and `make smoke` ends with `smoke: done`.
@@ -42,6 +43,8 @@ make smoke                             # health, APIs, web console, worker (no m
 - **Time:** CLEAN-CLONE-TIME
 - **No `.env` file is needed** for a local stack: every setting has a local default (console SMS, push to the log, fake voice, fake geocoder unless `NOMINATIM_CONTACT_EMAIL` is set).
 - If `docker compose up` ran before `make keys`, Docker created empty folders in `infra/secrets/`; run `make keys` again (it removes them).
+- Do not use `docker compose up --wait`: it reports an error when the one-shot `seed-identity` job finishes, although the stack is fine.
+- **Ran CityPulse on this machine before?** The Compose project is always named `citypulse`, so a new clone reuses the Docker volumes of an older checkout, and its new secrets do not match them (the `migrate-*` jobs then exit 1). Run `docker compose down -v` in the old checkout first (it deletes that local data).
 - Stop with `docker compose down` (keeps data). `make reset` deletes all local data and starts fresh (it asks first).
 
 ## Demo accounts
