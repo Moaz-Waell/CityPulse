@@ -31,14 +31,16 @@ entity "emergencies" as em {
   * id : UUID <<PK>>
   --
   * reporter_id : UUID <<LR>>
-  * reporter_phone : VARCHAR(20) <<HIDDEN>>
+  reporter_phone : TEXT <<HIDDEN>>
+  * reporter_kyc_status : kyc_status
   * branch : emergency_branch
   sub_type : VARCHAR(40)
-  * priority : SMALLINT
+  * priority : emergency_priority
   * status : emergency_status
-  * initial_location : GEOGRAPHY(Point)
+  * initial_location : GEOGRAPHY(Point) <<GiST>>
   audio_key : TEXT
   handled_by : UUID <<LR>>
+  * last_event_seq : INT
   * created_at : TIMESTAMPTZ
   acknowledged_at : TIMESTAMPTZ
   dispatched_at : TIMESTAMPTZ
@@ -46,7 +48,7 @@ entity "emergencies" as em {
   closed_at : TIMESTAMPTZ
 }
 
-entity "audit_log" as audit {
+entity "audit_log (insert-only)" as audit {
   * id : BIGINT <<PK>>
   --
   actor_id : UUID <<LR>>
@@ -57,10 +59,11 @@ entity "audit_log" as audit {
   * created_at : TIMESTAMPTZ
 }
 
-entity "emergency_status_history" as hist {
+entity "emergency_status_history (insert-only)" as hist {
   * id : BIGINT <<PK>>
   --
   * emergency_id : UUID <<FK>>
+  * source_event_id : TEXT <<UK>>
   from_status : emergency_status
   * to_status : emergency_status
   actor_id : UUID <<LR>>
@@ -81,8 +84,9 @@ entity "emergency_calls" as call {
   --
   * emergency_id : UUID <<FK>>
   * dispatcher_id : UUID <<LR>>
-  twilio_call_sid : VARCHAR(40) <<UK>>
+  twilio_call_sid : TEXT <<UK>> (NULL since ADR-011)
   * status : call_status
+  * last_event_seq : INT
   * requested_at : TIMESTAMPTZ
   answered_at : TIMESTAMPTZ
   ended_at : TIMESTAMPTZ
@@ -103,7 +107,8 @@ legend right
   <b>UK</b> unique constraint
   <b>LR</b> logical reference to identity_db.users.id
   (UUID from the JWT sub claim; no FK across databases)
-  <b>HIDDEN</b> stored for the FR-13 call, never returned by any API
+  <b>HIDDEN</b> never returned by any API; set to NULL
+  90 days after the alert is closed
   <b>GiST</b> PostGIS spatial index
   <b>*</b> NOT NULL   (no mark = nullable)
   ----
@@ -112,6 +117,10 @@ legend right
   bar + circle = zero or one
   crow's foot + circle = zero or many
   crow's foot + bar = one or many
+  ----
+  last_event_seq: archive upserts apply only newer events (D4-6).
+  insert-only: emergency_archive cannot UPDATE
+  or DELETE (migration 0002).
 endlegend
 
 @enduml

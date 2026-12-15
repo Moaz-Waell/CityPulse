@@ -11,7 +11,6 @@ skinparam shadowing false
 skinparam defaultFontName Arial
 skinparam defaultFontSize 12
 skinparam maxMessageSize 210
-skinparam ParticipantPadding 12
 skinparam BoxPadding 8
 skinparam sequenceMessageAlign center
 skinparam sequence {
@@ -48,7 +47,6 @@ end box
 database "Realtime Store\n[Redis 8.10]" as R
 participant "Web Console\n[React]" as WC
 actor "Dispatcher" as Disp
-participant "Twilio Voice\n[external]" as TW
 box "Background Worker" #F7F2FC
   participant "emergency.archive\nconsumer" as ARC
 end box
@@ -112,24 +110,39 @@ deactivate LC
 R ->> TRK : alert.updated
 TRK ->> App : status ACKNOWLEDGED
 
-opt FR-13 direct call
+opt FR-13 in-app call (ADR-011)
   Disp -> WC : Call
   WC -> CALL : POST /api/emergency/{id}/call
   activate CALL
-  CALL -> TW : create call (dispatcher line, citizen number from alert)
-  activate TW
-  TW --> CALL : call SID
-  CALL -> RG : save SID, XADD CALL_REQUESTED
-  CALL --> WC : 202 {call_id, QUEUED}
+  CALL -> RG : call QUEUED, XADD CALL_REQUESTED,\nPUBLISH call.updated + call.incoming
+  CALL --> WC : 202 {call_id, status, ice_servers}
   deactivate CALL
-  TW ->> Disp : rings dispatcher line
-  TW ->> Citizen : bridges call (number never shown on console)
-  TW ->> CALL : POST /api/emergency/twilio/call-status (signed)
-  activate CALL
-  CALL -> RG : XADD CALL_STATUS, PUBLISH call.updated
-  CALL --> TW : 204
-  deactivate CALL
-  deactivate TW
+  R ->> TRK : call.incoming
+  TRK ->> App : WSS call.incoming {call_id, ice_servers}
+  TRK -> CALL : delivered -> RINGING, XADD CALL_STATUS
+  App -> Citizen : incoming-call sheet; citizen answers
+  WC ->> HUB : WSS call.offer {sdp}
+  HUB -> CALL : check sender and call_id
+  CALL -> RG : PUBLISH relayed call.offer
+  R ->> TRK : call.offer
+  TRK ->> App : WSS call.offer {sdp}
+  App ->> TRK : WSS call.answer {sdp}
+  TRK -> CALL : check sender and call_id
+  CALL -> RG : PUBLISH relayed call.answer
+  R ->> HUB : call.answer
+  HUB ->> WC : WSS call.answer {sdp}
+  App <-> WC : call.ice both ways (relayed the same way),\nthen audio peer to peer [WebRTC, SRTP/UDP]
+  App ->> TRK : WSS call.connected
+  TRK -> CALL : IN_PROGRESS, XADD CALL_STATUS
+  CALL -> RG : PUBLISH call.updated
+  R ->> HUB : call.updated
+  HUB ->> WC : WSS call.updated IN_PROGRESS
+  Disp -> WC : Hang up
+  WC ->> HUB : WSS call.hangup
+  HUB -> CALL : COMPLETED, XADD CALL_STATUS
+  CALL -> RG : PUBLISH call.hangup + call.updated
+  R ->> TRK : call.hangup
+  TRK ->> App : WSS call.hangup (sheet closes)
 end
 
 Disp -> WC : Dispatch, On scene, Close

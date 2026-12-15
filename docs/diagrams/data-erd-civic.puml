@@ -81,7 +81,7 @@ entity "tickets" as t {
   * reporter_id : UUID <<LR>>
   * category_id : SMALLINT <<FK>>
   zone_id : INT <<FK>>
-  * severity : ticket_severity
+  * severity : ticket_severity = 'MEDIUM'
   * status : ticket_status
   * location : GEOGRAPHY(Point) <<GiST>>
   landmark_text : VARCHAR(200)
@@ -95,7 +95,7 @@ entity "tickets" as t {
 entity "work_orders" as wo {
   * id : UUID <<PK>>
   --
-  * ticket_id : UUID <<FK>>
+  * ticket_id : UUID <<FK>> <<UKA>>
   * crew_id : INT <<FK>>
   * assigned_by : UUID <<LR>>
   * status : work_order_status
@@ -111,7 +111,7 @@ entity "ticket_subscribers" as sub {
   * created_at : TIMESTAMPTZ
 }
 
-entity "ticket_status_history" as hist {
+entity "ticket_status_history (insert-only)" as hist {
   * id : BIGINT <<PK>>
   --
   * ticket_id : UUID <<FK>>
@@ -155,13 +155,13 @@ entity "ratings" as rate {
   --
   * work_order_id : UUID <<FK, UK>>
   * rated_by : UUID <<LR>>
-  * speed_rating : SMALLINT
-  * quality_rating : SMALLINT
+  * speed_rating : SMALLINT (1-5)
+  * quality_rating : SMALLINT (1-5)
   comment : TEXT
   * created_at : TIMESTAMPTZ
 }
 
-entity "audit_log" as audit {
+entity "audit_log (insert-only)" as audit {
   * id : BIGINT <<PK>>
   --
   actor_id : UUID <<LR>>
@@ -202,10 +202,13 @@ legend right
   <b>Notation key</b>
   <b>PK</b> primary key   <b>FK</b> foreign key (enforced)
   <b>UK</b> unique constraint
+  <b>UKA</b> unique among ACTIVE rows (partial index):
+  one active work order per ticket
   <b>LR</b> logical reference to identity_db.users.id
   (UUID from the JWT sub claim; no FK across databases)
   <b>GiST</b> PostGIS spatial index
   <b>*</b> NOT NULL   (no mark = nullable)
+  <b>= value</b> column default   <b>(1-5)</b> CHECK constraint
   ----
   <b>Cardinality</b> (crow's foot, read at each line end)
   two bars = exactly one
@@ -217,6 +220,8 @@ legend right
   managers at runtime (ADR-009, QA 5.5)
   Analytics materialized views are listed
   in the catalog, not drawn.
+  insert-only: civic_svc cannot UPDATE
+  or DELETE (migration 0002).
 endlegend
 
 @enduml

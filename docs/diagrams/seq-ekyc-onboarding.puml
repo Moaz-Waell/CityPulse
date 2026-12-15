@@ -11,7 +11,6 @@ skinparam shadowing false
 skinparam defaultFontName Arial
 skinparam defaultFontSize 12
 skinparam maxMessageSize 200
-skinparam ParticipantPadding 10
 skinparam BoxPadding 8
 skinparam sequenceMessageAlign center
 skinparam sequence {
@@ -52,8 +51,9 @@ box "Background Worker (Identity module)" #F7F2FC
   participant "kyc.verify\nconsumer" as KYC
   participant "notify.outbound\nconsumer" as NOT
 end box
-participant "Maps API\n[external]" as MAPS
-participant "Twilio SMS / FCM\n[external]" as EXT
+participant "Nominatim\n[external]" as MAPS
+participant "SMS Gateway\nfor Android\n[team phone]" as SMSG
+participant "Firebase Cloud\nMessaging\n[external]" as FCM
 
 == Step 1: account and phone OTP ==
 Citizen -> App : enters name, phone, password
@@ -68,10 +68,10 @@ ONB --> App : 202 {otp_id, expires_in 300}
 deactivate ONB
 NOT -> R : XREADGROUP notify-workers
 activate NOT
-NOT -> EXT : send SMS (retry, circuit breaker)
+NOT -> SMSG : send SMS [HTTPS/JSON]\n(retry, circuit breaker)
 NOT -> R : XACK + XDEL (code not kept in Redis)
 deactivate NOT
-EXT ->> Citizen : SMS code
+SMSG ->> Citizen : SMS code
 Citizen -> App : types code
 App -> ONB : POST /api/identity/signup {otp_id, code, name, phone, password}
 activate ONB
@@ -86,7 +86,7 @@ deactivate ONB
 Citizen -> App : drops pin on home
 App -> ADR : GET /api/identity/address/lookup?lat&lng
 activate ADR
-ADR -> MAPS : reverse geocode via Geocoding Client\n(2 s timeout, 1 retry, circuit breaker)
+ADR -> MAPS : reverse geocode via Geocoding Client\n(2 s timeout, 1 retry, circuit breaker,\n1 request/s, 7-day cache)
 alt answer received
   MAPS --> ADR : governorate, district, street
   ADR --> App : 200 address fields filled in
@@ -128,7 +128,8 @@ App -> Citizen : progress screen
 KYC -> R : XREADGROUP kyc-workers
 activate KYC
 KYC -> S3 : GET id_front, id_back, selfie
-KYC -> KYC : OCR, liveness check, face match;\nnational_id_hmac = HMAC(ID number)
+KYC -> KYC : ID number: OpenCV glyph segmentation +\nArabic-Indic digit classifier (ADR-014)
+KYC -> KYC : name and address: Tesseract ara+eng;\nliveness check, face match;\nnational_id_hmac = HMAC(ID number)
 KYC -> DB : BEGIN; check status still PENDING;\nlook for a VERIFIED record with the same hmac
 alt same National ID already verified on another account
   KYC -> DB : kyc_records REJECTED (DUPLICATE_IDENTITY); COMMIT
@@ -143,9 +144,9 @@ deactivate KYC
 NOT -> R : XREADGROUP notify-workers
 activate NOT
 NOT -> DB : read device_tokens
-NOT -> EXT : FCM push
+NOT -> FCM : send push [HTTPS/JSON]
 deactivate NOT
-EXT ->> App : push "Verification finished"
+FCM ->> App : push "Verification finished"
 
 == Step 5: new token with the new KYC status ==
 App -> ONB : GET /api/identity/kyc/status (also polled while waiting)
