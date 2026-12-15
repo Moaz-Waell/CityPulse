@@ -537,5 +537,7 @@
   "disputeOpenSettings": "Open Settings",
   "pushTicketResolved": "{ref} is fixed — please check",
   "@pushTicketResolved": {"placeholders": {"ref": {"type": "String"}}},
-  "pushOpen": "Open"
+  "pushOpen": "Open",
+  "otpResendAt": "You can resend at {time}",
+  "@otpResendAt": {"placeholders": {"time": {"type": "String"}}}
 }

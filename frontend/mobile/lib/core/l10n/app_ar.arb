@@ -494,5 +494,6 @@
   "disputeCameraFailed": "تعذّر تشغيل الكاميرا.",
   "disputeOpenSettings": "فتح الإعدادات",
   "pushTicketResolved": "تم إصلاح {ref} — يرجى المراجعة",
-  "pushOpen": "فتح"
+  "pushOpen": "فتح",
+  "otpResendAt": "يمكنك إعادة الإرسال الساعة {time}"
 }

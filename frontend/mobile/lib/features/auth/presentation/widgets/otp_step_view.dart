@@ -7,17 +7,22 @@ import 'package:citypulse_mobile/core/l10n/gen/app_localizations.dart';
 import 'package:citypulse_mobile/features/auth/domain/otp_flow.dart';
 import 'package:citypulse_mobile/features/auth/presentation/otp_messages.dart';
 import 'package:citypulse_mobile/features/auth/presentation/widgets/otp_code_field.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 /// Body of the OTP screen, shared by sign-up and reset: intro, six boxes,
-/// "Code valid for N minutes", the error line and the resend countdown.
+/// "Code valid for N minutes", the error line, the resend countdown and the
+/// local time when a new code may be requested (P7-05 R5).
 class OtpStepView extends StatefulWidget {
-  const new({required this.state, required this.onCompleted, required this.onResend, super.key});
+  const new({required this.state, required this.onCompleted, required this.onResend, this.now = DateTime.now, super.key});
 
   final OtpFlowState state;
   final ValueChanged<String> onCompleted;
   final VoidCallback onResend;
+
+  /// Local clock used for the "You can resend at" time.
+  final DateTime Function() now;
 
   @override
   State<OtpStepView> createState() => _OtpStepViewState();
@@ -27,6 +32,9 @@ class _OtpStepViewState extends State<OtpStepView> {
   final _code = OtpCodeController();
   Timer? _timer;
   int _remaining = 0;
+
+  /// When resend is allowed; fixed when the countdown starts.
+  DateTime? _resendAt;
 
   @override
   void initState() {
@@ -44,6 +52,7 @@ class _OtpStepViewState extends State<OtpStepView> {
   void _startCountdown(int seconds) {
     _timer?.cancel();
     _remaining = seconds;
+    _resendAt = seconds > 0 ? widget.now().add(Duration(seconds: seconds)) : null;
     if (seconds <= 0) return;
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return t.cancel();
@@ -103,6 +112,15 @@ class _OtpStepViewState extends State<OtpStepView> {
           expand: true,
           onPressed: _remaining > 0 ? null : widget.onResend,
         ),
+        if (_remaining > 0 && _resendAt != null) ...[
+          const SizedBox(height: CpSpace.s2),
+          Text(
+            l10n.otpResendAt(DateFormat.Hm(Localizations.localeOf(context).toLanguageTag()).format(_resendAt!)),
+            key: const Key('otp.resendAt'),
+            textAlign: TextAlign.center,
+            style: CpText.of(CpType.caption).copyWith(color: c.textMuted),
+          ),
+        ],
       ],
     );
   }
