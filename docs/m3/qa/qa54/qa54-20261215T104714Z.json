@@ -1,0 +1,185 @@
+{
+  "run": {
+    "run": "qa54-20261215T104714Z",
+    "kind": "automated",
+    "label": "automated API walkthrough, n=8 (not a usability study)",
+    "window_utc": [
+      "2026-12-15 10:44:37+00",
+      "2026-12-15 10:47:13+00"
+    ],
+    "commit": "4650300",
+    "command": "make qa54-stats ARGS=\"--since 2026-12-15T10:44:37Z --automated\"",
+    "source": "identity_db, read-only SELECT (docker compose exec postgres psql)",
+    "testers": "phones of the session list (+2010950000NN), by first SIGNUP OTP",
+    "face_bucket": "match (distance <= 0.6 / stored score >= 0.4)",
+    "sheet": null,
+    "sheet_rows_without_signup": []
+  },
+  "verdict": "QA 5.4 (automated API walkthrough, n=8 (not a usability study)): n=8 signup_median=0.9s signup_p90=1.0s decision_median=2.0s liveness_rejected_non_live_face=8/8 (as designed); ASR-03 targets NOT MEASURED WITH USERS",
+  "targets": {
+    "first_try_pct": 85.0,
+    "signup_s": 180
+  },
+  "passed": null,
+  "measures": {
+    "n": 8,
+    "submitted": 8,
+    "first_try": 0,
+    "first_try_pct": 0.0,
+    "first_try_and_under_3min": 0,
+    "signup_median_s": 0.9,
+    "signup_p90_s": 1.0,
+    "under_3min": 8,
+    "decision_median_s": 2.0,
+    "decision_max_s": 3.7,
+    "ease_median": null,
+    "liveness_rejected_first": 8,
+    "stopwatch_median_s": null,
+    "rejection_reasons": {
+      "LIVENESS_FAILED": 8
+    },
+    "face_first_record": {
+      "match (distance <= 0.6 / stored score >= 0.4)": 0,
+      "no match": 0,
+      "not scored": 8
+    }
+  },
+  "testers": [
+    {
+      "account_created": true,
+      "signup_s": 0.4,
+      "first_status": "REJECTED",
+      "decision_s": 3.7,
+      "decision_source": "audit_log",
+      "kyc_records": 1,
+      "statuses": [
+        "REJECTED"
+      ],
+      "rejection_reasons": [
+        "LIVENESS_FAILED"
+      ],
+      "face_first_record": null,
+      "pseudonym": "A1",
+      "sheet": null
+    },
+    {
+      "account_created": true,
+      "signup_s": 1.0,
+      "first_status": "REJECTED",
+      "decision_s": 1.9,
+      "decision_source": "audit_log",
+      "kyc_records": 1,
+      "statuses": [
+        "REJECTED"
+      ],
+      "rejection_reasons": [
+        "LIVENESS_FAILED"
+      ],
+      "face_first_record": null,
+      "pseudonym": "A2",
+      "sheet": null
+    },
+    {
+      "account_created": true,
+      "signup_s": 0.9,
+      "first_status": "REJECTED",
+      "decision_s": 1.9,
+      "decision_source": "audit_log",
+      "kyc_records": 1,
+      "statuses": [
+        "REJECTED"
+      ],
+      "rejection_reasons": [
+        "LIVENESS_FAILED"
+      ],
+      "face_first_record": null,
+      "pseudonym": "A3",
+      "sheet": null
+    },
+    {
+      "account_created": true,
+      "signup_s": 0.3,
+      "first_status": "REJECTED",
+      "decision_s": 2.0,
+      "decision_source": "audit_log",
+      "kyc_records": 1,
+      "statuses": [
+        "REJECTED"
+      ],
+      "rejection_reasons": [
+        "LIVENESS_FAILED"
+      ],
+      "face_first_record": null,
+      "pseudonym": "A4",
+      "sheet": null
+    },
+    {
+      "account_created": true,
+      "signup_s": 1.0,
+      "first_status": "REJECTED",
+      "decision_s": 2.0,
+      "decision_source": "audit_log",
+      "kyc_records": 1,
+      "statuses": [
+        "REJECTED"
+      ],
+      "rejection_reasons": [
+        "LIVENESS_FAILED"
+      ],
+      "face_first_record": null,
+      "pseudonym": "A5",
+      "sheet": null
+    },
+    {
+      "account_created": true,
+      "signup_s": 0.8,
+      "first_status": "REJECTED",
+      "decision_s": 2.0,
+      "decision_source": "audit_log",
+      "kyc_records": 1,
+      "statuses": [
+        "REJECTED"
+      ],
+      "rejection_reasons": [
+        "LIVENESS_FAILED"
+      ],
+      "face_first_record": null,
+      "pseudonym": "A6",
+      "sheet": null
+    },
+    {
+      "account_created": true,
+      "signup_s": 0.2,
+      "first_status": "REJECTED",
+      "decision_s": 1.9,
+      "decision_source": "audit_log",
+      "kyc_records": 1,
+      "statuses": [
+        "REJECTED"
+      ],
+      "rejection_reasons": [
+        "LIVENESS_FAILED"
+      ],
+      "face_first_record": null,
+      "pseudonym": "A7",
+      "sheet": null
+    },
+    {
+      "account_created": true,
+      "signup_s": 0.9,
+      "first_status": "REJECTED",
+      "decision_s": 2.0,
+      "decision_source": "audit_log",
+      "kyc_records": 1,
+      "statuses": [
+        "REJECTED"
+      ],
+      "rejection_reasons": [
+        "LIVENESS_FAILED"
+      ],
+      "face_first_record": null,
+      "pseudonym": "A8",
+      "sheet": null
+    }
+  ]
+}
