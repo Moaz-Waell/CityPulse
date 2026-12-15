@@ -192,13 +192,16 @@ def restarts(runs: list[dict[str, Any]], names: dict[str, str], out: Path) -> Pa
         colours.append(tint)
     table = ax.table(
         cellText=cells,
-        colLabels=["container", *(f"{c}: RestartCount before → after" for c in columns)],
+        colLabels=["container", *(f"{c}\nRestartCount before → after" for c in columns)],
         cellColours=colours,
         bbox=(0.02, 0.1, 0.96, 0.8),
         cellLoc="center",
     )
     table.auto_set_font_size(False)
     table.set_fontsize(10)
+    for (row, _col), cell in table.get_celld().items():
+        if row == 0:  # two-line column titles
+            cell.set_height(cell.get_height() * 2)
     totals = ", ".join(
         f"{names[b['run']['run']]}: {len(b['measures']['containers_changed'])} changed"
         for b in runs

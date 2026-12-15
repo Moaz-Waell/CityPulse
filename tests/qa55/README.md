@@ -13,12 +13,15 @@ A person in the manager role adds **Park Maintenance** (department, category, cr
 ```bash
 printf 'reset\n' | make reset && make smoke
 make qa55 ARGS="--api-mode"     # rehearsal: the script is the manager; never evidence
+make qa55 ARGS="--auto-go"      # automated console run: GO at the end of the countdown, a
+                                #   Playwright-driven browser does the console steps (no person)
 printf 'reset\n' | make reset && make smoke
 make qa55                       # human run: press Enter when the operator's stopwatch starts
 uv run --with matplotlib python tests/qa55/plot_qa55.py
 ```
 
 - The stack must sign URLs for `http://localhost:9000` (the default); the runner refuses otherwise.
+- `--auto-go` runs are labelled "automated console run (Playwright)" in the JSON, the verdict (`steps_total`, never `human_total`) and the graphs ("Automated run n"). Only a run with a person measures the human operator time.
 - Nobody runs a `docker compose` command until the verdict line is printed.
 - `make qa55` refuses a demo stack (`require-local-stack`, P7-08) and passes the private `SEED_USER_PASSWORD` from `.env`.
 - Times in the JSON are epoch milliseconds or seconds from GO. Nothing written holds a token, a phone number, a presigned URL or a container id; every gateway `429` is recorded with its back-off.

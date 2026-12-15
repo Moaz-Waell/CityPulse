@@ -81,27 +81,33 @@ def first_label(body: dict[str, Any]) -> str:
 
 
 def signup_times(body: dict[str, Any], out: Path) -> Path:
+    """Seconds on a log axis: a person's minutes and a script's seconds both stay readable."""
     rows = body["testers"]
     fig, ax = plt.subplots(figsize=(16, 9), dpi=100)
     names = [r["pseudonym"] for r in rows]
     for i, row in enumerate(rows):
         label, colour, hatch = outcome(row)
-        minutes = None if row["signup_s"] is None else float(row["signup_s"]) / 60
-        if minutes is None:
-            ax.text(i, 0.1, "no KYC\nsubmission", ha="center", color=FAIL)
+        if row["signup_s"] is None:
+            ax.text(i, 1, "no KYC\nsubmission", ha="center", color=FAIL)
             continue
-        ax.bar(i, minutes, color=colour, hatch=hatch, edgecolor=INK, width=0.6)
-        ax.text(i, minutes + 0.05, f"{minutes:.1f} min\n{label}", ha="center", va="bottom")
-    ax.axhline(SIGNUP_LIMIT_S / 60, color=FAIL, ls="--", lw=1.5)
-    ax.text(
-        len(rows) - 0.5, SIGNUP_LIMIT_S / 60 + 0.05, "3 min target (QA 5.4)", color=FAIL, ha="right"
-    )
+        seconds = max(float(row["signup_s"]), 0.1)
+        ax.bar(i, seconds, color=colour, hatch=hatch, edgecolor=INK, width=0.6)
+        ax.text(
+            i,
+            seconds * 1.15,
+            f"{seconds:.1f} s\n{label.replace(': ', ':\n')}",
+            ha="center",
+            va="bottom",
+            fontsize=10,
+        )
+    ax.axhline(SIGNUP_LIMIT_S, color=FAIL, ls="--", lw=1.5)
+    ax.text(len(rows) - 0.5, SIGNUP_LIMIT_S * 1.1, "3 min target (QA 5.4)", color=FAIL, ha="right")
+    ax.set_yscale("log")
+    ax.set_ylim(0.1, 1000)
     ax.set_xticks(range(len(rows)), names)
     ax.set_xlabel(who(body))
-    ax.set_ylabel("sign-up time, minutes (first OTP request → KYC submitted, server clock)")
-    top = max([3.6] + [float(r["signup_s"]) / 60 + 0.8 for r in rows if r["signup_s"] is not None])
-    ax.set_ylim(0, top)
-    ax.set_title(f"QA 5.4: sign-up time per {noun(body)} — {header(body)}")
+    ax.set_ylabel("sign-up time, s, log scale (first OTP request → KYC submitted, server clock)")
+    ax.set_title(f"QA 5.4: sign-up time per {noun(body)}\n{header(body)}")
     path = out / "qa54-signup-times.png"
     fig.tight_layout()
     fig.savefig(path)
@@ -122,12 +128,17 @@ def first_try(body: dict[str, Any], out: Path) -> Path:
         ax.barh(i, pct, color=colour, hatch=hatch, edgecolor=INK, height=0.55)
         ax.text(pct + 1, i, f"{pct:.1f} %  ({count} of {m['n']})", va="center")
     ax.axvline(FIRST_TRY_TARGET, color=FAIL, ls="--", lw=1.5)
-    ax.text(FIRST_TRY_TARGET + 0.5, len(bars) - 0.45, "85 % target (ASR-03)", color=FAIL)
+    ax.text(
+        FIRST_TRY_TARGET + 0.5,
+        len(bars) - 0.45,
+        "85 % target (ASR-03, a measure for users)",
+        color=FAIL,
+    )
     ax.set_yticks(range(len(bars)), [b[0] for b in bars])
     ax.invert_yaxis()
     ax.set_xlim(0, 110)
     ax.set_xlabel(f"share of {noun(body)}s, %")
-    ax.set_title(f"QA 5.4: first-try rate — {header(body)}")
+    ax.set_title(f"QA 5.4: first-try rate\n{header(body)}")
     path = out / "qa54-first-try.png"
     fig.tight_layout()
     fig.savefig(path)
@@ -173,7 +184,7 @@ def ease(body: dict[str, Any], out: Path) -> Path:
     ax.set_ylim(0, 7.6)
     ax.set_xlabel(who(body))
     ax.set_ylabel("“Overall, this task was …” 1 = very difficult, 7 = very easy")
-    ax.set_title(f"QA 5.4: ease score per {noun(body)} — {header(body)}")
+    ax.set_title(f"QA 5.4: ease score per {noun(body)}\n{header(body)}")
     path = out / "qa54-ease.png"
     fig.tight_layout()
     fig.savefig(path)
