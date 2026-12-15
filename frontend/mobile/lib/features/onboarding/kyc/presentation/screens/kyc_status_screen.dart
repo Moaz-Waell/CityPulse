@@ -55,8 +55,9 @@ class _KycStatusScreenState extends ConsumerState<KycStatusScreen> {
       })
       ..listen(pushEventsProvider, (_, next) {
         final event = next.value;
-        // Civic REPORT_* pushes belong to the report screens (P3-03).
-        if (event == null || event.opened || event.isReport) return;
+        // Only KYC pushes reach this toast; every other template (civic,
+        // crew, or one added later) belongs to its own screens.
+        if (event == null || event.opened || !event.isKyc) return;
         CpToast.show(
           context,
           event.template == PushTemplate.kycVerified ? l10n.pushKycVerified : l10n.pushKycRejected,

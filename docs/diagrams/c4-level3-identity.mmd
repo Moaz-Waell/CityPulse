@@ -4,11 +4,11 @@ flowchart TB
   T["<b>[Component] CityPulse - Identity & e-KYC Service (C4 Level 3)</b>"]:::note
   GW{{"<b>API Gateway</b><br/><i>[Container: Nginx 1.30]</i><br/><span style='font-size:11px'>TLS, routing, rate limits</span>"}}:::container
   DB[("<b>Identity Database</b><br/><i>[Container: PostgreSQL 18]</i><br/><span style='font-size:11px'>users, kyc_records, tokens</span>")]:::pii
-  WK[["<b>Background Worker</b><br/><i>[Container: Python 3.15]</i><br/><span style='font-size:11px'>kyc.verify and notify.outbound consumers</span>"]]:::container
-  MAP["<b>Maps & Geocoding</b><br/><i>[Software System]</i><br/><span style='font-size:11px'>Mapbox or Google Maps</span>"]:::ext
+  WK[["<b>Background Worker</b><br/><i>[Container: Python 3.15]</i><br/><span style='font-size:11px'>kyc.verify: the ID<br/>number by a digit<br/>classifier (ADR-014),<br/>name and address by<br/>Tesseract, face match;<br/>notify.outbound</span>"]]:::container
+  MAP["<b>Nominatim</b><br/><i>[Software System]</i><br/><span style='font-size:11px'>OpenStreetMap reverse geocoding (ADR-012)</span>"]:::ext
   subgraph B["Identity & e-KYC Service [Container: Python 3.15, FastAPI 0.163]"]
     PRF["<b>Profile Controller</b><br/><i>[Component: FastAPI router]</i><br/><span style='font-size:11px'>Profile, device tokens, staff accounts and roles</span>"]:::component
-    GEOC["<b>Geocoding Client</b><br/><i>[Component: httpx]</i><br/><span style='font-size:11px'>Reverse geocoding with timeout, retry and circuit breaker</span>"]:::component
+    GEOC["<b>Geocoding Client</b><br/><i>[Component: httpx]</i><br/><span style='font-size:11px'>Nominatim with timeout, retry, circuit breaker, 1 request/s and a cache; a fake provider in CI and tests</span>"]:::component
     ADR["<b>Address Controller</b><br/><i>[Component: FastAPI router]</i><br/><span style='font-size:11px'>Home pin and manual address details</span>"]:::component
     RT["<b>API Router & Auth Guard</b><br/><i>[Component: FastAPI router, PyJWT]</i><br/><span style='font-size:11px'>Public routes for sign-up and login; JWT check on all others</span>"]:::component
     REPO["<b>Identity Repository</b><br/><i>[Component: SQLAlchemy 2, asyncpg]</i><br/><span style='font-size:11px'>All reads and writes to identity_db</span>"]:::component

@@ -1,0 +1,20 @@
+{
+  "run": "20261215T131023Z",
+  "flow": "onboarding",
+  "file": "integration_test/onboarding_flow_test.dart",
+  "commit": "d6ebcc7",
+  "status": "passed",
+  "exit_code": 0,
+  "duration_s": 27,
+  "timings": {},
+  "screenshots": [
+    "r3-verified-home"
+  ],
+  "failure": null,
+  "device": {
+    "model": "sdk_gphone64_x86_64",
+    "android": "17",
+    "sdk": "37",
+    "avd": "citypulse_pixel"
+  }
+}
