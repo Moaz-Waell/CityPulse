@@ -11,7 +11,8 @@ Reads ``qa55-*.json`` and, for each, the QA 5.2 series of the same k6 run in ``l
 * ``qa55-restarts.png``: every container, ``RestartCount`` before/after and ``StartedAt``
   unchanged, per run.
 
-Runs labelled ``rehearsal`` (``--api-mode``) are drawn and named "Rehearsal", never "Run n".
+Runs labelled ``rehearsal`` (``--api-mode``) are named "Rehearsal"; ``automated`` runs
+(``--auto-go``, a Playwright-driven console) "Automated run n"; only human runs are "Run n".
 """
 
 from __future__ import annotations
@@ -63,14 +64,16 @@ plt.rcParams.update(
 
 
 def labels(runs: list[dict[str, Any]]) -> dict[str, str]:
-    names, n = {}, 0
+    names: dict[str, str] = {}
+    counts = {"automated": 0, "evidence": 0}
     for body in runs:
         run = body["run"]
         if run["kind"] == "rehearsal":
             names[run["run"]] = "Rehearsal"
         else:
-            n += 1
-            names[run["run"]] = f"Run {n}"
+            counts[run["kind"]] += 1
+            prefix = "Automated run" if run["kind"] == "automated" else "Run"
+            names[run["run"]] = f"{prefix} {counts[run['kind']]}"
     return names
 
 
@@ -91,7 +94,10 @@ def timeline(body: dict[str, Any], name: str, folder: Path, out: Path) -> Path:
     fig, (top, mid, low) = plt.subplots(
         3, 1, figsize=(16, 9), dpi=100, sharex=True, height_ratios=(1.4, 1, 1)
     )
-    kind = " (--api-mode, not evidence)" if body["run"]["kind"] == "rehearsal" else ""
+    kind = {
+        "rehearsal": " (--api-mode, not evidence)",
+        "automated": " — automated console run (Playwright), no human operator",
+    }.get(body["run"]["kind"], "")
     fig.suptitle(
         f"QA 5.5 {name}{kind}: new department, category, crew under 300 reports/min "
         f"— {body['run']['date_utc']}",

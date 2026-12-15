@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # QA 5.5 timed modifiability under load (P7-03 R2).
 #
-#   bash tests/qa55/run_qa55.sh [--api-mode]          (make qa55 / make qa55 ARGS="--api-mode")
+#   bash tests/qa55/run_qa55.sh [--api-mode | --auto-go]   (make qa55 ARGS="…")
 #
 # 1. checks the stack (smoke) and that civic + worker sign URLs for http://localhost:9000;
 # 2. starts the observer (tests/qa55/observer.py): it signs in as Mona and Nour first;
@@ -9,7 +9,8 @@
 #      run-qa52.sh --rate 300 --duration 10m --no-faults --timeseries --evidence
 #    with its evidence written to docs/m3/qa/qa55/load/ (QA52_EVIDENCE_DIR), not to qa52/;
 # 4. the observer shows the protocol, counts down 60 s from the k6 start, and records GO when the
-#    operator presses Enter (--api-mode: GO at the end of the countdown, the script is the manager);
+#    operator presses Enter (--api-mode: GO at the end of the countdown, the script is the manager;
+#    --auto-go: GO at the end of the countdown, a Playwright-driven console does the steps);
 # 5. waits for the load and the observer and prints the QA 5.5 verdict line.
 #
 # Run it right after `printf 'reset\n' | make reset && make smoke`. Nobody runs a docker compose
@@ -24,7 +25,8 @@ API_MODE=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --api-mode) API_MODE=(--api-mode); shift ;;
-    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --auto-go) API_MODE=(--auto-go); shift ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -83,7 +85,7 @@ finish_load() {
 }
 trap finish_load EXIT
 
-log "QA 5.5 run qa55-$STAMP$([[ ${#API_MODE[@]} -gt 0 ]] && echo ' (REHEARSAL, --api-mode)')"
+log "QA 5.5 run qa55-$STAMP ${API_MODE[*]:-(human operator)}"
 OBS_RC=0
 uv run --project backend python tests/qa55/observer.py --stamp "$STAMP" --ready "$READY" \
   --load-done "$DONE" --load-dir "$LOAD_EVIDENCE" --laptop "${CP_LAPTOP:-}" "${API_MODE[@]}" || OBS_RC=$?

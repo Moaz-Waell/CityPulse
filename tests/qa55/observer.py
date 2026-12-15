@@ -1,7 +1,7 @@
 """QA 5.5 observer (P7-03 R1): times a manager's live config change while QA 5.2 load runs.
 
     uv run --project backend python tests/qa55/observer.py --stamp <UTC stamp> --load-done <file>
-        [--api-mode] [--out-dir docs/m3/qa/qa55]
+        [--api-mode | --auto-go] [--out-dir docs/m3/qa/qa55]
 
 Started by ``run_qa55.sh``; not meant to be run alone. Steps:
 
@@ -17,7 +17,10 @@ Started by ``run_qa55.sh``; not meant to be run alone. Steps:
 6. after the load ends: final snapshot, intake p95 before / during / after GO, verdict line, JSON.
 
 ``--api-mode`` performs the manager steps through the API (rehearsal of the observer only; the
-JSON and the verdict say ``rehearsal`` and are never quoted as evidence).
+JSON and the verdict say ``rehearsal`` and are never quoted as evidence). ``--auto-go`` fires GO at
+the end of the countdown instead of on Enter, for an automated console run (a browser driven by
+Playwright does the manager steps); its JSON, verdict and graphs say "automated console run
+(Playwright)" and never stand for a human operator's time.
 
 Every time is epoch milliseconds (13 digits) or seconds relative to GO. Nothing written or printed
 holds a token, a phone number, a presigned URL or a container id. A ``429`` from the gateway (this
@@ -64,6 +67,7 @@ RECEIPT_TIMEOUT_S = 120.0
 ASSIGN_TIMEOUT_S = 15 * 60.0
 K6_WAIT_S = 180.0
 HUMAN_LIMIT_S = 2 * 3600
+AUTO_LABEL = "QA 5.5 (automated console run (Playwright))"
 CACHE_TTL_S = 60
 VISIBLE_LIMIT_S = CACHE_TTL_S + 2  # D5-2 cache TTL + the 1 s poll on both sides
 AVAILABILITY_MIN = 99.9
@@ -337,6 +341,7 @@ class Observer:
         self.stop = threading.Event()
         self.ticket: dict[str, Any] = {}
         self.started_ms = now_ms()
+        self.kind = "rehearsal" if args.api_mode else "automated" if args.auto_go else "evidence"
 
     def mark(self, name: str, text: str) -> None:
         if name not in self.marks:
@@ -373,6 +378,11 @@ class Observer:
         print(flush=True)
         if self.args.api_mode:
             self.mark("go_ms", "GO — api-mode rehearsal, the script plays the manager")
+            return
+        if self.args.auto_go:
+            self.mark(
+                "go_ms", "GO — automated console run (Playwright): start the console steps now"
+            )
             return
         say("GO — operator starts now. Press Enter at the moment the stopwatch starts.")
         sys.stdin.readline()
@@ -521,7 +531,14 @@ class Observer:
         human = rel("member_seen_ms")
         cat_visible = between("category_seen_ms", "citizen_category_seen_ms")
         measures = {
-            "human_total_s": human,
+            # GO -> member added. Only a person's run is a human operator time.
+            "human_total_s": human if self.kind == "evidence" else None,
+            "steps_total_s": human,
+            "steps_total_by": {
+                "evidence": "human operator",
+                "automated": "Playwright console",
+                "rehearsal": "observer through the API",
+            }[self.kind],
             "department_to_citizen_visible_s": between(
                 "department_seen_ms", "citizen_category_seen_ms"
             ),
@@ -547,10 +564,13 @@ class Observer:
             and load.get("lost") == 0,
         }
         passed = all(checks.values())
-        label = "QA 5.5 (rehearsal, --api-mode)" if self.args.api_mode else "QA 5.5"
+        label = {"rehearsal": "QA 5.5 (rehearsal, --api-mode)", "automated": AUTO_LABEL}.get(
+            self.kind, "QA 5.5"
+        )
         p95 = measures["intake_p95_ms"]
         verdict = (
-            f"{label}: {'PASS' if passed else 'FAIL'} — human_total={fmt_s(human)} "
+            f"{label}: {'PASS' if passed else 'FAIL'} — "
+            f"{'human_total' if self.kind == 'evidence' else 'steps_total'}={fmt_s(human)} "
             f"dept→citizen_visible={fmt_s(measures['department_to_citizen_visible_s'])} "
             f"category→citizen_visible={fmt_s(cat_visible)} report={self.report['status']} "
             f"assign={assign} restarts={len(changed)} "
@@ -565,13 +585,20 @@ class Observer:
         result = {
             "run": {
                 "run": f"qa55-{self.args.stamp}",
-                "kind": "rehearsal" if self.args.api_mode else "evidence",
+                "kind": self.kind,
+                "operator": {
+                    "rehearsal": "the observer script, through the API",
+                    "automated": "automated console run (Playwright): browser steps, no person",
+                }.get(self.kind, "a person in the manager role, web console"),
                 "date_utc": datetime.fromtimestamp(go / 1000, UTC).strftime("%Y-%m-%d %H:%M UTC"),
                 "commit": git("rev-parse", "--short", "HEAD"),
                 "uncommitted_code_changes": bool(git("status", "--porcelain", "--", ".", ":!docs")),
                 "laptop": self.args.laptop or None,
                 "docker": docker_info(),
-                "command": "make qa55" + (' ARGS="--api-mode"' if self.args.api_mode else ""),
+                "command": "make qa55"
+                + {"rehearsal": ' ARGS="--api-mode"', "automated": ' ARGS="--auto-go"'}.get(
+                    self.kind, ""
+                ),
                 "load_command": "bash tests/load/run-qa52.sh --rate 300 --duration 10m "
                 "--no-faults --timeseries --evidence",
                 "k6_run": self.ids["k6_run"],
@@ -679,7 +706,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--api-mode", action="store_true", help="rehearsal: the script is the manager"
     )
+    parser.add_argument(
+        "--auto-go",
+        action="store_true",
+        help="GO at the end of the countdown (automated console run, Playwright)",
+    )
     args = parser.parse_args(argv)
+    if args.api_mode and args.auto_go:
+        parser.error("--api-mode and --auto-go exclude each other")
     if not re.fullmatch(r"\d{8}T\d{6}Z", args.stamp):
         parser.error("--stamp must look like 20261215T101500Z")
     observer = Observer(args)
