@@ -1,0 +1,2223 @@
+{
+  "run": {
+    "run": "qa55-20261215T093140Z",
+    "kind": "rehearsal",
+    "date_utc": "2026-12-15 09:32 UTC",
+    "commit": "9e884d9",
+    "uncommitted_code_changes": true,
+    "laptop": "demo laptop: i9-11950H, 32 GB RAM, Windows 11",
+    "docker": "29.10.1, 4 CPU, 8330465280 bytes",
+    "command": "make qa55 ARGS=\"--api-mode\"",
+    "load_command": "bash tests/load/run-qa52.sh --rate 300 --duration 10m --no-faults --timeseries --evidence",
+    "k6_run": "qa52-20261215T093144Z-nofaults",
+    "protocol": {
+      "department": "PARK_MAINT",
+      "category": "PLAYGROUND_DAMAGE",
+      "crew": "Park Maintenance Crew 1",
+      "member": "Tarek Parks Worker"
+    }
+  },
+  "verdict": "QA 5.5 (rehearsal, --api-mode): PASS — human_total=21s dept→citizen_visible=55s category→citizen_visible=50s report=ACCEPTED assign=done restarts=0 availability=100% lost=0 intake_p95_before/during/after=8.7ms/8.1ms/7.9ms",
+  "passed": true,
+  "checks": {
+    "member_added_under_2h": true,
+    "category_visible_in_62s": true,
+    "report_accepted": true,
+    "no_restart": true,
+    "availability_ok": true
+  },
+  "measures": {
+    "human_total_s": 21.0,
+    "department_to_citizen_visible_s": 55.0,
+    "category_to_citizen_visible_s": 50.0,
+    "report": "ACCEPTED",
+    "assign": "done",
+    "restarts": 0,
+    "containers_changed": [],
+    "availability_pct": 100,
+    "lost": 0,
+    "intake_p95_ms": {
+      "before": 8.7,
+      "during": 8.1,
+      "after": 7.9
+    }
+  },
+  "times_epoch_ms": {
+    "k6_start_ms": 1797327107647,
+    "go_ms": 1797327167647,
+    "api_department_created_ms": 1797327172708,
+    "department_seen_ms": 1797327173658,
+    "api_category_created_ms": 1797327177772,
+    "category_seen_ms": 1797327178660,
+    "api_crew_created_ms": 1797327182864,
+    "crew_seen_ms": 1797327183665,
+    "api_member_added_ms": 1797327187923,
+    "member_seen_ms": 1797327188669,
+    "citizen_category_seen_ms": 1797327228678,
+    "report_accepted_ms": 1797327229077,
+    "api_assigned_ms": 1797327234432,
+    "assigned_seen_ms": 1797327235775
+  },
+  "steps_from_go_s": {
+    "k6_start_s": -60.0,
+    "api_department_created_s": 5.1,
+    "department_seen_s": 6.0,
+    "api_category_created_s": 10.1,
+    "category_seen_s": 11.0,
+    "api_crew_created_s": 15.2,
+    "crew_seen_s": 16.0,
+    "api_member_added_s": 20.3,
+    "member_seen_s": 21.0,
+    "citizen_category_seen_s": 61.0,
+    "report_accepted_s": 61.4,
+    "api_assigned_s": 66.8,
+    "assigned_seen_s": 68.1
+  },
+  "objects": {
+    "k6_run": "qa52-20261215T093144Z-nofaults",
+    "department_id": 6,
+    "category_id": 6,
+    "category_sla_hours": 72,
+    "category_department_ok": true,
+    "crew_id": 6,
+    "crew_name_as_protocol": true,
+    "member_is_tarek": true,
+    "ticket_status_after_assign": "ASSIGNED"
+  },
+  "report": {
+    "status": "ACCEPTED",
+    "ticket_id": "f4980e64-e1a6-4e44-8dd4-d2878c3bb288",
+    "intake_ms": 50.8,
+    "receipt_final_after_s": 0.27,
+    "failure_code": null
+  },
+  "intake_windows": {
+    "before": {
+      "from_s": 0.0,
+      "to_s": 60.0,
+      "posts": 298,
+      "non_202": 0,
+      "p50_ms": 6.2,
+      "p95_ms": 8.7,
+      "max_ms": 41.7
+    },
+    "during": {
+      "from_s": 60.0,
+      "to_s": 81.0,
+      "posts": 105,
+      "non_202": 0,
+      "p50_ms": 6.2,
+      "p95_ms": 8.1,
+      "max_ms": 12.2
+    },
+    "after": {
+      "from_s": 81.0,
+      "to_s": null,
+      "posts": 2598,
+      "non_202": 0,
+      "p50_ms": 6.1,
+      "p95_ms": 7.9,
+      "max_ms": 33.4
+    }
+  },
+  "load": {
+    "verdict": "QA 5.2: PASS — sent=3001 final=3001 lost=0 extra=0 failed=0 queued_left=0 dup_tickets=0 step_failed=0 availability=100% drain_s=0.3 (k6 exit 0, verifier exit 0)",
+    "passed": true,
+    "availability_pct": 100,
+    "intake_202": 3001,
+    "intake_non_202": 0,
+    "lost": 0,
+    "failed": 0,
+    "duration_s": 600
+  },
+  "restarts": [
+    {
+      "container": "citypulse-civic-1",
+      "status_before": "running",
+      "status_after": "running",
+      "restart_count_before": 0,
+      "restart_count_after": 0,
+      "started_at_unchanged": true,
+      "restarts": 0
+    },
+    {
+      "container": "citypulse-emergency-1",
+      "status_before": "running",
+      "status_after": "running",
+      "restart_count_before": 0,
+      "restart_count_after": 0,
+      "started_at_unchanged": true,
+      "restarts": 0
+    },
+    {
+      "container": "citypulse-gateway-1",
+      "status_before": "running",
+      "status_after": "running",
+      "restart_count_before": 0,
+      "restart_count_after": 0,
+      "started_at_unchanged": true,
+      "restarts": 0
+    },
+    {
+      "container": "citypulse-identity-1",
+      "status_before": "running",
+      "status_after": "running",
+      "restart_count_before": 0,
+      "restart_count_after": 0,
+      "started_at_unchanged": true,
+      "restarts": 0
+    },
+    {
+      "container": "citypulse-migrate-civic-1",
+      "status_before": "exited",
+      "status_after": "exited",
+      "restart_count_before": 0,
+      "restart_count_after": 0,
+      "started_at_unchanged": true,
+      "restarts": 0
+    },
+    {
+      "container": "citypulse-migrate-emergency-1",
+      "status_before": "exited",
+      "status_after": "exited",
+      "restart_count_before": 0,
+      "restart_count_after": 0,
+      "started_at_unchanged": true,
+      "restarts": 0
+    },
+    {
+      "container": "citypulse-migrate-identity-1",
+      "status_before": "exited",
+      "status_after": "exited",
+      "restart_count_before": 0,
+      "restart_count_after": 0,
+      "started_at_unchanged": true,
+      "restarts": 0
+    },
+    {
+      "container": "citypulse-minio-1",
+      "status_before": "running",
+      "status_after": "running",
+      "restart_count_before": 0,
+      "restart_count_after": 0,
+      "started_at_unchanged": true,
+      "restarts": 0
+    },
+    {
+      "container": "citypulse-minio-init-1",
+      "status_before": "exited",
+      "status_after": "exited",
+      "restart_count_before": 0,
+      "restart_count_after": 0,
+      "started_at_unchanged": true,
+      "restarts": 0
+    },
+    {
+      "container": "citypulse-postgres-1",
+      "status_before": "running",
+      "status_after": "running",
+      "restart_count_before": 0,
+      "restart_count_after": 0,
+      "started_at_unchanged": true,
+      "restarts": 0
+    },
+    {
+      "container": "citypulse-redis-1",
+      "status_before": "running",
+      "status_after": "running",
+      "restart_count_before": 0,
+      "restart_count_after": 0,
+      "started_at_unchanged": true,
+      "restarts": 0
+    },
+    {
+      "container": "citypulse-seed-1",
+      "status_before": "exited",
+      "status_after": "exited",
+      "restart_count_before": 0,
+      "restart_count_after": 0,
+      "started_at_unchanged": true,
+      "restarts": 0
+    },
+    {
+      "container": "citypulse-seed-identity-1",
+      "status_before": "exited",
+      "status_after": "exited",
+      "restart_count_before": 0,
+      "restart_count_after": 0,
+      "started_at_unchanged": true,
+      "restarts": 0
+    },
+    {
+      "container": "citypulse-worker-1",
+      "status_before": "running",
+      "status_after": "running",
+      "restart_count_before": 0,
+      "restart_count_after": 0,
+      "started_at_unchanged": true,
+      "restarts": 0
+    }
+  ],
+  "snapshots": [
+    {
+      "at_ms": 1797327102544,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327133106,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327163641,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327194226,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327224798,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327255437,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327286005,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327316530,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327347120,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327377725,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327408361,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327438994,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327469597,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327500200,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327530742,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327561264,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327591859,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327622371,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327652904,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327683416,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327713949,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    },
+    {
+      "at_ms": 1797327718007,
+      "containers": {
+        "citypulse-civic-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082078,
+          "health": "healthy"
+        },
+        "citypulse-emergency-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327080090,
+          "health": "healthy"
+        },
+        "citypulse-gateway-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070516,
+          "health": "healthy"
+        },
+        "citypulse-identity-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327079527,
+          "health": "healthy"
+        },
+        "citypulse-migrate-civic-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076330,
+          "health": null
+        },
+        "citypulse-migrate-emergency-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076838,
+          "health": null
+        },
+        "citypulse-migrate-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327076575,
+          "health": null
+        },
+        "citypulse-minio-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071536,
+          "health": "healthy"
+        },
+        "citypulse-minio-init-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327077425,
+          "health": null
+        },
+        "citypulse-postgres-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327070926,
+          "health": "healthy"
+        },
+        "citypulse-redis-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327071234,
+          "health": "healthy"
+        },
+        "citypulse-seed-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079253,
+          "health": null
+        },
+        "citypulse-seed-identity-1": {
+          "status": "exited",
+          "restart_count": 0,
+          "started_at_ms": 1797327079801,
+          "health": null
+        },
+        "citypulse-worker-1": {
+          "status": "running",
+          "restart_count": 0,
+          "started_at_ms": 1797327082475,
+          "health": "healthy"
+        }
+      }
+    }
+  ],
+  "throttled_429": [],
+  "observer_errors": []
+}
