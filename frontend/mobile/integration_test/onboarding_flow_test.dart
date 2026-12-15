@@ -10,6 +10,7 @@
 // Only the address map is real (MapLibre + OpenFreeMap tiles).
 
 import 'package:citypulse_mobile/core/auth/session_state.dart';
+import 'package:citypulse_mobile/core/design_system/components/cp_button.dart';
 import 'package:citypulse_mobile/core/location/geo_point.dart';
 import 'package:citypulse_mobile/core/location/location_service.dart';
 import 'package:citypulse_mobile/core/network/api_client.dart';
@@ -77,7 +78,7 @@ void main() {
 
     // 4. Address: the pin starts at the fix, the fake geocoder fills the
     // fields. The form is a lazy list under the map: scroll to each field.
-    await tester.tap(find.byKey(const Key('hub.next')));
+    await _tapHubNext(tester);
     await pumpUntil(tester, find.byKey(const Key('pin.centre')), what: 'the address screen');
     final form = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
     Future<void> scrollTo(String key) async {
@@ -94,7 +95,7 @@ void main() {
     await pumpUntil(tester, find.byKey(const Key('hub.step.address.done')), what: 'address done on the hub');
 
     // 5. KYC intro → ID front → ID back (manual shutter on the fake camera).
-    await tester.tap(find.byKey(const Key('hub.next')));
+    await _tapHubNext(tester);
     await pumpUntil(tester, find.text('Start'), what: 'the KYC intro');
     await tester.tap(find.text('Start'));
     for (final side in ['Front of your ID', 'Back of your ID']) {
@@ -129,6 +130,25 @@ void main() {
     await pumpUntil(tester, find.byKey(const Key('home.report')), what: 'the VERIFIED citizen home', timeout: const Duration(seconds: 30));
     await screenshot(binding, tester, 'r3-verified-home');
   });
+}
+
+/// The hub keeps `hub.next` disabled (and shows a progress bar) while it
+/// loads the profile (`GET /me`); a tap before that lands on a disabled
+/// button and does nothing (onboarding run 20261215T124558Z). Wait until the
+/// button is enabled and the bar is gone, then tap.
+Future<void> _tapHubNext(WidgetTester tester) async {
+  final next = find.byKey(const Key('hub.next'));
+  final end = DateTime.now().add(const Duration(seconds: 20));
+  while (true) {
+    await tester.pump(const Duration(milliseconds: 50));
+    final ready =
+        next.evaluate().isNotEmpty &&
+        tester.widget<CpButton>(next).onPressed != null &&
+        find.byType(LinearProgressIndicator).evaluate().isEmpty;
+    if (ready) break;
+    if (DateTime.now().isAfter(end)) fail('hub.next did not become enabled within 20 s');
+  }
+  await tester.tap(next);
 }
 
 Future<void> _settle(WidgetTester tester, Duration d) async {
