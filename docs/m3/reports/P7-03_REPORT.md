@@ -5,7 +5,7 @@
 | Task | P7-03 — QA 5.5 timed modifiability under load + QA 5.4 usability (scope changed: automated runs only) |
 | Member | Moaz Wael |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | `feat/P7-03-qa55-qa54` @ `2501bb1` (only report commits follow) |
+| Branch | `feat/P7-03-qa55-qa54` @ `a2ee7a8` (only report commits follow) |
 | PR | https://github.com/Moaz-Waell/CityPulse/pull/78 |
 | Up to date with `origin/dev` at | `9e884d9` (P7-04 #77; `dev` did not move during the task) |
 | Overall status | ⚠️ Complete with open issues: every automated part done and passing; the two human measures are **NOT MEASURED** by decision (§1, §6) |
@@ -51,7 +51,7 @@ No file in `frontend/`, `tests/load/`, `tests/resilience/`, `infra/`, `README.md
 | AC3 | ⚠️ scope change | Two **automated console runs (Playwright)**, not human runs: both PASS, restarts = 0 per container (`qa55-restarts.png`). Human operator time NOT MEASURED |
 | AC4 | ⚠️ scope change | No sessions (decision). `PROTOCOL.md` + `sessions-template.csv` committed; automated API walkthrough n = 8 (two batches) with JSON, graphs, `results.md`; no `sessions.csv` |
 | AC5 | ✅ | `CLEAN` |
-| AC6 | ✅ | PR #78 on `396ee1b`: `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅ (§4) |
+| AC6 | ✅ | PR #78 on `a2ee7a8` (and earlier on `396ee1b`): `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅ (§4) |
 
 ## 4. Verification commands — real results
 ```text
@@ -91,7 +91,7 @@ CLEAN
 
 Not run: `make qa54-stats --sheet …` (no sessions, by decision). The two `make qa55` human runs were replaced by the `--auto-go` runs.
 
-**PR CI** (PR #78, on `396ee1b`, all code and evidence commits): `agent-docs` ✅ (12 s) · `protected-docs` ✅ (8 s) · `no-ai-attribution` ✅ (9 s). `backend`, `web`, `mobile` and `tokens` did not run (no files of theirs changed; `tests/qa5x` and the `Makefile` are outside their paths). The outside app Graphify was skipped. The last push adds only this report update.
+**PR CI** (PR #78): on `396ee1b` (first push) `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅; on `a2ee7a8` (review follow-up: API walkthrough labels, batch 2, scope-change reason) `agent-docs` ✅ (7 s) · `protected-docs` ✅ (6 s) · `no-ai-attribution` ✅ (9 s), PR text edited to the same wording before that check. `backend`, `web`, `mobile` and `tokens` did not run (no files of theirs changed; `tests/qa5x` and the `Makefile` are outside their paths). The outside app Graphify was skipped. The last push adds only this report update.
 
 ### 4b. Live checks
 All runs above were live on the local stack on Moaz's demo laptop (i9-11950H, 32 GB, Docker 4 CPU / 7.8 GiB). No proxy needed.
