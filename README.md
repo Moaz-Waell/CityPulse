@@ -93,7 +93,7 @@ cd backend && uv sync --all-packages --frozen && cd ..
 | Fault injection F1–F4 | `make resilience` (about 20 min, deletes local data, asks first) | stack up; see results |
 | Load, QA 5.1 SOS | `make load-qa51 ARGS="--mode normal"` | stack up, k6, quiet laptop; see results |
 | Load, QA 5.2 civic spike | `make load-qa52 ARGS="--rate 300 --duration 5m --faults 60,90,100,170"` | stack up, k6, quiet laptop; see results |
-| QA 5.5 config change under load | `make qa55` | stack up, k6, an operator at the console; see results |
+| QA 5.5 config change under load | `make qa55` (human operator) or `make qa55 ARGS="--auto-go"` (automated console run, Playwright) | stack up, k6; see results |
 | QA 5.4 sign-up statistics | `make qa54-stats ARGS="--since <UTC ISO time>"` | stack up (read-only) |
 | Web unit + lint + build | `cd frontend/web && npm ci && npm run lint && npm run typecheck && npm test -- --run && npm run build` | Node (version in `frontend/web/.nvmrc`) |
 | Web end-to-end (Playwright) | `make e2e-web` | stack up; `npx playwright install chromium` once |
