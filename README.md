@@ -88,7 +88,7 @@ cd backend && uv sync --all-packages --frozen && cd ..
 | Integration (testcontainers) | `make test-integration` | Docker |
 | Contract: SAD routes vs OpenAPI, role matrix | `make contract` | uv, no Docker |
 | Architecture conformance | `uv run python tests/conformance/check_conformance.py` | uv |
-| Security, QA 5.3 live checks | `make security` | stack up; the local demo ID card (see [`tests/security/README.md`](tests/security/README.md)) |
+| Security, QA 5.3 live checks | `make security` | stack up, best right after `make reset` (leftover test data such as reset codes for the seeded numbers fails the database check); the local demo ID card for two of the checks (see [`tests/security/README.md`](tests/security/README.md)) |
 | End-to-end flows E1–E4 | `make e2e` | stack up |
 | Fault injection F1–F4 | `make resilience` (about 20 min, deletes local data, asks first) | stack up; see results |
 | Load, QA 5.1 SOS | `make load-qa51 ARGS="--mode normal"` | stack up, k6, quiet laptop; see results |
