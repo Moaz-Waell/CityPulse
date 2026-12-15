@@ -5,10 +5,10 @@
 | Task | P7-05 — Flutter integration tests, README, conformance table, diagram refresh, clean clone |
 | Member | Shahd Osama (`shahd-soud`) |
 | Agent / model | Claude Code — Claude Opus 5.5 |
-| Branch | `feat/P7-05-mobile-e2e-docs` @ `ce38d30` (this report follows in the next commit) |
-| PR | not opened yet (opened after this report; link added with the CI results) |
+| Branch | `feat/P7-05-mobile-e2e-docs` @ `e7eba14` (CI below; the commit adding this line changes only this report) |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/79 |
 | Rebased on `origin/dev` at | `4a5dc3f` (contains P7-01..P7-04, P7-07, P7-08) |
-| Overall status | ⚠️ Complete with open issues (§6); CI results pending until the PR runs |
+| Overall status | ⚠️ Complete with open issues (§6); PR CI green |
 
 ## 1. Summary
 - **Mobile:**
@@ -99,7 +99,7 @@ No Phase 6 table or column exists (both later revisions are the `0002_*_insert_o
 | AC6 | ✅ | §4b + `docs/m3/qa/clean-clone/results.md` (0:57 cached, smoke, Dina, Mona, Sara, `make e2e` 4/4) |
 | AC7 | ✅ | §9 |
 | AC8 | ✅ | `CLEAN` |
-| AC9 | ⚠️ pending | PR CI added after the PR runs |
+| AC9 | ✅ | PR #79: `mobile` ✅ · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅ (§4); report written |
 
 ## 4. Verification commands — real results
 ```text
@@ -148,7 +148,7 @@ markdown-link-check README.md docs/m3/qa/README.md docs/m3/CONFORMANCE.md fronte
 
 No evidence file of another task was changed: the outputs of `make security`, `make e2e-web` (main checkout) were restored with `git checkout`; the clean-clone runs wrote only into the clone.
 
-**PR CI (mandatory, D-M3-17):** pending — added after `gh pr checks --watch`.
+**PR CI (mandatory, D-M3-17):** PR #79 at `e7eba14`: `mobile` ✅ (9 min 22 s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. `backend`, `web` and `tokens` did not run (no files under their path filters). The external Graphify app reported "skipping". The commit that adds this line changes only this report; its own CI run is on the PR.
 
 ### 4b. Clean clone on Shahd's laptop (R11)
 | Step | Run by | Result | Evidence |
