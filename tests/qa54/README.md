@@ -5,14 +5,14 @@ Facilitated sessions in which testers P1..Pn create an account and pass e-KYC wi
 | File | What it does |
 |---|---|
 | `kyc_stats.py` | `make qa54-stats`: read-only `SELECT`s on `identity_db` (`docker compose exec -T postgres psql`, read-only transaction). Testers = phones `+2010950000NN` with a `SIGNUP` OTP in the window, P1..Pn by first OTP time. Sign-up duration, decision time, first-try outcome, record count, rejection reasons, face-match bucket; merges `sessions.csv` by pseudonym; writes `qa54-<stamp>.json` |
-| `auto_signup.py` | `make qa54-auto ARGS="--count 8"`: **automated walkthrough, not a usability study.** The app's API calls through the gateway for `+2010950000NN` (OTP code read from the worker log, never printed), committed synthetic cards, a silhouette as selfie (no synthetic face exists), until the KYC verdict. Images stay in memory |
+| `auto_signup.py` | `make qa54-auto ARGS="--count 8"`: **automated API walkthrough, not a usability study.** The app's API calls through the gateway for `+2010950000NN` (OTP code read from the worker log, never printed), committed synthetic cards, a silhouette as selfie (no synthetic face exists), until the KYC verdict. Images stay in memory |
 | `plot_qa54.py` | `qa54-signup-times.png`, `qa54-first-try.png`, `qa54-ease.png` from the newest JSON |
 
 ## Run
 
 ```bash
 make qa54-stats ARGS="--since 2026-12-16T09:00:00Z --sheet docs/m3/qa/qa54/sessions.csv"
-make qa54-auto ARGS="--count 8"                                    # automated walkthrough
+make qa54-auto ARGS="--count 8"                                    # automated API walkthrough
 make qa54-stats ARGS="--since <its start> --automated"            # labels it A1..An, never P1..Pn
 make qa54-stats ARGS="--since 2026-12-16T09:00:00Z --dry-run"     # check between sessions, no file
 uv run --with matplotlib python tests/qa54/plot_qa54.py

@@ -42,7 +42,7 @@ SIGNUP_LIMIT_S = 180
 FIRST_TRY_TARGET = 85.0
 MIN_SESSIONS = 5
 FACE_SCORE_MATCH = 0.4  # = distance 0.6, FACE_DISTANCE_THRESHOLD in identity/domain/kyc.py
-AUTO_KIND = "automated walkthrough, n={n} (not a usability study)"
+AUTO_KIND = "automated API walkthrough, n={n} (not a usability study)"
 FACE_MATCH_LABEL = "match (distance <= 0.6 / stored score >= 0.4)"
 SHEET_FIELDS = [
     "pseudonym",
@@ -234,6 +234,11 @@ def summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "decision_median_s": round(statistics.median(decision), 1) if decision else None,
         "decision_max_s": max(decision) if decision else None,
         "ease_median": statistics.median(ease) if ease else None,
+        # first record rejected by the liveness step (an automated, non-live selfie: by design)
+        "liveness_rejected_first": sum(
+            r["first_status"] == "REJECTED" and r["rejection_reasons"][:1] == ["LIVENESS_FAILED"]
+            for r in rows
+        ),
         "stopwatch_median_s": statistics.median(stopwatch) if stopwatch else None,
         "rejection_reasons": reasons,
         "face_first_record": {
@@ -244,8 +249,16 @@ def summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def verdict(m: dict[str, Any], label: str) -> str:
+def verdict(m: dict[str, Any], label: str, *, automated: bool = False) -> str:
     n = m["n"]
+    if automated:  # no first-try rate and no pass/fail against the ASR-03 targets for users
+        return (
+            f"{label}: n={n} signup_median={fmt_s(m['signup_median_s'])} "
+            f"signup_p90={fmt_s(m['signup_p90_s'])} "
+            f"decision_median={fmt_s(m['decision_median_s'])} "
+            f"liveness_rejected_non_live_face={m['liveness_rejected_first']}/{n} (as designed); "
+            "ASR-03 targets NOT MEASURED WITH USERS"
+        )
     line = (
         f"{label}: n={n} first_try={m['first_try']}/{n} ({m['first_try_pct']}%) "
         f"signup_median={fmt_s(m['signup_median_s'])} signup_p90={fmt_s(m['signup_p90_s'])} "
@@ -297,7 +310,7 @@ def main(argv: list[str] | None = None) -> int:
     measures = summarise(rows)
     kind = AUTO_KIND.format(n=measures["n"]) if args.automated else "facilitated sessions"
     label = f"QA 5.4 ({kind})" if args.automated else "QA 5.4"
-    line = verdict(measures, label)
+    line = verdict(measures, label, automated=args.automated)
     if measures["n"] < MIN_SESSIONS and not args.automated:
         line += f"  [only {measures['n']} sessions: fewer than {MIN_SESSIONS}, report and stop]"
 

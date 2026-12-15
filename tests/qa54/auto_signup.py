@@ -1,4 +1,4 @@
-"""QA 5.4 automated sign-up walkthrough through the gateway (P7-03 scope change, no person).
+"""QA 5.4 automated API walkthrough of sign-up through the gateway (P7-03 scope change, no person).
 
     make qa54-auto ARGS="--count 8"
     uv run --project backend --with pillow python tests/qa54/auto_signup.py --count 8
@@ -198,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     if not 1 <= args.first <= 99 - args.count + 1:
         parser.error("numbers run out: NN is 01..99")
     walk = Walk(args.base_url.rstrip("/"))
-    say(f"QA 5.4 automated walkthrough (not a usability study): {args.count} sign-ups")
+    say(f"QA 5.4 automated API walkthrough (not a usability study): {args.count} sign-ups")
     results, failed = [], 0
     for i in range(args.count):
         n = i + 1

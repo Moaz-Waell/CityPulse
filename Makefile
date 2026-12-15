@@ -136,5 +136,5 @@ qa54-stats: require-local-stack ## QA 5.4 sign-up statistics: make qa54-stats AR
 	@uv run --no-project python tests/qa54/kyc_stats.py $(ARGS)
 
 # No person: the app's calls through the gateway, synthetic cards, OTP from the worker log (P7-03).
-qa54-auto: require-local-stack ## QA 5.4 automated sign-up walkthrough (not a usability study): make qa54-auto ARGS="--count 8"
+qa54-auto: require-local-stack ## QA 5.4 automated API walkthrough of sign-up (not a usability study): make qa54-auto ARGS="--count 8"
 	@uv run --project backend --with pillow python tests/qa54/auto_signup.py $(ARGS)

@@ -4,8 +4,10 @@
 
 Default: the newest ``qa54-*.json`` in ``docs/m3/qa/qa54``. Writes 1600 x 900 PNG files to
 ``graphs/``: ``qa54-signup-times.png`` (server-side sign-up duration per tester, 3 min line,
-first-try outcome as colour + label), ``qa54-first-try.png`` (first-try rate with the 85 % line and
-the count) and ``qa54-ease.png`` (ease score 1-7 per tester, from the facilitator's sheet).
+first-try outcome as colour + label), ``qa54-first-try.png`` (sessions only: first-try rate
+with the 85 % line and the count) or ``qa54-pipeline-outcome.png`` (automated API walkthrough:
+what the pipeline did, never a first-try rate), and ``qa54-ease.png`` (ease score 1-7 per tester,
+from the facilitator's sheet).
 """
 
 from __future__ import annotations
@@ -70,7 +72,7 @@ def noun(body: dict[str, Any]) -> str:
 
 def who(body: dict[str, Any]) -> str:
     if body["run"].get("kind") == "automated":
-        return "automated walkthrough A1..An (API calls, synthetic cards; no person)"
+        return "automated API walkthrough A1..An (API calls, synthetic cards; no person)"
     return "tester (session order)"
 
 
@@ -100,8 +102,19 @@ def signup_times(body: dict[str, Any], out: Path) -> Path:
             va="bottom",
             fontsize=10,
         )
-    ax.axhline(SIGNUP_LIMIT_S, color=FAIL, ls="--", lw=1.5)
-    ax.text(len(rows) - 0.5, SIGNUP_LIMIT_S * 1.1, "3 min target (QA 5.4)", color=FAIL, ha="right")
+    if body["run"].get("kind") == "automated":
+        ax.text(
+            len(rows) - 0.5,
+            300,
+            "no person: not comparable to the < 3 min human target",
+            color=MUTED,
+            ha="right",
+        )
+    else:
+        ax.axhline(SIGNUP_LIMIT_S, color=FAIL, ls="--", lw=1.5)
+        ax.text(
+            len(rows) - 0.5, SIGNUP_LIMIT_S * 1.1, "3 min target (QA 5.4)", color=FAIL, ha="right"
+        )
     ax.set_yscale("log")
     ax.set_ylim(0.1, 1000)
     ax.set_xticks(range(len(rows)), names)
@@ -109,6 +122,34 @@ def signup_times(body: dict[str, Any], out: Path) -> Path:
     ax.set_ylabel("sign-up time, s, log scale (first OTP request → KYC submitted, server clock)")
     ax.set_title(f"QA 5.4: sign-up time per {noun(body)}\n{header(body)}")
     path = out / "qa54-signup-times.png"
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+    return path
+
+
+def pipeline_outcome(body: dict[str, Any], out: Path) -> Path:
+    """Automated runs: what the KYC pipeline did; never a first-try rate (no person)."""
+    m, n = body["measures"], body["measures"]["n"]
+    fig, ax = plt.subplots(figsize=(16, 9), dpi=100)
+    bars = [
+        ("Reached a KYC verdict", m["submitted"], BLUE, ""),
+        (
+            "Liveness rejected the non-live\n(card-cropped) face, as designed",
+            m["liveness_rejected_first"],
+            ORANGE,
+            "//",
+        ),
+    ]
+    for i, (_label, count, colour, hatch) in enumerate(bars):
+        ax.barh(i, count, color=colour, hatch=hatch, edgecolor=INK, height=0.5)
+        ax.text(count + 0.1, i, f"{count} of {n}", va="center")
+    ax.set_yticks(range(len(bars)), [b[0] for b in bars])
+    ax.invert_yaxis()
+    ax.set_xlim(0, n + 1.5)
+    ax.set_xlabel("automated API walkthroughs (count)")
+    ax.set_title(f"QA 5.4: KYC pipeline outcome (not a first-try rate)\n{header(body)}")
+    path = out / "qa54-pipeline-outcome.png"
     fig.tight_layout()
     fig.savefig(path)
     plt.close(fig)
@@ -203,7 +244,8 @@ def main() -> int:
     body = json.loads(path.read_text(encoding="utf-8"))
     out = path.parent / "graphs"
     out.mkdir(exist_ok=True)
-    for draw in (signup_times, first_try, ease):
+    automated = body["run"].get("kind") == "automated"
+    for draw in (signup_times, pipeline_outcome if automated else first_try, ease):
         print(draw(body, out).name)
     return 0
 
