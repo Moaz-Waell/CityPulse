@@ -5,7 +5,7 @@ A fresh `git clone` in a new folder, brought to a running stack, then the main f
 | Laptop | Branch / commit | Mode | Clone → healthy (min:s) | Smoke | Live checks | Notes |
 |---|---|---|---|---|---|---|
 | Demo laptop (Moaz) | `feat/P7-01-qa51-demo` / `d107c90` | `make demo` (live providers) | **0:43, cached build** | ✅ `smoke: done` | Report, OTP SMS, push, SOS ✅; voice call ✅ 2/2 connected on a separate hotspot phone (0/2 with the demo phone as the hotspot, cause below) | Docker reused 66 cached layers; not a first-time number |
-| Backup laptop (Shahd) | P7-05 — pending | | | | | First-time number; `.env` step from scratch |
+| Backup laptop (Shahd) | `feat/P7-05-mobile-e2e-docs` / `706c64a` | `docker compose up -d --build` from the README only (local providers) | **0:57, cached build** | ✅ `smoke: done` | Console: Dina and Mona ✅; app: Sara report → `ACCEPTED` ✅; `make e2e` 4/4 ✅; `make security` 13 passed, 2 skipped (no demo card) | `COMPOSE_PROJECT_NAME=citypulse-cc` (own volumes); three README fixes, see [P7-05](#p7-05-backup-laptop-readme-only) |
 
 ## 1. Run header
 
@@ -71,6 +71,48 @@ The phone's own WebRTC log listed only the loopback and the mobile data network 
 | Number | Value | Unit |
 |---|---|---|
 | #10: clone → healthy, demo laptop, **cached build** | 0:43 | min:s |
-| #10: clone → healthy, backup laptop, first build | P7-05 — pending | min:s |
+| #10: clone → healthy, backup laptop, **cached build** (README only) | 0:57 | min:s |
+| #10: clone → healthy, first build (no Docker cache) | not measured (team decision, 15 Dec 2026) | min:s |
 
 After the rehearsal the clone's volumes were deleted, with the two accounts made in it, and the main checkout was reset (`make reset`, smoke green).
+
+## P7-05: backup laptop, README only
+
+| | |
+|---|---|
+| Date and time (UTC) | 2026-12-15, 14:05 (timed start) to 14:35 |
+| Laptop | 12th Gen Intel Core i7-1265U, 32 GB RAM, Windows 11 Pro |
+| Docker Desktop | Engine 29.10.1, Compose 5.8.1, limits 4 CPUs / 7.76 GiB |
+| Start state | New empty folder; the main CityPulse stack stopped (`docker compose down`, data kept); Docker image and build cache warm from the same day |
+| Followed | Only the root `README.md` of the cloned commit; no `.env`, no copied files |
+| Deviation | `COMPOSE_PROJECT_NAME=citypulse-cc` in the shell, so the clone got its own Docker volumes (see "First attempt") |
+
+| Step | Time |
+|---|---|
+| `git clone -b feat/P7-05-mobile-e2e-docs` | 20.7 s |
+| `make keys` | 1.7 s |
+| `docker compose up -d --build` (returns when the services are started) | 22.9 s |
+| Wait loop from the README until every service is `healthy` | 12.1 s |
+| **Clone → healthy** | **57.4 s** |
+| `make smoke` green | 6.4 s later |
+| App: `flutter pub get` + `build_runner` (not part of the total) | 203 s |
+
+**Live checks on the clone's stack**
+
+| Check | Result |
+|---|---|
+| Console sign-in as Dina (dispatcher) | ✅ live SOS console, empty queue, map tiles shown |
+| Console sign-in as Mona (manager) | ✅ civic map, triage, disputes, analytics, admin in the menu |
+| App sign-in as Sara on the emulator (`citypulse_pixel`), the README's mobile steps | ✅ report with a photo → receipt `ACCEPTED` in 4.6 s (`integration_test/civic_report_flow_test.dart`, run from the clone) |
+| `make e2e` | ✅ 4 passed (E1–E4) |
+| `make security` | ✅ 13 passed, 2 skipped (the two checks that need the gitignored demo ID card) |
+
+**First attempt (failed, kept here).** The first clone used a folder named `CityPulse-cc` to keep it apart from the main checkout. `compose.yaml` pins `name: citypulse`, so the folder name changes nothing: the clone's stack started on the main checkout's volumes with its own new secrets, and the three `migrate-*` jobs exited 1 before any service started. The stack was stopped at once. The main stack was checked afterwards: every service healthy, `make smoke` green, MinIO readable with its own secrets. Nothing was lost.
+
+**README fixes from this rehearsal** (all in this branch):
+1. `docker compose up --wait` exits 1 on a fresh start when the one-shot `seed-identity` job finishes (no service depends on it), although the stack is fine. The Quick start now starts the stack, waits with a loop until every service is `healthy`, then runs `make smoke`.
+2. A new clone reuses the volumes of an older checkout on the same machine (fixed project name). The README says so and tells the reader to run `docker compose down -v` in the old checkout first.
+3. In a fresh clone the backend suites and `make e2e` / `security` stopped with `ModuleNotFoundError` (`alembic`, `websockets`): `uv run` installs only the workspace root. The README now has the one-time `cd backend && uv sync --all-packages --frozen` that CI runs.
+
+After the rehearsal the clone's stack was removed with its own volumes (`docker compose down -v` with `COMPOSE_PROJECT_NAME=citypulse-cc`); the main checkout's data was not touched.
+
