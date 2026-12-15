@@ -5,8 +5,8 @@
 | Task | P7-04 — Playwright web E2E, console polish (digits, civic map) and the demo script |
 | Member | Shahd Osama |
 | Agent / model | — |
-| Branch | `feat/P7-04-web-e2e` @ _see the last commit_ (the official runs used `e831c3e`; only evidence and this report follow it) |
-| PR | not opened yet |
+| Branch | `feat/P7-04-web-e2e` @ `60cbb87` before this CI-results commit (the official runs used `e831c3e`; only evidence and this report follow it) |
+| PR | https://github.com/Moaz-Waell/CityPulse/pull/77 |
 | Rebased on `origin/dev` at | `6ee723a` (P7-08, PR #76; contains P7-01, PR #75) |
 | Overall status | ⚠️ Complete with open issues: three product bugs found by the suite (§6), not fixed here because they are outside the task's scope |
 
@@ -54,7 +54,7 @@
 | AC4 | ✅ | Arabic-digit login on the gateway build: `auth.spec` test 2 in every run (the request body is checked to carry ASCII digits; no picture, because the form would show the phone number). `/civic` at 1024/1280/1600 px: `civic.spec` test 2 in every run + pictures §4b |
 | AC5 | ✅ | `docs/m3/DEMO_SCRIPT.md` links `DEMO_RUNBOOK.md` at the top and its playbook in every fallback; the runbook was not edited |
 | AC6 | ✅ | `grep -rnE '\+20[0-9]{9,}\|eyJ[A-Za-z0-9_-]{10,}\|X-Amz-' docs/m3/qa/web-e2e docs/m3/DEMO_SCRIPT.md frontend/web/e2e` → empty (run before every evidence commit) |
-| AC7 | ⏳ | Filled in after the PR's checks (§4) |
+| AC7 | ✅ | PR #77 at `60cbb87`: `web` ✅ · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅ (§4); report written |
 
 ## 4. Verification commands — real results
 
@@ -91,7 +91,7 @@ CLEAN
 
 **Refresh tokens:** the browser token goes into `sessionStorage` with `page.addInitScript` (once per tab, guarded), not by a UI login per spec. Its file is deleted when it is handed out and rewritten with the rotated token in the fixture teardown, which also runs after a failed test. So a crashed worker leads to a fresh login, never to presenting a used token. API and browser have separate logins. The global teardown signs out every saved session and deletes the files.
 
-**PR CI:** _added after the checks finish._
+**PR CI** (PR #77, commit `60cbb87`): `web` ✅ (1m40s) · `agent-docs` ✅ · `protected-docs` ✅ · `no-ai-attribution` ✅. `Graphify` (a third-party app) was skipped by its own billing limit; it is not one of the project's checks.
 
 ### 4b. Live verification (Shahd's laptop runs the stack; no proxy needed)
 | Step | Run by | Result | Evidence |
