@@ -59,7 +59,25 @@ def outcome(row: dict[str, Any]) -> tuple[str, str, str]:
 
 def header(body: dict[str, Any]) -> str:
     since, until = body["run"]["window_utc"]
+    if body["run"].get("kind") == "automated":
+        return f"{body['run']['label']}, {since[:16]} to {until[:16]} UTC"
     return f"n = {body['measures']['n']}, sessions {since[:16]} to {until[:16]} UTC"
+
+
+def noun(body: dict[str, Any]) -> str:
+    return "walkthrough" if body["run"].get("kind") == "automated" else "tester"
+
+
+def who(body: dict[str, Any]) -> str:
+    if body["run"].get("kind") == "automated":
+        return "automated walkthrough A1..An (API calls, synthetic cards; no person)"
+    return "tester (session order)"
+
+
+def first_label(body: dict[str, Any]) -> str:
+    if body["run"].get("kind") == "automated":
+        return "Pipeline: first KYC try VERIFIED"
+    return "First KYC try VERIFIED"
 
 
 def signup_times(body: dict[str, Any], out: Path) -> Path:
@@ -79,11 +97,11 @@ def signup_times(body: dict[str, Any], out: Path) -> Path:
         len(rows) - 0.5, SIGNUP_LIMIT_S / 60 + 0.05, "3 min target (QA 5.4)", color=FAIL, ha="right"
     )
     ax.set_xticks(range(len(rows)), names)
-    ax.set_xlabel("tester (session order)")
+    ax.set_xlabel(who(body))
     ax.set_ylabel("sign-up time, minutes (first OTP request → KYC submitted, server clock)")
     top = max([3.6] + [float(r["signup_s"]) / 60 + 0.8 for r in rows if r["signup_s"] is not None])
     ax.set_ylim(0, top)
-    ax.set_title(f"QA 5.4: sign-up time per tester — {header(body)}")
+    ax.set_title(f"QA 5.4: sign-up time per {noun(body)} — {header(body)}")
     path = out / "qa54-signup-times.png"
     fig.tight_layout()
     fig.savefig(path)
@@ -95,7 +113,7 @@ def first_try(body: dict[str, Any], out: Path) -> Path:
     m = body["measures"]
     fig, ax = plt.subplots(figsize=(16, 9), dpi=100)
     bars = [
-        ("First KYC try VERIFIED", m["first_try"], BLUE, ""),
+        (first_label(body), m["first_try"], BLUE, ""),
         ("First try VERIFIED and < 3 min", m["first_try_and_under_3min"], BLUE, "//"),
         ("Sign-up < 3 min", m["under_3min"], ORANGE, ""),
     ]
@@ -108,7 +126,7 @@ def first_try(body: dict[str, Any], out: Path) -> Path:
     ax.set_yticks(range(len(bars)), [b[0] for b in bars])
     ax.invert_yaxis()
     ax.set_xlim(0, 110)
-    ax.set_xlabel("share of testers, %")
+    ax.set_xlabel(f"share of {noun(body)}s, %")
     ax.set_title(f"QA 5.4: first-try rate — {header(body)}")
     path = out / "qa54-first-try.png"
     fig.tight_layout()
@@ -120,6 +138,24 @@ def first_try(body: dict[str, Any], out: Path) -> Path:
 def ease(body: dict[str, Any], out: Path) -> Path:
     rows = body["testers"]
     fig, ax = plt.subplots(figsize=(16, 9), dpi=100)
+    if body["run"].get("kind") == "automated":
+        ax.text(
+            0.5,
+            0.55,
+            "Ease score NOT MEASURED",
+            ha="center",
+            fontsize=28,
+            color=FAIL,
+            transform=ax.transAxes,
+        )
+        ax.text(
+            0.5,
+            0.42,
+            "automated walkthrough: no person answered the 1-7 question; "
+            "PROTOCOL.md is ready for a study with users",
+            ha="center",
+            transform=ax.transAxes,
+        )
     for i, row in enumerate(rows):
         score = (row.get("sheet") or {}).get("ease_1_7") or ""
         if not score.strip():
@@ -135,9 +171,9 @@ def ease(body: dict[str, Any], out: Path) -> Path:
     ax.set_xticks(range(len(rows)), [r["pseudonym"] for r in rows])
     ax.set_yticks(range(1, 8))
     ax.set_ylim(0, 7.6)
-    ax.set_xlabel("tester (session order)")
+    ax.set_xlabel(who(body))
     ax.set_ylabel("“Overall, this task was …” 1 = very difficult, 7 = very easy")
-    ax.set_title(f"QA 5.4: ease score per tester — {header(body)}")
+    ax.set_title(f"QA 5.4: ease score per {noun(body)} — {header(body)}")
     path = out / "qa54-ease.png"
     fig.tight_layout()
     fig.savefig(path)

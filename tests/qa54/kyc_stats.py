@@ -42,6 +42,7 @@ SIGNUP_LIMIT_S = 180
 FIRST_TRY_TARGET = 85.0
 MIN_SESSIONS = 5
 FACE_SCORE_MATCH = 0.4  # = distance 0.6, FACE_DISTANCE_THRESHOLD in identity/domain/kyc.py
+AUTO_KIND = "automated walkthrough, n={n} (not a usability study)"
 FACE_MATCH_LABEL = "match (distance <= 0.6 / stored score >= 0.4)"
 SHEET_FIELDS = [
     "pseudonym",
@@ -128,7 +129,7 @@ def sql_time(moment: datetime) -> str:
     return moment.strftime("%Y-%m-%d %H:%M:%S+00")
 
 
-def query(since: datetime, until: datetime) -> list[dict[str, Any]]:
+def query(since: datetime, until: datetime, letter: str) -> list[dict[str, Any]]:
     sql = QUERY.format(
         prefix=PHONE_PREFIX, since=sql_time(since), until=sql_time(until), face=FACE_SCORE_MATCH
     )
@@ -164,7 +165,7 @@ def query(since: datetime, until: datetime) -> list[dict[str, Any]]:
         raise SystemExit(f"kyc_stats: psql failed: {redact(first)}")
     rows: list[dict[str, Any]] = json.loads(done.stdout.strip() or "[]")
     for row in rows:
-        row["pseudonym"] = f"P{row.pop('n')}"
+        row["pseudonym"] = f"{letter}{row.pop('n')}"
     return rows
 
 
@@ -243,10 +244,10 @@ def summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def verdict(m: dict[str, Any]) -> str:
+def verdict(m: dict[str, Any], label: str) -> str:
     n = m["n"]
     line = (
-        f"QA 5.4: n={n} first_try={m['first_try']}/{n} ({m['first_try_pct']}%) "
+        f"{label}: n={n} first_try={m['first_try']}/{n} ({m['first_try_pct']}%) "
         f"signup_median={fmt_s(m['signup_median_s'])} signup_p90={fmt_s(m['signup_p90_s'])} "
         f"under_3min={m['under_3min']}/{n} decision_median={fmt_s(m['decision_median_s'])}"
     )
@@ -275,12 +276,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--out-dir", type=Path, default=EVIDENCE)
     parser.add_argument("--dry-run", action="store_true", help="print only, write no file")
+    parser.add_argument(
+        "--automated",
+        action="store_true",
+        help="the window holds auto_signup.py walkthroughs (A1..An), not testers",
+    )
     args = parser.parse_args(argv)
     until = args.until or datetime.now(UTC)
     if args.since >= until:
         parser.error("--since must be before --until")
 
-    rows = query(args.since, until)
+    rows = query(args.since, until, "A" if args.automated else "P")
     if not rows:
         print("QA 5.4: no sign-up from the session list in this window (nothing written)")
         return 1
@@ -289,25 +295,31 @@ def main(argv: list[str] | None = None) -> int:
         row["sheet"] = sheet.get(row["pseudonym"])
     unmatched = sorted(set(sheet) - {r["pseudonym"] for r in rows})
     measures = summarise(rows)
-    line = verdict(measures)
-    if measures["n"] < MIN_SESSIONS:
+    kind = AUTO_KIND.format(n=measures["n"]) if args.automated else "facilitated sessions"
+    label = f"QA 5.4 ({kind})" if args.automated else "QA 5.4"
+    line = verdict(measures, label)
+    if measures["n"] < MIN_SESSIONS and not args.automated:
         line += f"  [only {measures['n']} sessions: fewer than {MIN_SESSIONS}, report and stop]"
 
     body = {
         "run": {
             "run": f"qa54-{datetime.now(UTC):%Y%m%dT%H%M%SZ}",
+            "kind": "automated" if args.automated else "sessions",
+            "label": kind,
             "window_utc": [sql_time(args.since), sql_time(until)],
             "commit": git("rev-parse", "--short", "HEAD"),
             "command": "make qa54-stats ARGS=" + json.dumps(" ".join(argv or sys.argv[1:])),
             "source": "identity_db, read-only SELECT (docker compose exec postgres psql)",
-            "testers": f"phones of the session list ({PHONE_PREFIX}NN), P1..Pn by first SIGNUP OTP",
+            "testers": f"phones of the session list ({PHONE_PREFIX}NN), by first SIGNUP OTP",
             "face_bucket": FACE_MATCH_LABEL,
             "sheet": None if not args.sheet else args.sheet.name,
             "sheet_rows_without_signup": unmatched,
         },
         "verdict": line,
         "targets": {"first_try_pct": FIRST_TRY_TARGET, "signup_s": SIGNUP_LIMIT_S},
-        "passed": bool(
+        "passed": None
+        if args.automated  # a pipeline walkthrough cannot pass or fail ASR-03
+        else bool(
             measures["n"] >= MIN_SESSIONS
             and (measures["first_try_pct"] or 0) >= FIRST_TRY_TARGET
             and (measures["signup_median_s"] or 1e9) < SIGNUP_LIMIT_S

@@ -11,7 +11,7 @@ S := infra/scripts
 # dropped because Compose warnings can quote a part of a value that contains a dollar sign.
 WITH_SEED_PASSWORD = SEED_USER_PASSWORD="$$(docker compose config --environment </dev/null 2>/dev/null | sed -n 's/^SEED_USER_PASSWORD=//p' | tr -d '\r')"; export SEED_USER_PASSWORD;
 
-.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration load-qa52 e2e resilience dlq-list dlq-replay contract security load-qa51 probe-analytics require-seed-password require-local-stack e2e-web qa55 qa54-stats
+.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration load-qa52 e2e resilience dlq-list dlq-replay contract security load-qa51 probe-analytics require-seed-password require-local-stack e2e-web qa55 qa54-stats qa54-auto
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -134,3 +134,7 @@ qa55: require-local-stack ## QA 5.5 timed config change under QA 5.2 load: make 
 # Read-only SELECTs on identity_db, no login. Evidence: docs/m3/qa/qa54/.
 qa54-stats: require-local-stack ## QA 5.4 sign-up statistics: make qa54-stats ARGS="--since <UTC ISO> [--until ...] [--sheet docs/m3/qa/qa54/sessions.csv]"
 	@uv run --no-project python tests/qa54/kyc_stats.py $(ARGS)
+
+# No person: the app's calls through the gateway, synthetic cards, OTP from the worker log (P7-03).
+qa54-auto: require-local-stack ## QA 5.4 automated sign-up walkthrough (not a usability study): make qa54-auto ARGS="--count 8"
+	@uv run --project backend --with pillow python tests/qa54/auto_signup.py $(ARGS)
