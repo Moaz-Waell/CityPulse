@@ -11,7 +11,7 @@
 | Overall status | ⚠️ Complete with open issues: every automated part done and passing; the two human measures are **NOT MEASURED** by decision (§1, §6) |
 
 ## 1. Summary
-- **Scope change (architect, 15 Dec 2026): no human runs.** The task was first built for a person-operated QA 5.5 and facilitated QA 5.4 sessions. The architect then decided that the agent finishes everything with automated runs, and that every automated result is labelled as automated and never presented as a human or tester measurement. The reason given was that no human runs would happen in this task. As a result, **QA 5.5 human operator time** and the **QA 5.4 citizen measure (≥ 85 % first try, < 3 min, ease)** are reported as NOT MEASURED, with open items in "For M4".
+- **Scope change (architect, 15 Dec 2026): no human runs.** The task was first built for a person-operated QA 5.5 and facilitated QA 5.4 sessions. The architect then decided that the agent finishes everything with automated runs, and that every automated result is labelled as automated and never presented as a human or tester measurement (architect's decision of 15 Dec 2026; no further reason was given). As a result, **QA 5.5 human operator time** and the **QA 5.4 citizen measure (≥ 85 % first try, < 3 min, ease)** are reported as NOT MEASURED, with open items in "For M4".
 - **QA 5.5:** `make qa55` (observer + runner + graphs). One API rehearsal and **two automated console runs (Playwright)** during 300 reports/min all PASS. The citizen saw the new category **48 s and 23 s** after creation (limit 60 s). **0 restarts** over 14 containers, **100 % availability, 0 lost**, intake p95 **7.7/8.1/7.9 ms** and **8.5/9.7/8.1 ms** before/during/after GO. The report in the new category was `ACCEPTED`, then assigned from the console.
 - **QA 5.4:** `make qa54-stats` (read-only SQL) plus `plot_qa54.py`. Because of the scope change there is also `make qa54-auto`, an **automated walkthrough, n = 8 (not a usability study)** that makes the app's API calls. Server-side sign-up took **0.9 s** median and the KYC decision **2.0 s** median. The pipeline rejected **all 8** first tries with `LIVENESS_FAILED`, so 0 of 8 were `VERIFIED`. This was expected: no synthetic face exists, so the selfie was a silhouette. `PROTOCOL.md` and `sessions-template.csv` are ready for a real study; no `sessions.csv` was created.
 - **Two decisions by Moaz during the task:**
@@ -95,7 +95,7 @@ All runs above were live on the local stack on Moaz's demo laptop (i9-11950H, 32
 | `docs/m3/qa/qa52/` untouched by `--evidence` | ✅ `git status` clean there |
 | Gateway `429` seen by the observer | 0 in all runs |
 | Stack restored to the private seed password afterwards | ✅ plain `make reset` (no override), `make smoke` → `smoke: done`; Compose no longer resolves the default |
-| Generated card / face files | **None written**: the walkthrough converts the committed synthetic cards in memory; `make_demo_card.py` was never run |
+| Generated card / face files | **None written to disk**: the walkthrough converts the committed synthetic cards in memory; `make_demo_card.py` was never run. The uploaded images (synthetic cards and the silhouette) existed only in MinIO `kyc-private` and were removed by the final `make reset` |
 
 **`local/kyc-demo/` is not empty.** It still holds 8 files that were there before this task. The agent did not create, open or delete them:
 

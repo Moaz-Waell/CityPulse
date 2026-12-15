@@ -71,7 +71,7 @@ Per walkthrough (client side, from `auto_signup.py`): every A*n* ended `REJECTED
 ## 6. Interpretation
 
 - **Background verification keeps the sign-up path short (ADR-002/004, tactic "background processing").** The server needs under 1 s from the first OTP to an accepted KYC submission when no human time is involved, and the verdict follows in about 2 s. A citizen's 3 minutes will be almost all human time: typing, reading the code, the guided captures. The server is not the bottleneck.
-- **The rejection is the pipeline doing its job.** A drawn silhouette is not a face, so the liveness step (exactly one face in the selfie) rejected all 8 at the first check, as specified in architecture §15. The 2.0 s decision is the time to that first failing check; a full verification (OCR, face match) takes longer (§16 measured ≈ 7 s live).
+- **The rejection is the pipeline doing its job.** The selfie was a drawn silhouette cropped from the card itself, and all 8 were rejected at the liveness step (the second check, after the upload check; architecture §15–§16). Which liveness sub-check fired (no face found, or the selfie-copy guard) is not recorded and cannot be checked now: the logs went with the final reset. The 2.0 s decision is the time to that failing step; a full verification (OCR, face match) takes longer (§16 measured ≈ 7 s live).
 - **R-07 / ADR-014 on synthetic cards** is not tested here: the ID-number step was never reached (liveness fails first). P2-02 covers the digit classifier on these cards.
 - **Guided overlay tactic (maintain task model, SAD tactic 17)** lives in the app's capture screens, which the walkthrough skips; it is not evaluated.
 
@@ -99,7 +99,7 @@ Graphs: `qa54-signup-times.png`, `qa54-first-try.png`. Always say "automated wal
 | Number | Value | Unit |
 |---|---|---|
 | Server-side sign-up (first OTP → KYC submitted), automated | 0.9 (median), 1.4 (p90) | s |
-| KYC decision time to the first failing check, automated | 2.0 (median), 3.6 (max) | s |
+| KYC decision time to the failing liveness step, automated | 2.0 (median), 3.6 (max) | s |
 | **Open item: first-try rate with users (QA 5.4 row)** | **not measured** — run [`PROTOCOL.md`](PROTOCOL.md) with 5–8 testers, then `make qa54-stats ARGS="--since … --sheet docs/m3/qa/qa54/sessions.csv"` | % |
 | **Open item: median sign-up time with users** | **not measured** | min |
 | **Open item: ease score median** | **not measured** | 1–7 |

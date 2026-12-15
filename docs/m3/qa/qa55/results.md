@@ -1,6 +1,6 @@
 # QA 5.5 results: a new department while citizens keep reporting (P7-03)
 
-**Result: both automated console runs PASS on every system-side measure.** In each run a new department, category, crew and member went live during 300 reports/min with **0 container restarts**, **100 % intake availability, 0 lost**, and the citizen saw the new category **23–50 s** after it was created (limit 60 s + 2 s). The **human operator time is NOT MEASURED**: no person did the exercise (scope change approved by the architect, 15 Dec 2026). The console steps were done by Playwright, not by a person.
+**Result: both automated console runs PASS on every system-side measure.** In each run a new department, category, crew and member went live during 300 reports/min with **0 container restarts**, **100 % intake availability, 0 lost**, and the citizen saw the new category **48 s and 23 s** after the manager first saw it (limit 60 s + 2 s). The **human operator time is NOT MEASURED**: no person did the exercise (scope change approved by the architect, 15 Dec 2026). The console steps were done by Playwright, not by a person.
 
 > Every run here is automated. "Automated run 1/2" = an **automated console run (Playwright)**: a browser driven through the Playwright MCP server clicked through the real web console. The "Rehearsal" is the observer acting through the API (`--api-mode`) and is not evidence. None of these numbers stands for a human operator.
 
