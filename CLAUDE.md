@@ -253,6 +253,12 @@ Write tests in the same PR as the code. Do not delete or skip failing tests to g
 - `make keys` — also creates `infra/secrets/minio_kms_secret_key` (idempotent: only missing keys). **Required once before the next `docker compose up` after P6-04**; without it MinIO refuses to start and `docker compose logs minio` says what to run.
 - Live checks: answer `make reset` with `printf 'reset\n' | make reset` (typing the answer fails in agent shells).
 
+**Phase 7 targets** (repo root, local stack only — each refuses the demo stack via `infra/scripts/require-local-stack.sh`):
+- `make load-qa51`, `make probe-analytics` (QA 5.1), `make load-qa52` (QA 5.2), `make qa55` (QA 5.5 observer; `ARGS="--auto-go"` for an automated console run), `make qa54-stats ARGS="--since <UTC ISO>"` (QA 5.4, read-only), `make e2e-web` (Playwright). A new target that signs in on a live stack needs the `require-local-stack` prerequisite **and** `@$(WITH_SEED_PASSWORD)`.
+- **Fresh clone:** `cd backend && uv sync --all-packages --frozen` once before the backend suites (`uv run` alone syncs only the workspace root).
+- **Run order:** `make security` needs fresh data — run it right after `printf 'reset\n' | make reset`, never after `make e2e-web` (its set-password spec leaves `RESET` OTP rows for a seeded number).
+- **Mobile integration tests:** `make android-ports`, `adb emu geo fix 31.2357 30.0444`, then `bash integration_test/support/run_flows.sh <flow> 3` in `frontend/mobile` (it runs `grant_permissions.sh` after each install and extracts screenshots from the log; it never retries).
+
 ---
 
 ## 9. External services in development (provider switches)
@@ -268,9 +274,10 @@ Write tests in the same PR as the code. Do not delete or skip failing tests to g
 | `STORAGE_ENDPOINT` | `http://minio:9000` | `http://minio:9000` | same | Internal endpoint for **server-side** object reads (worker `kyc.verify`, later civic/emergency checks). Never put it in a URL given to a client |
 | `STORAGE_PUBLIC_ENDPOINT` | e.g. `http://localhost:9000` | `http://localhost:9000` | laptop LAN IP or tunnel URL | Use `adb reverse tcp:9000 tcp:9000` for Android |
 | `PUBLIC_BASE_URL` | tunnel URL | empty | set only when the `tunnel` profile is used | Cloudflare Quick Tunnel (ADR-013) |
+| `SEED_USER_PASSWORD` | string | public local default in `compose.yaml` | **private, required** — `make demo` / `make tunnel` refuse an empty or default value (P7-08) | Kept in the offline secrets file; never printed, never committed |
 | `POSTGRES_HOST_PORT` / `REDIS_HOST_PORT` | port | `5432` / `6379` | not published | Dev override only, bound to `127.0.0.1`. Set in your local `.env` if a native PostgreSQL/Redis already uses the port (e.g. `55432`) |
 
-Never call a live external service from automated tests. Use fakes, `respx`/`httpx` mocks for Nominatim and the SMS gateway, and the fake voice provider.
+Never call a live external service from automated tests. Use fakes, `respx`/`httpx` mocks for Nominatim and the SMS gateway, and the fake voice provider. **One exception (D-M3-37):** the manual Playwright suite (`make e2e-web`, not in CI) loads the live OpenFreeMap style and tiles; no spec asserts on tile content.
 
 ---
 
@@ -293,6 +300,7 @@ Never call a live external service from automated tests. Use fakes, `respx`/`htt
 - **Hardware (D-M3-22).** The Docker stack plus an Android emulator needs about **16 GB RAM**. On an 8 GB laptop (David) **never run both at once**: the agent verifies with unit/widget tests on fakes, `dart format`, `flutter analyze`, `dart run build_runner build` and `bash tool/check_layers.sh`, and writes the live checklist into report §4b as **"pending — live check by Shahd"**. Shahd checks out the PR branch on her laptop, runs the stack + emulator steps, and pastes the results into §4b (a follow-up commit by David, or a PR comment that David copies in) before the PR is merged. A USB phone with `adb reverse tcp:8080 tcp:8080` and `adb reverse tcp:9000 tcp:9000` is the fallback for anyone else short on RAM. **Youstina's laptop is also 8 GB** (2026-12-08): the same rule applies to her mobile/web tasks; Docker alone (backend + integration tests) is fine on 8 GB.
 - **Android `flutter_foreground_task`:** never set `stopWithTask` in `ForegroundTaskOptions` (it stops the service on any app switch). The manifest's `android:stopWithTask="true"` is the only switch: swiping the app away stops tracking, switching apps does not.
 - **RTL icons:** use the direction-matched Phosphor icon once (`caretRight`, `arrowLeft`); never pick left/right by text direction yourself (Flutter and the browser mirror them).
+- **Compose project name is fixed** (`name: citypulse` in `compose.yaml`): a second checkout on the same machine uses the **same volumes**. Use `COMPOSE_PROJECT_NAME=<other>` for a side-by-side clone, or `docker compose down -v` in the old checkout first (deletes its data).
 - **Redis unhealthy with "cannot create /tmp/redis.conf"** (checkouts before P1-06): run `docker compose down && docker compose up -d`. P1-06 gives the redis service a fresh `tmpfs` `/tmp` on every start, so restarts no longer hit this.
 
 ---
@@ -369,3 +377,6 @@ Never call a live external service from automated tests. Use fakes, `respx`/`htt
 - **Load users (QA 5.1):** only through `python -m identity.cli load-citizens` on a local stack; it refuses `APP_ENV=demo` and is never added to the seed manifest.
 - **Playwright** (`frontend/web/e2e/`, `npm run test:e2e`) and **Flutter `integration_test`** run locally against the stack; they are not part of Vitest, web CI or mobile CI.
 - **Docs outside the protected list** that Phase 7 tasks write: `README.md` (P7-05), `docs/m3/CONFORMANCE.md` (P7-05), `docs/m3/DEMO_RUNBOOK.md` (P7-01), `docs/m3/DEMO_SCRIPT.md` (P7-04), `docs/diagrams/**` (P7-05), `docs/m3/qa/**` (each task its own folder). Protected docs (rule 3) still change only in the architect's wrap-up PR.
+- **QA 5.5 / QA 5.4 labels (D-M3-36):** the evidence is automated — QA 5.5 "automated console run (Playwright)", human operator time NOT MEASURED; QA 5.4 "automated API walkthrough (not a usability study)", NOT MEASURED WITH USERS. Every doc, the M3 PDF and M4 keep these labels; never describe them as human or tester results.
+- **Before `make demo` on a laptop that ran load tests:** `docker compose down -v` (load users keep the public default password, §22.11 #5).
+- **Phase 7 as built:** architecture §22.10; follow-ups and M4 debt §22.11.
