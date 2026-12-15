@@ -1,0 +1,165 @@
+"""QA 5.4 graphs (P7-03 R6), drawn from the committed evidence file only:
+
+    uv run --with matplotlib python tests/qa54/plot_qa54.py [--run <qa54-stamp>.json]
+
+Default: the newest ``qa54-*.json`` in ``docs/m3/qa/qa54``. Writes 1600 x 900 PNG files to
+``graphs/``: ``qa54-signup-times.png`` (server-side sign-up duration per tester, 3 min line,
+first-try outcome as colour + label), ``qa54-first-try.png`` (first-try rate with the 85 % line and
+the count) and ``qa54-ease.png`` (ease score 1-7 per tester, from the facilitator's sheet).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import matplotlib as mpl
+
+mpl.use("Agg")
+import matplotlib.pyplot as plt
+
+EVIDENCE = Path(__file__).resolve().parents[2] / "docs" / "m3" / "qa" / "qa54"
+SIGNUP_LIMIT_S = 180
+FIRST_TRY_TARGET = 85.0
+
+# The P7-02 palette (colour-blind safe); outcome is also written on each bar, never colour alone.
+BLUE, ORANGE, NEUTRAL = "#257de0", "#f47230", "#8f8f8f"
+INK, MUTED, GRID, FAIL = "#191919", "#666666", "#e4e4e4", "#b3261e"
+
+plt.rcParams.update(
+    {
+        "font.size": 13,
+        "axes.edgecolor": MUTED,
+        "axes.labelcolor": INK,
+        "axes.titleweight": "bold",
+        "xtick.color": INK,
+        "ytick.color": INK,
+        "axes.grid": True,
+        "axes.axisbelow": True,
+        "grid.color": GRID,
+    }
+)
+
+
+def outcome(row: dict[str, Any]) -> tuple[str, str, str]:
+    """(label, colour, hatch) of the first KYC try."""
+    status = row["first_status"]
+    if status == "VERIFIED":
+        return "verified 1st try", BLUE, ""
+    if status == "REJECTED":
+        reason = (row["rejection_reasons"] or ["?"])[0]
+        return f"rejected: {reason}", ORANGE, "//"
+    if status is None:
+        return "no submission", NEUTRAL, "xx"
+    return str(status).lower(), NEUTRAL, ".."
+
+
+def header(body: dict[str, Any]) -> str:
+    since, until = body["run"]["window_utc"]
+    return f"n = {body['measures']['n']}, sessions {since[:16]} to {until[:16]} UTC"
+
+
+def signup_times(body: dict[str, Any], out: Path) -> Path:
+    rows = body["testers"]
+    fig, ax = plt.subplots(figsize=(16, 9), dpi=100)
+    names = [r["pseudonym"] for r in rows]
+    for i, row in enumerate(rows):
+        label, colour, hatch = outcome(row)
+        minutes = None if row["signup_s"] is None else float(row["signup_s"]) / 60
+        if minutes is None:
+            ax.text(i, 0.1, "no KYC\nsubmission", ha="center", color=FAIL)
+            continue
+        ax.bar(i, minutes, color=colour, hatch=hatch, edgecolor=INK, width=0.6)
+        ax.text(i, minutes + 0.05, f"{minutes:.1f} min\n{label}", ha="center", va="bottom")
+    ax.axhline(SIGNUP_LIMIT_S / 60, color=FAIL, ls="--", lw=1.5)
+    ax.text(
+        len(rows) - 0.5, SIGNUP_LIMIT_S / 60 + 0.05, "3 min target (QA 5.4)", color=FAIL, ha="right"
+    )
+    ax.set_xticks(range(len(rows)), names)
+    ax.set_xlabel("tester (session order)")
+    ax.set_ylabel("sign-up time, minutes (first OTP request → KYC submitted, server clock)")
+    top = max([3.6] + [float(r["signup_s"]) / 60 + 0.8 for r in rows if r["signup_s"] is not None])
+    ax.set_ylim(0, top)
+    ax.set_title(f"QA 5.4: sign-up time per tester — {header(body)}")
+    path = out / "qa54-signup-times.png"
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+    return path
+
+
+def first_try(body: dict[str, Any], out: Path) -> Path:
+    m = body["measures"]
+    fig, ax = plt.subplots(figsize=(16, 9), dpi=100)
+    bars = [
+        ("First KYC try VERIFIED", m["first_try"], BLUE, ""),
+        ("First try VERIFIED and < 3 min", m["first_try_and_under_3min"], BLUE, "//"),
+        ("Sign-up < 3 min", m["under_3min"], ORANGE, ""),
+    ]
+    for i, (_label, count, colour, hatch) in enumerate(bars):
+        pct = 100 * count / m["n"] if m["n"] else 0
+        ax.barh(i, pct, color=colour, hatch=hatch, edgecolor=INK, height=0.55)
+        ax.text(pct + 1, i, f"{pct:.1f} %  ({count} of {m['n']})", va="center")
+    ax.axvline(FIRST_TRY_TARGET, color=FAIL, ls="--", lw=1.5)
+    ax.text(FIRST_TRY_TARGET + 0.5, len(bars) - 0.45, "85 % target (ASR-03)", color=FAIL)
+    ax.set_yticks(range(len(bars)), [b[0] for b in bars])
+    ax.invert_yaxis()
+    ax.set_xlim(0, 110)
+    ax.set_xlabel("share of testers, %")
+    ax.set_title(f"QA 5.4: first-try rate — {header(body)}")
+    path = out / "qa54-first-try.png"
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+    return path
+
+
+def ease(body: dict[str, Any], out: Path) -> Path:
+    rows = body["testers"]
+    fig, ax = plt.subplots(figsize=(16, 9), dpi=100)
+    for i, row in enumerate(rows):
+        score = (row.get("sheet") or {}).get("ease_1_7") or ""
+        if not score.strip():
+            ax.text(i, 0.2, "no score", ha="center", color=MUTED)
+            continue
+        value = float(score)
+        ax.bar(i, value, color=BLUE, edgecolor=INK, width=0.6)
+        ax.text(i, value + 0.08, f"{value:g}", ha="center", va="bottom")
+    median = body["measures"]["ease_median"]
+    if median is not None:
+        ax.axhline(median, color=ORANGE, ls=":", lw=2)
+        ax.text(len(rows) - 0.5, median + 0.08, f"median {median:g}", color=ORANGE, ha="right")
+    ax.set_xticks(range(len(rows)), [r["pseudonym"] for r in rows])
+    ax.set_yticks(range(1, 8))
+    ax.set_ylim(0, 7.6)
+    ax.set_xlabel("tester (session order)")
+    ax.set_ylabel("“Overall, this task was …” 1 = very difficult, 7 = very easy")
+    ax.set_title(f"QA 5.4: ease score per tester — {header(body)}")
+    path = out / "qa54-ease.png"
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+    return path
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--run", type=Path, help="qa54-<stamp>.json (default: the newest)")
+    args = parser.parse_args()
+    path = args.run or max(EVIDENCE.glob("qa54-*.json"), default=None)
+    if path is None:
+        print(f"plot_qa54: no qa54-*.json in {EVIDENCE}", file=sys.stderr)
+        return 1
+    body = json.loads(path.read_text(encoding="utf-8"))
+    out = path.parent / "graphs"
+    out.mkdir(exist_ok=True)
+    for draw in (signup_times, first_try, ease):
+        print(draw(body, out).name)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
