@@ -140,9 +140,12 @@ make load-qa51 ARGS="--mode normal" (QA51_EVIDENCE_DIR=tests/load/out/p705-qa51)
 make load-qa52 ARGS="--rate 300 --duration 1m --no-faults"    QA 5.2: PASS — sent=301 final=301 lost=0 availability=100%
 make qa54-stats ARGS="--since 2026-12-15T13:00:00Z"            "no sign-up from the session list in this window (nothing written)", exit 1 (by design)
 make resilience, make qa55, full load evidence runs            not re-run: "see results" in the README (20 min + data wipe; operator at the console; multi-run evidence)
+git shortlog -sne origin/main                                  5 authors listed
 markdown-link-check README.md docs/m3/qa/README.md docs/m3/CONFORMANCE.md frontend/mobile/README.md docs/m3/qa/mobile-e2e/results.md docs/m3/qa/clean-clone/results.md
   all links OK except http://localhost:8080 (stack stopped at that moment)
 ```
+**README commands not run, and why:** `make demo`, `make tunnel` (need a private `SEED_USER_PASSWORD` in `.env`, which this task does not read; the demo path is Moaz's, P7-01/P7-08) · `docker compose down -v`, `make reset` (delete the main local data, which was kept on purpose) · `flutter run` (interactive; the same build path ran in the clone through `flutter test integration_test/civic_report_flow_test.dart`) · `npx playwright install chromium` (already installed on this laptop) · QA 5.2 was run as a 1-minute no-fault variant, not the 5-minute command with faults in the README.
+
 No evidence file of another task was changed: the outputs of `make security`, `make e2e-web` (main checkout) were restored with `git checkout`; the clean-clone runs wrote only into the clone.
 
 **PR CI (mandatory, D-M3-17):** pending — added after `gh pr checks --watch`.
@@ -163,7 +166,7 @@ No evidence file of another task was changed: the outputs of `make security`, `m
 | 2 | SOS needs the real location permission | `flutter test` installs a fresh app every run; a test cannot answer Android's dialog | `grant_permissions.sh` grants after install; the test fails clearly without it |
 | 3 | Screenshots could not be pulled | `flutter test` uninstalls the app after the run | Base64 chunks in the log + `extract_screenshots.py`; one screenshot per test (Android surface conversion) |
 | 4 | Onboarding run 20261215T124558Z failed | Test tapped `hub.next` while the hub was loading `/me` (button disabled). An earlier dev failure was first blamed on the lazy address form; that was wrong | Test waits for the enabled button and no progress bar (`d6ebcc7`); 3 new runs green; failed run kept and reported (approved) |
-| 5 | `make security` failed on the main stack (`seeded_elsewhere=22`) | 22 `RESET` OTP rows for seeded numbers, created 14 Dec 22:42–00:05 by P7-04's web E2E (set-password spec) on this volume; the check needs fresh data | Not wiped (main data kept as asked); same suite passed on the clean clone's fresh data; README says "best right after `make reset`"; §9 |
+| 5 | `make security` failed on the main stack (`seeded_elsewhere=22`) | 22 `RESET` OTP rows for seeded numbers, created 14 Dec 22:42–15 Dec 00:05. `frontend/web/e2e/password.spec.ts` asks for a reset code for one seeded staff number on every run, and P7-04 made 22 runs in that window on this volume. The check needs fresh data | Not wiped (main data kept as asked); same suite passed on the clean clone's fresh data; README says "best right after `make reset`"; §9 |
 | 6 | First clean clone ran on the main volumes | `compose.yaml` pins `name: citypulse`; a different folder name changes nothing | Stopped at once; main stack checked (all healthy, smoke green, MinIO readable with its own secrets; `identity_db` holds 0 KYC records, so the empty `kyc-private` bucket is expected; `minio-init` deletes nothing). Second clone with `COMPOSE_PROJECT_NAME=citypulse-cc` (approved); README warns about older checkouts |
 | 7 | `docker compose up --wait` fails on a fresh start | The one-shot `seed-identity` exits and no service depends on it | README: start, wait loop until healthy, smoke; §9 |
 | 8 | Backend suites in a fresh clone: `ModuleNotFoundError` | `uv run` syncs only the workspace root | README: `cd backend && uv sync --all-packages --frozen` once (as CI) |
@@ -177,10 +180,13 @@ No evidence file of another task was changed: the outputs of `make security`, `m
 | 3 | R1's photo comes from a fake camera; the camera plug-in is not exercised on device in these tests | The camera plug-in path is not proven by these runs | A live camera check on the device if needed |
 | 4 | Two `seq-*` diagrams not in scope (`seq-civic-report-dedup`, `seq-repair-feedback-loop`) still carry `skinparam ParticipantPadding`; their PNGs were not re-rendered | A re-render with PlantUML ≥ 1.2026.10 would show a warning box | Remove the line when they are next edited |
 | 5 | SAD text still describes Twilio / Mapbox (Tables 3.2, 3.3, 3.5) | The PDF text differs from the new figures | §9 |
+| 6 | The clean clone rehearsed the **local** README path only. Not done here: the demo path (`make demo` with a private password), the `.env` step from scratch, the final runbook text, a first-build time (all named in Moaz's P7-01 note) | Nobody should assume the backup laptop's demo path was rehearsed | Rehearse `make demo` on the backup laptop with the private password (DEMO_RUNBOOK §7) |
 
 ## 7. Manual human steps needed
 - [ ] Moaz: review and merge.
 - [ ] Before `make security` on the backup laptop: `printf 'reset\n' | make reset` (old test data, §5 #5).
+- [ ] **Before any `make demo` on this backup laptop: `docker compose down -v`.** Today's `make load-qa51` added load-test citizens with the public default password to the main volumes (P7-08 §9).
+- [ ] The main stack is stopped (`docker compose down`, data kept); start it again with `docker compose up -d --build` when needed.
 
 ## 8. Contract & architecture checks
 - [x] Endpoints / fields / error codes: none added or changed

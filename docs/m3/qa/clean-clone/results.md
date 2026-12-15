@@ -114,5 +114,7 @@ After the rehearsal the clone's volumes were deleted, with the two accounts made
 2. A new clone reuses the volumes of an older checkout on the same machine (fixed project name). The README says so and tells the reader to run `docker compose down -v` in the old checkout first.
 3. In a fresh clone the backend suites and `make e2e` / `security` stopped with `ModuleNotFoundError` (`alembic`, `websockets`): `uv run` installs only the workspace root. The README now has the one-time `cd backend && uv sync --all-packages --frozen` that CI runs.
 
+**Not rehearsed in P7-05:** the demo path (`make demo` with a private `SEED_USER_PASSWORD`, live providers), the `.env` step from scratch, the final runbook text and a first-build time. This run covers the local README path only.
+
 After the rehearsal the clone's stack was removed with its own volumes (`docker compose down -v` with `COMPOSE_PROJECT_NAME=citypulse-cc`); the main checkout's data was not touched.
 
