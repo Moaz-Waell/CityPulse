@@ -11,7 +11,7 @@ S := infra/scripts
 # dropped because Compose warnings can quote a part of a value that contains a dollar sign.
 WITH_SEED_PASSWORD = SEED_USER_PASSWORD="$$(docker compose config --environment </dev/null 2>/dev/null | sed -n 's/^SEED_USER_PASSWORD=//p' | tr -d '\r')"; export SEED_USER_PASSWORD;
 
-.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration load-qa52 e2e resilience dlq-list dlq-replay contract security load-qa51 probe-analytics require-seed-password require-local-stack e2e-web
+.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration load-qa52 e2e resilience dlq-list dlq-replay contract security load-qa51 probe-analytics require-seed-password require-local-stack e2e-web qa55 qa54-stats qa54-auto
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -125,3 +125,16 @@ load-qa51: require-local-stack ## QA 5.1 SOS load, two consoles, verdict: make l
 
 probe-analytics: require-local-stack ## Latency of the three analytics endpoints, 30 requests each (running stack)
 	@$(WITH_SEED_PASSWORD) uv run --project backend python tests/load/analytics_probe.py
+
+# Right after `printf 'reset\n' | make reset && make smoke`; a person operates the console (P7-03).
+# Evidence: docs/m3/qa/qa55/. --api-mode is a rehearsal of the observer, never evidence.
+qa55: require-local-stack ## QA 5.5 timed config change under QA 5.2 load: make qa55 [ARGS="--api-mode"]
+	@$(WITH_SEED_PASSWORD) bash tests/qa55/run_qa55.sh $(ARGS)
+
+# Read-only SELECTs on identity_db, no login. Evidence: docs/m3/qa/qa54/.
+qa54-stats: require-local-stack ## QA 5.4 sign-up statistics: make qa54-stats ARGS="--since <UTC ISO> [--until ...] [--sheet docs/m3/qa/qa54/sessions.csv]"
+	@uv run --no-project python tests/qa54/kyc_stats.py $(ARGS)
+
+# No person: the app's calls through the gateway, synthetic cards, OTP from the worker log (P7-03).
+qa54-auto: require-local-stack ## QA 5.4 automated API walkthrough of sign-up (not a usability study): make qa54-auto ARGS="--count 8"
+	@uv run --project backend --with pillow python tests/qa54/auto_signup.py $(ARGS)
