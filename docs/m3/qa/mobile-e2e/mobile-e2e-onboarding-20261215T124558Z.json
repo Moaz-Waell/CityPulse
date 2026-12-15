@@ -1,0 +1,18 @@
+{
+  "run": "20261215T124558Z",
+  "flow": "onboarding",
+  "file": "integration_test/onboarding_flow_test.dart",
+  "commit": "6e47466",
+  "status": "failed",
+  "exit_code": 1,
+  "duration_s": 30,
+  "timings": {},
+  "screenshots": [],
+  "failure": "timed out after 20 s waiting for the address screen; on screen: Finish these steps to report",
+  "device": {
+    "model": "sdk_gphone64_x86_64",
+    "android": "17",
+    "sdk": "37",
+    "avd": "citypulse_pixel"
+  }
+}

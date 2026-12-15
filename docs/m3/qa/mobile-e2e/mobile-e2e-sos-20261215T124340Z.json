@@ -1,0 +1,30 @@
+{
+  "run": "20261215T124340Z",
+  "flow": "sos",
+  "file": "integration_test/sos_flow_test.dart",
+  "commit": "6e47466",
+  "status": "passed",
+  "exit_code": 0,
+  "duration_s": 18,
+  "timings": {
+    "panic_to_received_ms": {
+      "value": 990.0,
+      "unit": "ms"
+    },
+    "app_post_sos_ms": {
+      "value": 319.0,
+      "unit": "ms",
+      "source": "app log: request -> 201 of POST /sos"
+    }
+  },
+  "screenshots": [
+    "r2-sos-cancelled"
+  ],
+  "failure": null,
+  "device": {
+    "model": "sdk_gphone64_x86_64",
+    "android": "17",
+    "sdk": "37",
+    "avd": "citypulse_pixel"
+  }
+}
