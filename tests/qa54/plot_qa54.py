@@ -203,7 +203,7 @@ def ease(body: dict[str, Any], out: Path) -> Path:
         ax.text(
             0.5,
             0.42,
-            "automated walkthrough: no person answered the 1-7 question; "
+            "automated API walkthrough: no person answered the 1-7 question; "
             "PROTOCOL.md is ready for a study with users",
             ha="center",
             transform=ax.transAxes,
