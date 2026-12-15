@@ -1,15 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { ProblemError } from '@/shared/api/problem'
-import { normalisePhone, toAsciiDigits } from './digits'
+import { normalisePhone } from './digits'
 import { describeStaffProblem } from './problems'
 import { validateFullName, validatePhone } from './validators'
 
 describe('digit normalisation', () => {
-  it('turns Arabic-Indic and Persian digits into ASCII', () => {
-    expect(toAsciiDigits('٠١٢٣٤٥٦٧٨٩')).toBe('0123456789')
-    expect(toAsciiDigits('۰۱۲۳۴۵۶۷۸۹')).toBe('0123456789')
-    expect(toAsciiDigits('abc 12')).toBe('abc 12')
-  })
   it('strips spaces, dashes, brackets and direction marks from a phone number', () => {
     expect(normalisePhone(' ٠١٠ ٠٠٠٠-٠١٩٩ ')).toBe('01000000199')
     expect(normalisePhone('‎+20 (100) 000 0199')).toBe('+201000000199')

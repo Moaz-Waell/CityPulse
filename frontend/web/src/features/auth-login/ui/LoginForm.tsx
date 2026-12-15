@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { SessionUser } from '@/shared/auth/session'
 import { CpButton } from '@/shared/design-system'
+import { toAsciiDigits } from '@/shared/lib/digits'
 import { loginErrorKey } from '../model/problemMessage'
 import { useLogin } from '../model/useLogin'
 
@@ -28,7 +29,7 @@ export function LoginForm({ onSignedIn }: LoginFormProps) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (login.isPending) return
-    login.mutate({ phone_number: phone.trim(), password }, { onSuccess: onSignedIn })
+    login.mutate({ phone_number: toAsciiDigits(phone).trim(), password }, { onSuccess: onSignedIn })
   }
 
   return (

@@ -11,7 +11,7 @@ S := infra/scripts
 # dropped because Compose warnings can quote a part of a value that contains a dollar sign.
 WITH_SEED_PASSWORD = SEED_USER_PASSWORD="$$(docker compose config --environment </dev/null 2>/dev/null | sed -n 's/^SEED_USER_PASSWORD=//p' | tr -d '\r')"; export SEED_USER_PASSWORD;
 
-.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration load-qa52 e2e resilience dlq-list dlq-replay contract security load-qa51 probe-analytics require-seed-password require-local-stack
+.PHONY: help keys preflight up down ps logs smoke reset demo tunnel db-dump db-restore android-ports sync-agent-docs migrate seed openapi test-integration load-qa52 e2e resilience dlq-list dlq-replay contract security load-qa51 probe-analytics require-seed-password require-local-stack e2e-web
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -97,6 +97,10 @@ load-qa52: require-local-stack ## QA 5.2 k6 spike + faults + 0-lost check: make 
 # The stack must be up (make up). Evidence: docs/m3/qa/e2e/.
 e2e: require-local-stack ## End-to-end flows E1-E4 through the gateway (running stack)
 	@$(WITH_SEED_PASSWORD) cd backend && CP_BASE_URL="$${CP_BASE_URL:-http://localhost:8080}" uv run pytest tests/e2e -q -m e2e
+
+# Stack up and gateway image rebuilt after the last web change. Evidence: docs/m3/qa/web-e2e/.
+e2e-web: require-local-stack smoke ## Playwright E2E of the web console through the gateway (smoke first; running stack)
+	@$(WITH_SEED_PASSWORD) cd frontend/web && CP_BASE_URL="$${CP_BASE_URL:-http://localhost:8080}" npm run test:e2e
 
 # Starts with infra/scripts/reset.sh, which asks before it deletes the local data.
 resilience: require-local-stack ## Fault runs F1-F4 on a fresh stack: DELETES local data (asks first), about 20 min

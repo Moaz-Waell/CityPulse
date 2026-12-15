@@ -1,4 +1,5 @@
-import { normalisePhone, PHONE_PATTERN, toAsciiDigits } from './digits'
+import { toAsciiDigits } from '@/shared/lib/digits'
+import { normalisePhone, PHONE_PATTERN } from './digits'
 
 /** Client checks; the server stays authoritative. Return an i18n key or null. */
 export function validatePhone(phone: string): string | null {
