@@ -148,13 +148,18 @@ Every change and its reason: the design-change log in [`docs/m3/progress_impleme
 | `docs/adr/` | M3 architecture decisions |
 | `docs/diagrams/` | All views (Mermaid and PlantUML) and their PNGs |
 | `docs/api/` | Generated OpenAPI files |
-| `docs/m3/` | Task prompts, reports, QA evidence, runbook, demo script, conformance |
+| `docs/m3/` | Task prompts, reports, QA evidence, conformance |
 
 ## Demo day
 
-- [`docs/m3/DEMO_RUNBOOK.md`](docs/m3/DEMO_RUNBOOK.md): set-up, providers, fallbacks, backup laptop.
-- [`docs/m3/DEMO_SCRIPT.md`](docs/m3/DEMO_SCRIPT.md): the storyline, who clicks what.
-- `make demo` starts the demo stack with live providers. It needs a **private** `SEED_USER_PASSWORD` in `.env` (never the public default; the runbook says how). The local test targets refuse to run on the demo stack.
+- `make demo` starts the demo stack with live providers (SMS gateway phone, FCM push, WebRTC call, Nominatim).
+- **A private `SEED_USER_PASSWORD` in `.env` is required.** The default is public in this repository, and the gateway answers everyone on the same network. `make demo` and the seed job refuse an empty or default value.
+  - 8 characters or more, with a letter and a digit, and **no `$`** (Docker Compose would expand it).
+  - Use the same value on the backup laptop. Share it in person, never in a chat or on a slide.
+  - After changing it, run `make demo` again: the seed job stores it.
+- The local test targets (`make security`, `e2e`, `resilience`, `probe-analytics`, the load tests) refuse to run on the demo stack. Do not request OTP codes for the seeded accounts: their numbers are placeholders, and with the SMS gateway on a code could reach a stranger.
+- **After the demo,** set `STORAGE_PUBLIC_ENDPOINT` back to `http://localhost:9000` in `.env` before running any test target, then `make down` and `make up`.
+- Keep `infra/secrets/` while the volumes exist: new database passwords do not match an old volume, and MinIO needs its KMS key to read the stored ID photos.
 - **On a laptop that ran load tests, delete the local data first:** the load-test users keep the default password.
 
   ```bash

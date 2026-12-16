@@ -376,7 +376,7 @@ Never call a live external service from automated tests. Use fakes, `respx`/`htt
 - **Quiet laptop:** an evidence run is the only load, e2e suite or emulator session on that laptop while it runs (they share the gateway's per-IP limits and the demo accounts).
 - **Load users (QA 5.1):** only through `python -m identity.cli load-citizens` on a local stack; it refuses `APP_ENV=demo` and is never added to the seed manifest.
 - **Playwright** (`frontend/web/e2e/`, `npm run test:e2e`) and **Flutter `integration_test`** run locally against the stack; they are not part of Vitest, web CI or mobile CI.
-- **Docs outside the protected list** that Phase 7 tasks write: `README.md` (P7-05), `docs/m3/CONFORMANCE.md` (P7-05), `docs/m3/DEMO_RUNBOOK.md` (P7-01), `docs/m3/DEMO_SCRIPT.md` (P7-04), `docs/diagrams/**` (P7-05), `docs/m3/qa/**` (each task its own folder). Protected docs (rule 3) still change only in the architect's wrap-up PR.
+- **Docs outside the protected list** that Phase 7 tasks write: `README.md` (P7-05), `docs/m3/CONFORMANCE.md` (P7-05), `docs/diagrams/**` (P7-05), `docs/m3/qa/**` (each task its own folder). Protected docs (rule 3) still change only in the architect's wrap-up PR.
 - **QA 5.5 / QA 5.4 labels (D-M3-36):** the evidence is automated — QA 5.5 "automated console run (Playwright)", human operator time NOT MEASURED; QA 5.4 "automated API walkthrough (not a usability study)", NOT MEASURED WITH USERS. Every doc, the M3 PDF and M4 keep these labels; never describe them as human or tester results.
 - **Before `make demo` on a laptop that ran load tests:** `docker compose down -v` (load users keep the public default password, §22.11 #5).
 - **Phase 7 as built:** architecture §22.10; follow-ups and M4 debt §22.11.

@@ -54,7 +54,7 @@ require-seed-password:
 	@$(WITH_SEED_PASSWORD) \
 	public="$$(sed -n 's/^DEFAULT_SEED_USER_PASSWORD = "\([^"]*\)".*/\1/p' backend/packages/identity/src/identity/config.py)"; \
 	if [ -z "$$public" ] || [ -z "$$SEED_USER_PASSWORD" ] || [ "$$SEED_USER_PASSWORD" = "$$public" ]; then \
-	  echo "refused: set a private SEED_USER_PASSWORD in .env - see DEMO_RUNBOOK.md section 5" >&2; exit 2; \
+	  echo "refused: set a private SEED_USER_PASSWORD in .env - see README.md, Demo day" >&2; exit 2; \
 	fi
 
 # First prerequisite of every target that sends OTPs or writes test data to a live stack.
