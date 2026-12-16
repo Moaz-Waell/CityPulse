@@ -49,7 +49,7 @@ for service in civic worker; do
   running="$(docker compose exec -T "$service" sh -c 'printf "%s" "${STORAGE_PUBLIC_ENDPOINT:-}"' </dev/null 2>/dev/null | tr -d '\r')" ||
     die "cannot read the settings of the running $service"
   [[ "$running" == "$EXPECTED_STORAGE" ]] ||
-    die "the running $service signs URLs for '$running', not $EXPECTED_STORAGE: start the stack with STORAGE_PUBLIC_ENDPOINT=$EXPECTED_STORAGE (DEMO_RUNBOOK.md section 5)"
+    die "the running $service signs URLs for '$running', not $EXPECTED_STORAGE: start the stack with STORAGE_PUBLIC_ENDPOINT=$EXPECTED_STORAGE (README.md, Demo day)"
 done
 configured="$(docker compose config --environment </dev/null 2>/dev/null | sed -n 's/^STORAGE_PUBLIC_ENDPOINT=//p' | tr -d '\r')"
 [[ -z "$configured" || "$configured" == "$EXPECTED_STORAGE" ]] ||

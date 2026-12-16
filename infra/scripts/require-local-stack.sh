@@ -9,7 +9,7 @@ exec </dev/null   # docker compose exec would eat the answer piped to a target
 cd "$(dirname "$0")/../.." || exit 2
 
 refuse() {
-  echo "refused: $* (see DEMO_RUNBOOK.md section 5)" >&2
+  echo "refused: $* (see README.md, Demo day)" >&2
   exit 2
 }
 

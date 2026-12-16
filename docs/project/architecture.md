@@ -975,7 +975,7 @@ Merge order on `dev`: P7-01 and P7-02 in any order → P7-04 (after P7-01: regen
 - **`README.md` (root, P7-05):** what CityPulse is, architecture summary (containers, styles, tactics with ADR links), quick start (one command), demo credentials (seed accounts and the local `SEED_USER_PASSWORD` default), repository map, how to run every test suite, QA evidence index, design changes (ADR-010..014), team and how contributions are shown (`git shortlog -sne`), known limits.
 - **`docs/m3/CONFORMANCE.md` (P7-05):** every C4 container and Level 3 component (SAD Tables 3.2, 3.4–3.6) → package / module / folder → the rule that guards it (import-linter contract, ESLint boundaries, `tool/check_layers.sh`, CI job, contract test, role matrix); erosion-prevention section; `tests/conformance/check_conformance.py` fails if a listed path or rule file is missing.
 - **Diagrams (P7-05):** `c4-level1-context`, `c4-level2-container`, `c4-level3-emergency`, `c4-level3-identity`, `deployment.mmd`, `seq-ekyc-onboarding.puml`, `seq-sos-live-tracking.puml` updated to ADR-011..014 (no Twilio, Mapbox or cloud VM; WebRTC call with WebSocket signalling, SMS gateway phone, OpenFreeMap + Nominatim, presenter laptop, digit classifier); ERDs refreshed from the migrations; PNGs re-rendered into `docs/diagrams/png/`. Project diagram rules apply (C4 labels, legends, no crossing lines or overlapping labels).
-- **`docs/m3/DEMO_RUNBOOK.md` (P7-01):** set-up and fallbacks. **`docs/m3/DEMO_SCRIPT.md` (P7-04):** the storyline, who clicks what, what to say. They link each other.
+- **Demo set-up (P7-01, P7-04):** written as `docs/m3/DEMO_RUNBOOK.md` and `docs/m3/DEMO_SCRIPT.md`; both removed on 2026-12-16 (D-M3-38). The demo-stack rules now live in `README.md`, section "Demo day".
 - **ADR files:** `docs/adr/` is protected; P7-05 checks it against §6 and the design-change log and proposes fixes in its report §9; the Phase 7 wrap-up applies them.
 
 ### 22.8 Gate G8 and release
@@ -1015,7 +1015,7 @@ Phase 7 merged to `dev` as P7-02 (#73) → P7-07 (#74) → P7-01 (#75) → P7-08
 | Fresh-clone backend tests | `cd backend && uv sync --all-packages --frozen` once (as CI does); `uv run` alone syncs only the workspace root | P7-05 §5 #8 |
 | `docker compose up --wait` | Exits 1 on a fresh start (the one-shot `seed-identity` has no dependant in `compose.yaml`); the README uses a wait loop. Fix → M4 debt | P7-05 §5 #7 |
 | Clean clone | Moaz (P7-01, demo stack, live providers) and Shahd (P7-05, local README path, cached build: healthy 57 s, smoke, console + app logins, `make e2e` 4/4) | P7-01, P7-05 |
-| Docs | Root `README.md` (13 sections), `docs/m3/CONFORMANCE.md` + `tests/conformance/check_conformance.py` (137 paths, 9 contracts), evidence index `docs/m3/qa/README.md`, `DEMO_RUNBOOK.md`, `DEMO_SCRIPT.md`; diagrams per §5.3 | P7-01, P7-04, P7-05 |
+| Docs | Root `README.md` (13 sections), `docs/m3/CONFORMANCE.md` + `tests/conformance/check_conformance.py` (137 paths, 9 contracts), evidence index `docs/m3/qa/README.md` (demo runbook and script removed 2026-12-16, D-M3-38); diagrams per §5.3 | P7-01, P7-04, P7-05 |
 
 ### 22.11 Phase 7 follow-ups → M4 debt and risks
 | # | Item | Source |
