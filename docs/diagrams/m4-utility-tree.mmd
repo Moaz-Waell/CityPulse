@@ -1,0 +1,61 @@
+---
+title: "Figure 1.1: CityPulse utility tree (ATAM)"
+---
+flowchart LR
+  U(["Utility<br/>CityPulse platform"]):::root
+
+  U --> PERF["Performance"]:::qa
+  U --> AVAIL["Availability"]:::qa
+  U --> SEC["Security"]:::qa
+  U --> USE["Usability"]:::qa
+  U --> MOD["Modifiability"]:::qa
+  U --> DEP["Deployability and<br/>conformance"]:::qa
+
+  PERF --> P1["SOS latency"]:::ref
+  PERF --> P2["Live tracking"]:::ref
+  PERF --> P3["Analytics reads"]:::ref
+  P1 --> S1["S1 (H,H) QA 5.1<br/>SOS receipt p95 < 500 ms,<br/>alert on map p95 < 1 s"]:::top
+  P2 --> L1["(H,M) GPS point every 3 s<br/>on the console p95 < 1 s"]:::leaf
+  P3 --> L2["(M,M) analytics p95 < 2 s<br/>without slowing writes"]:::leaf
+
+  AVAIL --> A1["Civic intake spike"]:::ref
+  AVAIL --> A2["Infrastructure faults"]:::ref
+  A1 --> S2["S2 (H,H) QA 5.2 + F1, F4<br/>300 reports/min with faults:<br/>0 lost, >= 99.9 % accepted"]:::top
+  A2 --> S3["S3 (H,H) F2, F3<br/>PostgreSQL paused or Redis down:<br/>SOS fast, intake fails fast"]:::top
+
+  SEC --> C1["ID data isolation"]:::ref
+  SEC --> C2["Proof of work"]:::ref
+  C1 --> S4["S4 (H,M) QA 5.3<br/>stolen token or DB dump:<br/>refused, ciphertext only"]:::top
+  C2 --> L3["(M,M) completion photo<br/>refused beyond 50 m"]:::leaf
+
+  USE --> UK["One-time e-KYC"]:::ref
+  UK --> S5["S5 (H,H) QA 5.4<br/>>= 85 % verified first try<br/>in < 3 min"]:::top
+
+  MOD --> M1["New department"]:::ref
+  MOD --> M2["New SOS branch"]:::ref
+  M1 --> S6["S6 (M,L) QA 5.5<br/>visible <= 60 s, 0 restarts,<br/>< 2 h total"]:::top
+  M2 --> L4["(M,M) 4th SOS branch<br/>without a DB migration"]:::leaf
+
+  DEP --> D1["One command"]:::ref
+  DEP --> D2["Boundary rules"]:::ref
+  D1 --> L5["(H,L) clean clone to<br/>healthy stack"]:::leaf
+  D2 --> L6["(M,M) forbidden import<br/>fails CI"]:::leaf
+
+  L6 ~~~ LEG
+  subgraph LEG["Legend"]
+    direction LR
+    k1(["Root: overall utility"]):::root
+    k2["Quality attribute"]:::qa
+    k3["Refinement"]:::ref
+    k4["Top scenario (Section 1.3)"]:::top
+    k5["Other scenario"]:::leaf
+    k6["(I,D) = importance, difficulty<br/>H high, M medium, L low"]:::note
+  end
+
+  style LEG fill:#ffffff,stroke:#6b7280,color:#111827
+  classDef root fill:#1f2937,color:#ffffff,stroke:#111827
+  classDef qa fill:#dbeafe,stroke:#1d4ed8,color:#111827
+  classDef ref fill:#f3f4f6,stroke:#6b7280,color:#111827
+  classDef top fill:#fef3c7,stroke:#b45309,stroke-width:2px,color:#111827
+  classDef leaf fill:#ffffff,stroke:#9ca3af,color:#111827
+  classDef note fill:#ffffff,stroke:#ffffff,color:#374151

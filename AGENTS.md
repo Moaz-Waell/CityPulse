@@ -88,7 +88,7 @@ CityPulse/
     ├── design/DESIGN_SYSTEM.md · diagrams/ · api/ (generated OpenAPI)
     ├── m3/ progress_implementation.md · tasks/<TASK_ID>.md · reports/<TASK_ID>_REPORT.md
     ├── templates/ TASK_PROMPT_TEMPLATE.md · AGENT_REPORT_TEMPLATE.md
-    └── Milestones/ (M1 PDF, M2 PDF)
+    └── Milestones/ (M1, M2, M3 and M4 PDFs)
 ```
 
 ---
@@ -379,4 +379,4 @@ Never call a live external service from automated tests. Use fakes, `respx`/`htt
 - **Docs outside the protected list** that Phase 7 tasks write: `README.md` (P7-05), `docs/m3/CONFORMANCE.md` (P7-05), `docs/diagrams/**` (P7-05), `docs/m3/qa/**` (each task its own folder). Protected docs (rule 3) still change only in the architect's wrap-up PR.
 - **QA 5.5 / QA 5.4 labels (D-M3-36):** the evidence is automated — QA 5.5 "automated console run (Playwright)", human operator time NOT MEASURED; QA 5.4 "automated API walkthrough (not a usability study)", NOT MEASURED WITH USERS. Every doc, the M3 PDF and M4 keep these labels; never describe them as human or tester results.
 - **Before `make demo` on a laptop that ran load tests:** `docker compose down -v` (load users keep the public default password, §22.11 #5).
-- **Phase 7 as built:** architecture §22.10; follow-ups and M4 debt §22.11.
+- **Phase 7 as built:** architecture §22.10; follow-ups and M4 debt §22.11. **M4 (ATAM) approved 2026-12-16:** architecture §23; the prioritized debt list is §23.1.
