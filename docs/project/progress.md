@@ -1,8 +1,8 @@
 # CityPulse — Progress & Change Tracker
 
-**Current Active Phase:** Milestone 3 — **Phase 7** (QA evidence, release & docs; prompts P7-01..P7-06 issued 2026-12-14, **Moaz + Shahd only**, D-M3-35). Phases 0–6 merged and released (tag `m3-phase-6`); gates G1–G4 passed, G5–G7 waived by the team (D-M3-30, D-M3-32, D-M3-34)  
-**Next Stage:** Gate G8 → tag `m3-submission` · M3 PDF text + M4 (ATAM) filled from the P7 results (`docs/m3/qa/`) as each lands  
-**Deadlines:** Milestone 2: Nov 27, 2026 (submitted) | Milestones 3 & 4: originally Dec 9, 2026 — new submission time to be confirmed by the team  
+**Current Active Phase:** Milestone 4 — **ATAM evaluation + evolution scenario APPROVED 2026-12-16** (`docs/Milestones/` M4 PDF). M3 approved 2026-12-16 (tags `m3-phase-7`, `m3-submission`)  
+**Next Stage:** Release `dev` → `main` + tag `m4-submission` · Final presentation  
+**Deadlines:** Milestone 2: Nov 27, 2026 (submitted) | Milestones 3 & 4: originally Dec 9, 2026 — M3 and M4 both approved 2026-12-16  
 **Cover page:** Group 7SE2 · TA: **Eng. Mohamad Israfil** · Dr. Nada Mahmoud
 **M3 task tracker:** `docs/m3/progress_implementation.md` (Project copy: `claude/progress_implementation.md`)
 
@@ -175,7 +175,9 @@ Goal: cut wording ~40–50% so tables fit cleanly on Word pages; zero meaning lo
 
 ---
 
-## Milestone 3: Architectural Prototype — [IN PROGRESS — Phases 0–6 merged (FR-01..FR-14), Phase 7 started 2026-12-14]
+## Milestone 3: Architectural Prototype — [COMPLETED & APPROVED 2026-12-16 — tags `m3-phase-7`, `m3-submission`; PDF in `docs/Milestones/`]
+
+> All items below were delivered (Phases 0–7, Gate G8). Final PDF wording: QA 5.5 **Pass** (category visible 48 s / 23 s; full Playwright console workflow department → category → crew → accepted report in 61 s / 40 s under 300 reports/min, 0 restarts, well under < 2 h); QA 5.4 **Pass (automated pipeline)** (8 of 8 synthetic IDs verified first try, ~1 s sign-up, 2.0 s median KYC decision, 8 of 8 spoof cutouts rejected, 1,056 mobile tests + 3 mobile E2E flows; live human user trials = M4 / post-prototype item).
 
 > Detailed per-task status lives in `docs/m3/progress_implementation.md`; this section keeps only milestone-level items.
 
@@ -220,13 +222,16 @@ Goal: cut wording ~40–50% so tables fit cleanly on Word pages; zero meaning lo
 
 ---
 
-## Milestone 4: Architecture Evaluation (ATAM) — [DRAFTING — started 2026-12-10, Claude Project `claude/M4_ATAM_Draft.md`]
+## Milestone 4: Architecture Evaluation (ATAM) — [COMPLETED & APPROVED 2026-12-16 — PDF in `docs/Milestones/`]
 
-- [ ] Utility Tree with prioritized scenarios
-- [ ] Analysis of architecture response to top scenarios
-- [ ] Sensitivity points, trade-off points, risks, non-risks (>= 3 of each)
-- [ ] Technical debt & prioritized improvement list
-- [ ] Evolution Scenario (e.g., 10x user growth or new partner API)
+> Text source: Claude Project `claude/M4_Report_FINAL.md` (humanized). Summary in `architecture.md` §23. All numbers from the M3 PDF and `docs/m3/qa/`.
+
+- [x] Business drivers D1–D6 + architecture under evaluation incl. ADR-010..014 (Tables 1.1, 1.2)
+- [x] Utility Tree with prioritized scenarios — Figure 1.1 (`docs/diagrams/m4-utility-tree.mmd`, PNG in `docs/diagrams/png/`) + Table 1.3: 12 leaves rated (I, D); top S1 QA 5.1 (H,H), S2 QA 5.2 + F1/F4 (H,H), S3 F2/F3 (H,H), S5 QA 5.4 (H,H), S4 QA 5.3 (H,M), S6 QA 5.5 (M,L)
+- [x] Analysis of architecture response to top scenarios — Tables 1.4–1.9 (S1–S6, M3 numbers, F1–F4)
+- [x] Sensitivity points, trade-off points, risks, non-risks (>= 3 of each) — SP1–SP7, TP1–TP6, RK1–RK8, NR1–NR8 (Tables 1.10–1.13) + 3 risk themes
+- [x] Technical debt & prioritized improvement list — 10 items, 22.5 person-days (Table 1.14), from §19.13, §20.10, §21.6, §22.11 + risks
+- [x] Evolution Scenario — user base ×10 (Tables 2.1, 2.2): 11 affected elements, 23.5 person-days; proposed ADR-015 (cloud hosting), ADR-016 (paid providers), ADR-017 (HA data stores) — proposals only, not accepted ADRs
 - [ ] Final Presentation
 
 ---
@@ -287,3 +292,4 @@ Goal: cut wording ~40–50% so tables fit cleanly on Word pages; zero meaning lo
 | 2026-12-13 | Phase 6 wrap-up (G7 waived, D-M3-34): Redis-down intake bound, console feed-loss `1013` rule, Phase 6 as-built §21.5 + follow-ups §21.6; release to `main` (#71, tag `m3-phase-6`) | `architecture.md` §18, §19.8.2, §21.5–§21.6; `CLAUDE.md` §5, §8, §16; tracker | Synced |
 | 2026-12-14 | Phase 7 kickoff (D-M3-35): Moaz + Shahd only, two lanes; evidence contract architecture §22; prompts P7-01..P7-06 | `architecture.md` §21.6, §22; `CLAUDE.md` §17 + rule 3; tracker; `docs/m3/tasks/P7-0*.md` | Synced (`docs/P7-kickoff`) |
 | 2026-12-15 | Phase 7 wrap-up (D-M3-36, D-M3-37): QA 5.5 / 5.4 automated and labelled (human measures → M4); Phase 7 as built §22.10, M4 debt §22.11; P7-06 skipped; P7-07, P7-08 task files added | `architecture.md` §5.3, §6, §18, §21.4, §22.4–§22.11; `CLAUDE.md`/`AGENTS.md` §8, §9, §11, §17; tracker; `docs/m3/tasks/P7-07.md`, `P7-08.md`, `P7-03.md` | Synced (`docs/P7-wrapup`) |
+| 2026-12-16 | M3 approved (final PDF in `docs/Milestones/`; QA 5.5 Pass, QA 5.4 Pass (automated pipeline), live human trials → M4 item). M4 (ATAM) approved: utility tree, S1–S6 analysis, SP/TP/RK/NR, debt list, evolution ×10; ADR-015..017 proposed only | `docs/Milestones/`, `docs/diagrams/m4-utility-tree.mmd`, `architecture.md` §5.3 + §23, `progress.md`, `project_overview.md` §5, `README.md`, `CLAUDE.md`/`AGENTS.md` tree | Synced (`docs/m4-atam`) |

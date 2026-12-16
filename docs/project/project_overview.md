@@ -130,4 +130,5 @@ _Internal fixes kept out of the PDF: "CivicGuard" → "CityPulse" naming in the 
 
 - **M1:** submitted.
 - **M2 (SAD):** FINAL 2026-11-25 — paste from the seven `claude/M2_Refine_*` files; figures/tables/references in `claude/M2_Final_Assembly.md`. Due 27 Nov 2026 as `7SE2_CityPulse.pdf`.
-- **M3 (prototype) + M4 (ATAM):** due 9 Dec 2026. Full scope FR-01..FR-14, built by AI coding agents from `CLAUDE.md`, `architecture.md`, this file and the task prompts. Phase 0 merged 4 Dec 2026; live status in `docs/m3/progress_implementation.md`.
+- **M3 (prototype):** completed and approved 2026-12-16 (tags `m3-phase-7`, `m3-submission`). Full scope FR-01..FR-14, built by AI coding agents from `CLAUDE.md`, `architecture.md`, this file and the task prompts; history in `docs/m3/progress_implementation.md`.
+- **M4 (ATAM + evolution scenario):** completed and approved 2026-12-16. Summary in `architecture.md` §23. Both PDFs in `docs/Milestones/`.

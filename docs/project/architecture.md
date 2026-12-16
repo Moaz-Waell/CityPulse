@@ -281,6 +281,7 @@ ERD sources: `docs/diagrams/data-erd-identity.puml`, `data-erd-civic.puml`, `dat
 | 11     | 3.4.4       | [Dynamic] Repair, completion proof, feedback loop                               | `seq-repair-feedback-loop.puml`                                            | Done                                                                                 |
 | 12     | 3.5         | [Deployment] Demo environment (Docker Compose on the presenter laptop)          | `deployment.mmd`                                                           | Done (P7-05): presenter laptop, MinIO, one-shot jobs, optional tunnel, externals per ADR-012 (ADR-013) |
 | 13–15  | 3.6.3–3.6.5 | [Data View] identity_db / civic / emergency ERDs                                | `data-erd-identity.puml`, `data-erd-civic.puml`, `data-erd-emergency.puml` | Done; **refreshed from the Alembic migrations (P7-05; 13 differences fixed incl. `reporter_kyc_status`, `severity` default)** |
+| M4 1.1 | M4 1.2      | [ATAM] CityPulse utility tree (Mermaid flowchart, legend)                       | `m4-utility-tree.mmd` (PNG `png/m4-utility-tree.png`)                      | Done (M4, 2026-12-16)                                                                |
 
 ---
 
@@ -1037,3 +1038,36 @@ Phase 7 merged to `dev` as P7-02 (#73) → P7-07 (#74) → P7-01 (#75) → P7-08
 | 15 | First-build clean-clone time and the backup laptop's `make demo` path not rehearsed | P7-05 §6 #1, #6 |
 | 16 | Web E2E findings P7-04 §6 #1–#3 (the crew list grows with every run) | P7-04 §9 |
 | 17 | Optional iOS simulator check (P7-06) not done; Constraint 4 evidence = Android only | D-M3-37 |
+
+---
+
+## 23. Milestone 4 architecture evaluation (ATAM, approved 2026-12-16)
+
+PDF in `docs/Milestones/`; Figure 1.1 = `docs/diagrams/m4-utility-tree.mmd`. Evaluated the as-built M3 system (tag `m3-submission`, ADR-001..014). This section is the index; the PDF holds the tables.
+
+| Part | Content |
+|---|---|
+| Business drivers | D1 SOS < 1 s (QA 5.1, ASR-01) · D2 no lost report (QA 5.2, ASR-02/04/05) · D3 no ID leak (QA 5.3, ASR-03) · D4 one-time e-KYC (QA 5.4, ASR-03) · D5 config without a developer (QA 5.5, C-02) · D6 zero budget, no card (ADR-012/013) |
+| Top scenarios (I, D) | S1 QA 5.1 (H,H) · S2 QA 5.2 + F1/F4 (H,H) · S3 F2/F3 (H,H) · S5 QA 5.4 (H,H) · S4 QA 5.3 (H,M) · S6 QA 5.5 (M,L); 6 more leaves (live tracking, analytics, proof of work, new SOS branch, one command, boundary rules) |
+| Sensitivity points | SP1 SOS ↔ Redis round trip + single Emergency loop · SP2 first `503` ↔ Redis connect timeout/retries (F3) · SP3 intake during PG pause ↔ last-good category cache · SP4 config visibility ↔ 60 s TTL (D5-2) · SP5 ID confidentiality ↔ worker-only keys · SP6 dedup ↔ geohash-7 3×3 lock cell · SP7 e-KYC first-try rate ↔ face threshold 0.6 + digit classifier |
+| Trade-off points | TP1 Redis-first SOS vs durability until archive · TP2 `202` + receipt vs immediate consistency · TP3 service-based shared PG/Redis vs SPOF · TP4 zero-card providers + laptop vs reliability · TP5 local JWT vs 15-min revocation delay · TP6 60 s cache vs staleness |
+| Risks | RK1 single PostgreSQL (R-01) · RK2 single Redis (R-02) · RK3 Emergency in-memory call state, Pub/Sub gaps (§21.6 #6/#7) · RK4 WebRTC without TURN (R-09, R-M3-7) · RK5 no key rotation, one MinIO credential, no TLS (R-06) · RK6 e-KYC not measured with live users (R-07) · RK7 stream trimming (R-08) · RK8 one SMS phone, one laptop (R-M3-6/8) |
+| Non-risks | NR1 PG pause doesn't delay SOS (F2) · NR2 civic load doesn't slow SOS · NR3 worker crash loses nothing (F1) · NR4 no duplicate tickets · NR5 poison message dead-lettered (F4) · NR6 config needs no restart · NR7 no cross-service data access · NR8 no image bytes through the API |
+| Risk themes | (1) strong application tactics on single-instance infrastructure · (2) zero-cost providers carry most operational risk · (3) human-facing evidence lags automated evidence |
+
+### 23.1 Prioritized technical debt (M4 Table 1.14 — supersedes the order of §19.13, §20.10, §21.6, §22.11)
+| Priority | Change | Fixes | Effort (pd) |
+|---|---|---|---|
+| 1 | PostgreSQL streaming replica + PgBouncer; Redis replica + Sentinel | RK1, RK2 | 4 |
+| 2 | TLS at the gateway; per-service MinIO users; key rotation (AES/HMAC, JWT signing); `otp_attempts` phone retention | RK5 | 3 |
+| 3 | Live QA 5.4 trials (5–8 first-time users, phone, live blink); repeat QA 5.5 with a manager who did not build the screens | RK6 | 2 |
+| 4 | TURN server for WebRTC; FCM data push for `call.incoming` | RK4 | 2.5 |
+| 5 | Console `ready` frame; track sockets on feed loss; `seq` on `alert.new` + citizen `status`; trail read for reloaded consoles | RK3 | 3 |
+| 6 | Call state "connected from both sides" → Redis hash | RK3; evolution | 1.5 |
+| 7 | `Idempotency-Key` on confirm / dispute / crew actions | exactly-once writes | 1.5 |
+| 8 | Drop `twilio_call_sid`; opaque media keys; trim `reporter_phone` from archive entries | privacy, schema | 1 |
+| 9 | Sub-type catalog endpoint; `handled_by` names; console code-splitting; in-app language switch; Arabic zone/crew names; shared admin UI helpers | duplication, load time, i18n | 3 |
+| 10 | One timestamp source for identity rows; `audit_log` expression index on `source_event_id` | evidence accuracy, query speed | 1 |
+
+### 23.2 Evolution scenario — user base ×10
+3,000 reports/min, ~20 SOS/s, ×10 sockets and analytics rows. Scale out with no change to service boundaries, the 67 operations, frames, stream messages, data model (except partitions) or clients. Affected: gateway (2 Nginx + LB + TLS), Identity/Civic replicas, Emergency replicas (call state → Redis hash), worker consumers + separate KYC CV deployment, Redis Sentinel + split instances, PostgreSQL read replica + PgBouncer + monthly partitions (`ticket_status_history`, `audit_log`), managed S3 / distributed MinIO, paid SMS + TURN + geocoder, cloud hosting, distributed k6 + F1–F4 re-run, docs. **23.5 person-days** (~2 weeks for 5 at half time). Proposed (not accepted): **ADR-015** cloud hosting (supersedes ADR-013), **ADR-016** paid providers (amends ADR-012), **ADR-017** HA data stores.

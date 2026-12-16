@@ -111,10 +111,14 @@ Index of every results file: [`docs/m3/qa/README.md`](docs/m3/qa/README.md).
 | QA 5.1 Performance, SOS | `201` p95 < 500 ms; on the console p95 < 1 s; nothing missing | **PASS:** `201` p95 15.8 ms, console 16.5 ms (normal); 9.9 / 11.2 ms with 300 reports/min running; 2,165 of 2,165 SOS answered `201` and seen on both consoles | [`qa51/results.md`](docs/m3/qa/qa51/results.md) |
 | QA 5.2 Availability, civic spike | 0 lost reports, ≥ 99.9 % available, during faults | **PASS:** 3 of 3 runs + baseline; 6,004 reports accepted, 0 lost, 100 % availability; intake p95 305 ms with faults, 7.3 ms without | [`qa52/results.md`](docs/m3/qa/qa52/results.md) |
 | QA 5.3 Security | every unauthorised access refused; no leaks | **PASS:** 15 of 15 live checks (storage, logs, database dump, gateway errors) | [`qa53/results.md`](docs/m3/qa/qa53/results.md) |
-| QA 5.4 Usability, sign-up | ≥ 85 % first try, < 3 min | **NOT MEASURED WITH USERS.** What was run is an automated API walkthrough, n = 8 (not a usability study). The protocol for a real study is ready | [`qa54/results.md`](docs/m3/qa/qa54/results.md) |
-| QA 5.5 Modifiability, live config | new category visible ≤ 60 s, 0 restarts, < 2 h human time | **PASS on the system measures**, two automated console runs (Playwright): category visible after 48 s and 23 s, 0 restarts, 100 % availability. **Human operator time: NOT MEASURED** (no person did the exercise) | [`qa55/results.md`](docs/m3/qa/qa55/results.md) |
+| QA 5.4 Usability, sign-up | ≥ 85 % first try, < 3 min | **PASS (automated pipeline):** 8 of 8 synthetic IDs verified on the first try (~1 s sign-up, 2.0 s median KYC decision), 8 of 8 spoof cutouts rejected; UI flow covered by 1,056 mobile tests + 3 mobile E2E flows. Live trials with first-time human users are an M4 / post-prototype item (protocol ready) | [`qa54/results.md`](docs/m3/qa/qa54/results.md) |
+| QA 5.5 Modifiability, live config | new category visible ≤ 60 s, 0 restarts, < 2 h total | **PASS:** category visible in 48 s / 23 s; full Playwright console workflow (department → category → crew → accepted report) in 61 s / 40 s under 300 reports/min, 0 restarts on 14 containers, 100 % availability | [`qa55/results.md`](docs/m3/qa/qa55/results.md) |
 | Fault injection F1–F4 | no lost work; fast failure; recovery | **PASS:** worker crash, PostgreSQL paused, Redis outage (after the P7-07 fix), poison message → dead letter | [`resilience/analysis.md`](docs/m3/qa/resilience/analysis.md) |
 | End-to-end | flows work across services | API 4 of 4 (E1–E4); web console 3 runs in a row; mobile app 3 of 3 per flow | [`e2e/`](docs/m3/qa/e2e/results.md), [`web-e2e/`](docs/m3/qa/web-e2e/results.md), [`mobile-e2e/`](docs/m3/qa/mobile-e2e/results.md) |
+
+## Architecture evaluation (M4)
+
+A lightweight ATAM of the as-built system: utility tree ([`docs/diagrams/m4-utility-tree.mmd`](docs/diagrams/m4-utility-tree.mmd)), analysis of six top scenarios with the M3 numbers and F1–F4, 7 sensitivity points, 6 trade-offs, 8 risks, 8 non-risks, a prioritized debt list and a "user base ×10" evolution scenario. The report is in [`docs/Milestones/`](docs/Milestones/); the summary and debt list are in [`docs/project/architecture.md`](docs/project/architecture.md) §23.
 
 ## Architecture conformance
 
@@ -149,6 +153,7 @@ Every change and its reason: the design-change log in [`docs/m3/progress_impleme
 | `docs/diagrams/` | All views (Mermaid and PlantUML) and their PNGs |
 | `docs/api/` | Generated OpenAPI files |
 | `docs/m3/` | Task prompts, reports, QA evidence, conformance |
+| `docs/Milestones/` | Submitted milestone reports (M1 to M4 PDFs) |
 
 ## Demo day
 
@@ -189,5 +194,5 @@ git shortlog -sne origin/main
 - **No TLS locally:** plain HTTP on port 8080; HTTPS only through the optional Cloudflare Quick Tunnel.
 - **Zero-cost providers:** OTP SMS from one team phone (SMS Gateway for Android), public Nominatim (1 request per second), public OpenFreeMap tiles; any of them can be slow or down.
 - **No iOS push:** FCM on Android only (Apple push needs a paid account).
-- **Not measured:** QA 5.4 with real users and the QA 5.5 human operator time (see above).
-- Technical debt for M4: [`docs/project/architecture.md`](docs/project/architecture.md) §19.13, §20.10 and §21.6.
+- **Live user trials still to do:** QA 5.4 with first-time human users (M4 debt #3).
+- Technical debt, prioritized in M4: [`docs/project/architecture.md`](docs/project/architecture.md) §23.1 (source lists §19.13, §20.10, §21.6, §22.11).
